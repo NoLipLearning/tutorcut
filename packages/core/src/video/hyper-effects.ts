@@ -60,9 +60,9 @@ const spec = (type: HyperEffectType, label: string, description: string, params:
 
 export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>> = {
   "hyper-melt": spec("hyper-melt", "Melt", "Bands of color follow the light in the picture while it warps like liquid", [
-    strength(), num("bands", "Bands", 0.5, 12, 0.1, 2.2), num("speed", "Slide speed", 0, 5, 0.05, 0.8), num("warp", "Warp", 0, 400, 1, 70, "px"),
+    strength(), num("bands", "Bands", 0.5, 12, 0.1, 1.8), num("speed", "Slide speed", 0, 5, 0.05, 0.8), num("warp", "Warp", 0, 400, 1, 70, "px"),
     num("ink", "Ink", 0, 100, 1, 0, "%"), num("inkIn", "Ink arrives over", 0, 5, 0.05, 0, "s", false), num("level", "Ink level", 0, 100, 1, 45, "%"),
-    num("smooth", "Smoothness", 0, 10, 0.1, 2, "%"), toggle("whites", "Keep whites", true), num("holes", "Black holes", 0, 100, 1, 0, "%"), num("shade", "Picture shading", 0, 100, 1, 0, "%"), palette, ...seeded]),
+    num("smooth", "Smoothness", 0, 10, 0.1, 3, "%"), toggle("whites", "Keep whites", true), num("holes", "Black holes", 0, 100, 1, 0, "%"), num("shade", "Picture shading", 0, 100, 1, 0, "%"), palette, ...seeded]),
   "hyper-burn": spec("hyper-burn", "Two-Tone Burn", "Squeezes the picture into two hot colors and white", [
     strength(), num("contrast", "Contrast", 0, 100, 1, 75, "%"), ...rgb("dark", "Dark", [150, 0, 0]), ...rgb("light", "Light", [255, 120, 0])]),
   "hyper-one-color": spec("hyper-one-color", "One-Color World", "The whole shot in one color, with glowing brights", [
@@ -278,8 +278,8 @@ const SHADE: Record<HyperEffectType, Shade> = {
     const s = h * 0.2, f = u.flow;
     const wx = noise(x / s + f * 0.31, y / s - f * 0.23, u.seed) + 0.5 * noise((x * 2.3) / s - f * 0.4, (y * 2.3) / s, u.seed + 1) - 0.75;
     const wy = noise(x / s - f * 0.27, y / s + f * 0.35, u.seed + 2) + 0.5 * noise((x * 2.3) / s, (y * 2.3) / s + f * 0.45, u.seed + 3) - 0.75;
-    const k = u.warp * u.amount * 1.6, qx = x + wx * k, qy = y + wy * k, c = fetch(qx, qy), sharp = luma(c);
-    const l = u.smooth > 0 ? disc(fetch, qx, qy, h * u.smooth * 1.5)[0] * 0.8 + sharp * 0.2 : sharp;
+    const k = u.warp * u.amount * 1.6, qx = x + wx * k, qy = y + wy * k, c = fetch(qx, qy), sharp = softLuma(fetch, qx, qy, h * 0.003);
+    const l = u.smooth > 0 ? disc(fetch, qx, qy, h * u.smooth * 1.5, 0, h * u.smooth * 0.25)[0] * 0.8 + sharp * 0.2 : sharp;
     // Six pure colors a turn, each held flat, so the lines crowd together only where the light changes.
     const phase = l * u.bands - u.slide, six = phase * 6, held = (Math.floor(six) + smooth(0.2, 0.8, fract(six))) / 6;
     const v = mix(1, 0.3 + 0.8 * Math.sqrt(clamp(l, 0, 1)), u.shade), col = ramp(held, u);
@@ -338,9 +338,11 @@ const SHADE: Record<HyperEffectType, Shade> = {
     const inside = 1 - smooth(0.985, 1.005, Math.max(Math.abs(dx), Math.abs(dy)));
     const wobble = (noise(qy / (h * 0.03), u.frame, u.seed) - 0.5) * u.noise * h * 0.006;
     const c = [fetch(qx + s + wobble, qy)[0], fetch(qx + wobble, qy)[1], fetch(qx - s + wobble, qy)[2]];
-    const p = h / 270, a = 0.5 + 0.5 * Math.sin((TAU * qy) / p), b = 0.5 + 0.5 * Math.sin((TAU * (qy * 1.035 + qx * 0.012 + u.frame * 0.7)) / p);
+    // 270 lines, but never thinner than a pixel can show; how they beat against each other follows the picture's height.
+    const p = h / 270, at = (TAU * qy) / Math.max(3, p), a = 0.5 + 0.5 * Math.sin(at), b = 0.5 + 0.5 * Math.sin(at + (TAU * (qy * 0.035 + qx * 0.012 + u.frame * 0.7)) / p);
     let gain = (1 - u.lines * 0.55 * a * (0.6 + 0.4 * b) + u.lines * 0.18) * u.gain * (1 - u.curve * 0.35 * smooth(0.6, 2, r2));
-    let add = (hash(Math.floor(x / 2) + u.seed, Math.floor(y / 2), u.frame) - 0.5) * u.noise * 0.6;
+    const cell = Math.max(1, h / 540);
+    let add = (hash(Math.floor(x / cell) + u.seed, Math.floor(y / cell), u.frame) - 0.5) * u.noise * 0.6 * Math.min(1, h / 540);
     for (let i = 0; i < 3; i++) {
       const at = hash(u.seed + i, Math.floor(u.frame / 2), 21) * w, on = hash(u.seed + i, Math.floor(u.frame / 2), 22) < u.noise * 1.2;
       if (on && Math.abs(x - at) < Math.max(0.6, w * 0.0006)) add += 0.45 * noise(y / (h * 0.2), i, u.frame);

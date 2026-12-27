@@ -1,3 +1,4 @@
+import "./pro-effects";
 import { describe, expect, it } from "vitest";
 import { framePixelScale, pixelParamsOf, scaleEffectPixels } from "./effect-pixel-scale";
 

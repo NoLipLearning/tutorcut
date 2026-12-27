@@ -1,5 +1,4 @@
 import type { Effect } from "../types/timeline";
-import { PRO_EFFECT_SPECS } from "./pro-effects";
 
 /**
  * Effect settings given in pixels (a blur radius, a shadow offset, a mosaic block) are measured in project pixels.
@@ -14,20 +13,20 @@ const CLASSIC_PIXEL_PARAMS: Readonly<Record<string, readonly string[]>> = {
   "chromatic-aberration": ["amount"],
 };
 
-const pixelParamsByType = new Map<string, readonly string[]>();
+const pixelParamsByType = new Map<string, readonly string[]>(Object.entries(CLASSIC_PIXEL_PARAMS));
 
-export function pixelParamsOf(type: string): readonly string[] {
-  const known = pixelParamsByType.get(type);
-  if (known) return known;
-  const spec = Object.hasOwn(PRO_EFFECT_SPECS, type)
-    ? PRO_EFFECT_SPECS[type as keyof typeof PRO_EFFECT_SPECS]
-    : undefined;
-  const names = spec
-    ? spec.params.filter((param) => "unit" in param && param.unit === "px").map((param) => param.key)
-    : (CLASSIC_PIXEL_PARAMS[type] ?? []);
-  pixelParamsByType.set(type, names);
-  return names;
+/**
+ * The built-in effects add theirs when they load (see the end of pro-effects.ts). They are not imported here: this file
+ * is also used at startup, long before anything is drawn, and would load every effect with it.
+ */
+export function registerPixelParams(
+  specs: Readonly<Record<string, { readonly params: readonly { readonly key: string; readonly unit?: string }[] }>>,
+): void {
+  for (const [type, spec] of Object.entries(specs))
+    pixelParamsByType.set(type, spec.params.filter((param) => param.unit === "px").map((param) => param.key));
 }
+
+export const pixelParamsOf = (type: string): readonly string[] => pixelParamsByType.get(type) ?? [];
 
 /** Frame pixels per project pixel for a frame that is fitted into the project frame (1 when the sizes match). */
 export function framePixelScale(

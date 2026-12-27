@@ -143,8 +143,8 @@ for (const target of ["video", "title", "scaled video", "scaled title"] as const
   }
 }
 
-/** Drawn per pixel or per row of the frame (edges, dots, row glitches), so their fine texture follows the export size. */
-const FINE_TEXTURE = new Set(["noise", "halftone", "find-edges", "color-emboss", "vr-digital-glitch"]);
+/** Drawn per pixel or per row of the frame (edges, dots, grain, TV lines, row glitches), so their fine texture follows the export size. */
+const FINE_TEXTURE = new Set(["noise", "halftone", "find-edges", "color-emboss", "vr-digital-glitch", "hyper-drift", "hyper-tv"]);
 const FINE_TEXTURE_LIMIT = 12;
 
 /** The same project exported larger or smaller than it was edited must look the same, only sharper or softer. */
