@@ -1,3 +1,5 @@
+import { useSimpleScreen } from "../../stores/screen-store";
+import { CalloutKinds } from "./SimpleRail";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   Button,
@@ -95,6 +97,7 @@ export function WorkspaceTextPanel({
   const t = useT();
   const tab = useEditorWorkspaceStore((s) => s.textSource);
   const setTab = useEditorWorkspaceStore((s) => s.setTextSource);
+  const simple = useSimpleScreen();
   const [showAll, setShowAll] = useState(false);
   const phone = usePhoneEditor();
   const mobileCaptionsOpen = useEditorWorkspaceStore(s => s.mobileCaptionsOpen);
@@ -142,18 +145,18 @@ export function WorkspaceTextPanel({
   };
   return (
     <div className="workspace-text-panel flex flex-col min-h-0 h-full">
-      <WorkspaceTabs
+      {simple && (tab === "text" || tab === "saved") ? <CalloutKinds /> : <WorkspaceTabs
         label="Text sections"
         value={tab}
         onChange={value => { setTab(value); if (phone && value === "captions") useEditorWorkspaceStore.getState().setMobileCaptionsOpen(true); }}
         options={[
-          { value: "text", label: "Text" },
+          ...(simple ? [] : [{ value: "text", label: "Text" }]),
           { value: "captions", label: "Captions" },
           { value: "transcript", label: "Transcript" },
           { value: "qc", label: <span title={t("Caption QC: reading speed, rows, durations, gaps")}>QC</span> },
-          { value: "saved", label: "Saved styles" },
+          ...(simple ? [] : [{ value: "saved", label: "Saved styles" }]),
         ]}
-      />
+      />}
       <ScrollArea
         {...workspaceTabPanel("Text sections", tab === "captions" ? "text" : tab)}
         className="workspace-text-library flex-1 min-h-0"

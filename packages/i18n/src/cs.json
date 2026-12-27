@@ -7317,5 +7317,22 @@
   "The second copy could not be written": "Druhou kopii se nepodařilo zapsat",
   "Your project itself is saved. Check the backup folder in Settings.": "Samotný projekt je uložen. Zkontrolujte složku záloh v Nastavení.",
   "Opening…": "Otevírání…",
-  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Tyto soubory nelze přečíst: {files}. Připojte disk, na kterém jsou, nebo je vraťte zpět a exportujte znovu."
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Tyto soubory nelze přečíst: {files}. Připojte disk, na kterém jsou, nebo je vraťte zpět a exportujte znovu.",
+  "Click a clip on the timeline, then pick a movement for it here.": "Klikněte na klip na časové ose a zde pro něj vyberte pohyb.",
+  "Show every panel": "Zobrazit všechny panely",
+  "All of the advanced tools": "Všechny pokročilé nástroje",
+  "Simple screen": "Jednoduchá obrazovka",
+  "Only the everyday tools": "Jen běžné nástroje",
+  "Light look": "Světlý vzhled",
+  "Dark look": "Tmavý vzhled",
+  "{start} to {end}": "{start} až {end}",
+  "Callouts": "Popisky",
+  "Animations": "Animace",
+  "of {duration}": "z {duration}",
+  "Snapping is on": "Přichytávání je zapnuté",
+  "Snapping is off": "Přichytávání je vypnuté",
+  "Show the whole video": "Zobrazit celé video",
+  "Scale slider": "Posuvník měřítka",
+  "Rotation slider": "Posuvník otočení",
+  "Animated": "Animované"
 }

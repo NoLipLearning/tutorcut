@@ -26,6 +26,7 @@ export const BackgroundTasksIndicator: React.FC<{ className?: string }> = ({ cla
           aria-label={t("Background tasks: {label}", { label: summary.label })}
           data-testid="background-tasks-button"
           data-active={summary.active}
+          data-quiet={!busy && summary.failed === 0 ? "true" : undefined}
         >
           <Activity size={14} aria-hidden className={cn(busy && "text-accent")} />
           <span className="truncate" data-testid="background-tasks-badge" data-count={summary.active}>

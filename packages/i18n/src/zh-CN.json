@@ -7317,5 +7317,22 @@
   "The second copy could not be written": "无法写入第二份副本",
   "Your project itself is saved. Check the backup folder in Settings.": "项目本身已保存。请在设置中检查备份文件夹。",
   "Opening…": "正在打开…",
-  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "无法读取这些文件：{files}。请连接它们所在的驱动器或将其放回原处，然后重新导出。"
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "无法读取这些文件：{files}。请连接它们所在的驱动器或将其放回原处，然后重新导出。",
+  "Click a clip on the timeline, then pick a movement for it here.": "点击时间轴上的剪辑，然后在此处为其选择动作。",
+  "Show every panel": "显示所有面板",
+  "All of the advanced tools": "所有高级工具",
+  "Simple screen": "简洁界面",
+  "Only the everyday tools": "仅显示常用工具",
+  "Light look": "浅色外观",
+  "Dark look": "深色外观",
+  "{start} to {end}": "{start} 至 {end}",
+  "Callouts": "标注",
+  "Animations": "动画",
+  "of {duration}": "/ {duration}",
+  "Snapping is on": "吸附已开启",
+  "Snapping is off": "吸附已关闭",
+  "Show the whole video": "显示整个视频",
+  "Scale slider": "缩放滑块",
+  "Rotation slider": "旋转滑块",
+  "Animated": "动态"
 }

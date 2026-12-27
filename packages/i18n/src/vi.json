@@ -7317,5 +7317,22 @@
   "The second copy could not be written": "Không thể ghi bản sao thứ hai",
   "Your project itself is saved. Check the backup folder in Settings.": "Bản thân dự án đã được lưu. Hãy kiểm tra thư mục sao lưu trong Cài đặt.",
   "Opening…": "Đang mở…",
-  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Không thể đọc các tệp này: {files}. Hãy kết nối ổ đĩa chứa chúng hoặc đặt chúng lại chỗ cũ, rồi xuất lại."
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Không thể đọc các tệp này: {files}. Hãy kết nối ổ đĩa chứa chúng hoặc đặt chúng lại chỗ cũ, rồi xuất lại.",
+  "Click a clip on the timeline, then pick a movement for it here.": "Nhấp vào một clip trên dòng thời gian, rồi chọn chuyển động cho clip đó tại đây.",
+  "Show every panel": "Hiện mọi bảng",
+  "All of the advanced tools": "Tất cả công cụ nâng cao",
+  "Simple screen": "Màn hình đơn giản",
+  "Only the everyday tools": "Chỉ các công cụ hằng ngày",
+  "Light look": "Giao diện sáng",
+  "Dark look": "Giao diện tối",
+  "{start} to {end}": "{start} đến {end}",
+  "Callouts": "Chú thích",
+  "Animations": "Hoạt ảnh",
+  "of {duration}": "trên {duration}",
+  "Snapping is on": "Bắt dính đang bật",
+  "Snapping is off": "Bắt dính đang tắt",
+  "Show the whole video": "Hiện toàn bộ video",
+  "Scale slider": "Thanh trượt tỷ lệ",
+  "Rotation slider": "Thanh trượt xoay",
+  "Animated": "Có chuyển động"
 }

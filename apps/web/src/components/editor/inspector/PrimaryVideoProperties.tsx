@@ -1,3 +1,4 @@
+import { useSimpleScreen } from "../../../stores/screen-store";
 import { BlendModeSelectItems } from "./BlendModeSelectItems";
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
@@ -183,6 +184,7 @@ export function PrimaryVideoProperties({
   transform: Transform;
   onTransformChange: (v: Partial<Transform>) => void;
 }) {
+  const simple = useSimpleScreen();
   const t = useT();
   const project = useProjectStore((s) => s.project);
   const store = useProjectStore.getState();
@@ -344,6 +346,16 @@ export function PrimaryVideoProperties({
               />
             }
           >
+            {simple && <InspectorSlider
+              historyKey={`${clipId}:scale`}
+              className="workspace-opacity-slider"
+              aria-label={t("Scale slider")}
+              disabled={!inside && isAnimated("scale.x", "scale.y")}
+              value={[Math.min(300, transform.scale.x * 100)]}
+              onValueChange={([v]) => updateTransform({ scale: { x: v / 100, y: v / 100 } }, { "scale.x": v / 100, "scale.y": v / 100 })}
+              min={0}
+              max={300}
+            />}
             <ValueField
               label={t("Scale")}
               disabled={!inside && isAnimated("scale.x", "scale.y")}
@@ -368,6 +380,16 @@ export function PrimaryVideoProperties({
               />
             }
           >
+            {simple && <InspectorSlider
+              historyKey={`${clipId}:rotation`}
+              className="workspace-opacity-slider"
+              aria-label={t("Rotation slider")}
+              disabled={!inside && isAnimated("rotation")}
+              value={[Math.max(-180, Math.min(180, transform.rotation))]}
+              onValueChange={([rotation]) => updateTransform({ rotation }, { rotation })}
+              min={-180}
+              max={180}
+            />}
             <ValueField
               label={t("Rotation")}
               disabled={!inside && isAnimated("rotation")}

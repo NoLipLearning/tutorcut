@@ -7317,5 +7317,22 @@
   "The second copy could not be written": "La seconde copie n'a pas pu être écrite",
   "Your project itself is saved. Check the backup folder in Settings.": "Votre projet est bien enregistré. Vérifiez le dossier de sauvegarde dans les Réglages.",
   "Opening…": "Ouverture…",
-  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Impossible de lire ces fichiers : {files}. Connectez le disque qui les contient ou remettez-les en place, puis réexportez."
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Impossible de lire ces fichiers : {files}. Connectez le disque qui les contient ou remettez-les en place, puis réexportez.",
+  "Click a clip on the timeline, then pick a movement for it here.": "Cliquez sur un clip dans la timeline, puis choisissez ici un mouvement.",
+  "Show every panel": "Afficher tous les panneaux",
+  "All of the advanced tools": "Tous les outils avancés",
+  "Simple screen": "Écran simple",
+  "Only the everyday tools": "Seulement les outils courants",
+  "Light look": "Apparence claire",
+  "Dark look": "Apparence sombre",
+  "{start} to {end}": "{start} à {end}",
+  "Callouts": "Annotations",
+  "Animations": "Animations",
+  "of {duration}": "sur {duration}",
+  "Snapping is on": "Magnétisme activé",
+  "Snapping is off": "Magnétisme désactivé",
+  "Show the whole video": "Afficher toute la vidéo",
+  "Scale slider": "Curseur d’échelle",
+  "Rotation slider": "Curseur de rotation",
+  "Animated": "Animées"
 }

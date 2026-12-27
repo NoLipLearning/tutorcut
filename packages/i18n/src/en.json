@@ -7317,5 +7317,22 @@
   "The second copy could not be written": "The second copy could not be written",
   "Your project itself is saved. Check the backup folder in Settings.": "Your project itself is saved. Check the backup folder in Settings.",
   "Opening…": "Opening…",
-  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again."
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.",
+  "Click a clip on the timeline, then pick a movement for it here.": "Click a clip on the timeline, then pick a movement for it here.",
+  "Show every panel": "Show every panel",
+  "All of the advanced tools": "All of the advanced tools",
+  "Simple screen": "Simple screen",
+  "Only the everyday tools": "Only the everyday tools",
+  "Light look": "Light look",
+  "Dark look": "Dark look",
+  "{start} to {end}": "{start} to {end}",
+  "Callouts": "Callouts",
+  "Animations": "Animations",
+  "of {duration}": "of {duration}",
+  "Snapping is on": "Snapping is on",
+  "Snapping is off": "Snapping is off",
+  "Show the whole video": "Show the whole video",
+  "Scale slider": "Scale slider",
+  "Rotation slider": "Rotation slider",
+  "Animated": "Animated"
 }

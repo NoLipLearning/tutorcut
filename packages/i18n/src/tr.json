@@ -7317,5 +7317,22 @@
   "The second copy could not be written": "İkinci kopya yazılamadı",
   "Your project itself is saved. Check the backup folder in Settings.": "Projenizin kendisi kaydedildi. Ayarlar'dan yedekleme klasörünü denetleyin.",
   "Opening…": "Açılıyor…",
-  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Bu dosyalar okunamıyor: {files}. Bulundukları sürücüyü bağlayın veya dosyaları geri koyun, sonra yeniden dışa aktarın."
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Bu dosyalar okunamıyor: {files}. Bulundukları sürücüyü bağlayın veya dosyaları geri koyun, sonra yeniden dışa aktarın.",
+  "Click a clip on the timeline, then pick a movement for it here.": "Zaman çizelgesinde bir klibe tıklayın, ardından burada ona bir hareket seçin.",
+  "Show every panel": "Tüm panelleri göster",
+  "All of the advanced tools": "Tüm gelişmiş araçlar",
+  "Simple screen": "Sade ekran",
+  "Only the everyday tools": "Yalnızca günlük araçlar",
+  "Light look": "Açık görünüm",
+  "Dark look": "Koyu görünüm",
+  "{start} to {end}": "{start} - {end}",
+  "Callouts": "Açıklamalar",
+  "Animations": "Animasyonlar",
+  "of {duration}": "/ {duration}",
+  "Snapping is on": "Yapışma açık",
+  "Snapping is off": "Yapışma kapalı",
+  "Show the whole video": "Tüm videoyu göster",
+  "Scale slider": "Ölçek kaydırıcısı",
+  "Rotation slider": "Döndürme kaydırıcısı",
+  "Animated": "Hareketli"
 }

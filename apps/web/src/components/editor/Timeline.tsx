@@ -90,6 +90,8 @@ import { CaptionBatchSelectButton } from "./timeline/CaptionBatchSelectButton";
 import { applyTrackSelect, trackSelectDirection, useTimelineNavTools } from "./timeline/useTimelineNavTools";
 import { editTimelineSelection, moveLinkedTimelineClips, trimLinkedTimelineClips } from "../../services/linked-timeline-edit";
 import { getEditableTimelineSelection, getLinkedTimelineSelection } from "../../utils/linked-timeline-selection";
+import { SimpleTimelineToolbar } from "./SimpleTimelineToolbar";
+import { useSimpleScreen } from "../../stores/screen-store";
 import { StereoOutputMeters } from "./timeline/StereoOutputMeters";
 import { MediaLibraryIcon } from "../../icons/media-library";
 import { SequenceTabs } from "./timeline/SequenceTabs";
@@ -153,6 +155,7 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
   const t = useT();
   const compact = useCompactEditor();
   const phone = usePhoneEditor();
+  const simple = useSimpleScreen() && !compact;
   const headerWidth = phone ? 0 : compact ? 108 : 169;
   const containerRef = useRef<HTMLDivElement>(null);
   const tracksRef = useRef<HTMLDivElement>(null);
@@ -1493,7 +1496,7 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
       data-phone-timeline={phone || undefined}
       className="h-full bg-tl-bg flex flex-col min-h-0 relative overflow-hidden"
     >
-      {!phone && <SequenceTabs />}
+      {!phone && (!simple || (project.sequences?.length ?? 0) > 1) && <SequenceTabs />}
       {/* ── Timeline toolbar (mock: 48px line-icon tools + emerald zoom slider) ── */}
       {phone ? <ShadcnPopover open={phoneOptionsOpen} onOpenChange={setPhoneOptionsOpen}>
         <PopoverTrigger asChild><ShadcnButton type="button" variant="ghost" size="icon" className="mobile-timeline-add" aria-label={t("Add media or open timeline tools")}><Plus size={20} aria-hidden /></ShadcnButton></PopoverTrigger>
@@ -1502,7 +1505,13 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
           <TimelineRangeActions duration={project.timeline.duration} frameRate={project.settings.frameRate} />
           {timelineToolbar}
         </PopoverContent>
-      </ShadcnPopover> : timelineToolbar}
+      </ShadcnPopover> : simple ? <SimpleTimelineToolbar
+        duration={project.timeline.duration} canUndo={canUndo()} canRedo={canRedo()} canEdit={editableClipIds.length > 0}
+        snapping={snapSettings.enabled} onToggleSnap={toggleSnap}
+        zoom={pixelsPerSecond} minZoom={ZOOM_PRESETS.MIN} maxZoom={ZOOM_PRESETS.MAX} onZoom={setZoom} onZoomIn={zoomIn} onZoomOut={zoomOut}
+        onUndo={undo} onRedo={redo} onDelete={() => { void handleDelete(); }}
+        onSplit={() => { if (splittableSelectedClipIds.length > 0) void handleSplit(); else keyboardShortcuts.runCommand("editing.addEditAllTracks"); }}
+      /> : timelineToolbar}
 
       <div
         ref={containerRef}
@@ -1511,7 +1520,7 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
       >
         <div className="workspace-timeline-ruler-row flex shrink-0">
           <div hidden={phone} style={{ width: headerWidth, height: (compact ? 44 : 26) + RENDER_STATUS_BAR_HEIGHT, paddingTop: RENDER_STATUS_BAR_HEIGHT }} className="bg-bg-1 border-b border-r border-border shrink-0">
-            <TimelineRangeActions duration={project.timeline.duration} frameRate={project.settings.frameRate} />
+            {!simple && <TimelineRangeActions duration={project.timeline.duration} frameRate={project.settings.frameRate} />}
           </div>
           <div className="flex-1 overflow-hidden relative bg-bg-1">
             <div
@@ -1880,7 +1889,7 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
         />
       </div>
       {phone && project.timeline.duration > 0 && selectedClipIds.length === 0 && <div className="mobile-timeline-hint" style={{ top: Math.max(200, totalTracksHeight + 40) }}>{t("Tap a clip to edit it · Pinch to zoom")}</div>}
-      {!compact && <StereoOutputMeters />}
+      {!compact && !simple && <StereoOutputMeters />}
     </div>
   );
 };

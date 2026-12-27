@@ -1,3 +1,5 @@
+import { useSimpleScreen } from "../../stores/screen-store";
+import { simplePanelTitle } from "./SimpleRail";
 import type { ActionExecutorLike } from "../../services/lazy-action-executor";
 import { WorkspaceStockPanel } from "./WorkspaceStockPanel";
 import { RecordingsPanel } from "./RecordingsPanel";
@@ -71,6 +73,7 @@ const WorkspaceGraphicsPanel = lazy(() => import("./WorkspaceGraphicsPanel").the
 const MusicLibraryPanel = lazy(() => import("./inspector/MusicLibraryPanel").then((module) => ({ default: module.MusicLibraryPanel })));
 
 const panelFallback = <div className="h-full" role="status" aria-label={translateNow("Loading panel")} />;
+const AnimationsPanel = React.lazy(() => import("./AnimationsPanel").then((m) => ({ default: m.AnimationsPanel })));
 const WorkspaceGeneratePanel = React.lazy(() => import("./WorkspaceGeneratePanel").then((m) => ({ default: m.WorkspaceGeneratePanel })));
 const WorkspaceRecipesPanel = React.lazy(() => import("./panels/WorkspaceRecipesPanel").then((m) => ({ default: m.WorkspaceRecipesPanel })));
 const MediaBrowserPanel = React.lazy(() => import("./MediaBrowserPanel").then((m) => ({ default: m.MediaBrowserPanel })));
@@ -739,6 +742,8 @@ export const AssetsPanel: React.FC = () => {
   const t = useT();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const activeTab = useEditorWorkspaceStore((s) => s.section);
+  const simple = useSimpleScreen();
+  const textSource = useEditorWorkspaceStore((s) => s.textSource);
   const mobileCaptionsOpen = useEditorWorkspaceStore(s => s.mobileCaptionsOpen);
   const [textMounted, setTextMounted] = useState(activeTab === "text" || mobileCaptionsOpen);
   useEffect(() => { if (activeTab === "text" || mobileCaptionsOpen) setTextMounted(true); }, [activeTab, mobileCaptionsOpen]);
@@ -1352,9 +1357,9 @@ export const AssetsPanel: React.FC = () => {
               }
             }}
           >
-            <WorkspaceTabs label="Media sources" value={mediaSource} onChange={(value) => {
+            {!simple && <WorkspaceTabs label="Media sources" value={mediaSource} onChange={(value) => {
               setMediaSource(value);
-            }} options={[{value:"project",label:<>{t("Project")} {mediaItems.length > 0 && <span className="workspace-count">{mediaItems.length}</span>}</>},{value:"stock",label:t("Stock")},{value:"recordings",label:t("Recordings")}]} />
+            }} options={[{value:"project",label:<>{t("Project")} {mediaItems.length > 0 && <span className="workspace-count">{mediaItems.length}</span>}</>},{value:"stock",label:t("Stock")},{value:"recordings",label:t("Recordings")}]} />}
             <div className="flex flex-col flex-1 min-h-0" {...workspaceTabPanel("Media sources",mediaSource)}>{mediaSource === "stock" ? <WorkspaceStockPanel backgrounds={BACKGROUND_PRESETS} onImportBackground={handleImportBackground} generatingBackground={generatingBackground} /> : mediaSource === "recordings" ? <RecordingsPanel items={mediaItems} onVoiceOver={openVoiceOver} onAddToTimeline={(item) => handleAddToTimeline(item)} onOpenInSource={(item) => openInSourceMonitor(item.id)} /> : <>
             <div className="workspace-media-browser flex flex-col shrink-0">
               <div className="workspace-media-toolbar flex gap-1.5">
@@ -1364,9 +1369,9 @@ export const AssetsPanel: React.FC = () => {
               </div>
               <div className="workspace-chips">{[["all","All"],["video","Video"],["audio","Audio"],["image","Images"]].map(([value,label]) => <ShadcnButton key={value} variant="ghost" aria-pressed={mediaFilter===value} onClick={() => setMediaFilter(value)}>{t(label)}</ShadcnButton>)}</div>
             </div>
-            <ProjectPanelBar data={panelData} selectionCount={mediaSelectionCount} />
-            <ProxyIngestPanel />
-            <SequencesSection
+            {!simple && <ProjectPanelBar data={panelData} selectionCount={mediaSelectionCount} />}
+            {!simple && <ProxyIngestPanel />}
+            {(!simple || missingAssetsCount > 0 || (panelData.visibleBins.length > 0)) && <SequencesSection
               data={panelData}
               trailing={missingAssetsCount > 0 ? (
                 <div className="flex min-w-0 items-center gap-1" data-testid="missing-assets-bar">
@@ -1393,7 +1398,7 @@ export const AssetsPanel: React.FC = () => {
                   </PanelButton>
                 </div>
               ) : null}
-            />
+            />}
 
             {panelView === "list" && mediaItems.length > 0 ? (
               <div
@@ -1513,6 +1518,10 @@ export const AssetsPanel: React.FC = () => {
             </>}</div>
           </div>
         );
+      case "library":
+        return <WorkspaceStockPanel backgrounds={BACKGROUND_PRESETS} onImportBackground={handleImportBackground} generatingBackground={generatingBackground} />;
+      case "animations":
+        return <React.Suspense fallback={panelFallback}><AnimationsPanel /></React.Suspense>;
       case "settings":
         return <WorkspaceSettingsPanel />;
       case "audio":
@@ -1612,6 +1621,7 @@ export const AssetsPanel: React.FC = () => {
 
         {/* Dynamic Section Content */}
         <div className="flex-1 min-h-0 relative flex flex-col overflow-hidden">
+          {simple && <h2 className="simple-panel-title">{t(simplePanelTitle(activeTab, textSource))}</h2>}
           {renderSectionContent(activeTab)}
           {(textMounted || activeTab === "text" || mobileCaptionsOpen) && <div className="min-h-0 h-full flex-col" style={{ display: activeTab === "text" ? "flex" : "none" }}>
             <WorkspaceTextPanel presets={TEXT_STYLE_PRESETS} defaultStyle={DEFAULT_TITLE_STYLE} />

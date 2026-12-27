@@ -7,6 +7,8 @@ import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
   DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from "@openreel/ui";
+import { Eye, EyeOff, Lock, LockOpen, Volume2, VolumeX } from "lucide-react";
+import { useSimpleScreen } from "../../../stores/screen-store";
 import type { Track } from "@openreel/core";
 import { useT } from "@openreel/i18n/react";
 import {
@@ -140,6 +142,7 @@ export const TrackHeader: React.FC<TrackHeaderProps> = React.memo(function Track
   const setGainLineVisible = useTimelineStore((state) => state.setGainLineVisible);
   const showAutomationLanes = useTimelineStore((state) => state.automationLaneTracks[track.id] === true);
   const setAutomationLanesVisible = useTimelineStore((state) => state.setAutomationLanesVisible);
+  const simple = useSimpleScreen() && !compact;
   const syncLocked = isSyncLocked(track);
   const toggleSyncLock = () => void setTrackSyncLock(track.id, !syncLocked);
 
@@ -250,7 +253,7 @@ export const TrackHeader: React.FC<TrackHeaderProps> = React.memo(function Track
           track.locked ? "bg-bg-2/50" : "bg-bg-1"
         }`}
       >
-          {targetKind ? (
+          {simple ? null : targetKind ? (
             <button
               type="button"
               className="workspace-track-badge"
@@ -325,7 +328,7 @@ export const TrackHeader: React.FC<TrackHeaderProps> = React.memo(function Track
                 aria-label={t("Track is grouped")}
               />
             )}
-            {targetKind === "audio" && channelCount >= 2 && (
+            {!simple && targetKind === "audio" && channelCount >= 2 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="sm"
@@ -358,7 +361,7 @@ export const TrackHeader: React.FC<TrackHeaderProps> = React.memo(function Track
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            {targetKind && !(targetKind === "audio" && channelCount >= 2) && (
+            {!simple && targetKind && !(targetKind === "audio" && channelCount >= 2) && (
               <Button variant="ghost" size="sm"
                 type="button"
                 data-track-target={isTarget ? "true" : undefined}
@@ -388,7 +391,7 @@ export const TrackHeader: React.FC<TrackHeaderProps> = React.memo(function Track
                   hideTrack(track.id, !track.hidden);
                 }}
               >
-                <span aria-hidden>{track.hidden ? "○" : "◉"}</span>
+                {simple ? (track.hidden ? <EyeOff aria-hidden /> : <Eye aria-hidden />) : <span aria-hidden>{track.hidden ? "○" : "◉"}</span>}
               </Button>
             )}
             {track.type === "audio" && (
@@ -406,9 +409,9 @@ export const TrackHeader: React.FC<TrackHeaderProps> = React.memo(function Track
                     muteTrack(track.id, !track.muted);
                   }}
                 >
-                  M
+                  {simple ? (track.muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />) : "M"}
                 </Button>
-                <Button variant="ghost" size="sm"
+                {!simple && <Button variant="ghost" size="sm"
                   type="button"
                   aria-label={track.solo ? t("Clear solo {name}", { name: String(track.name) }) : t("Solo {name}", { name: String(track.name) })}
                   aria-pressed={track.solo}
@@ -424,10 +427,10 @@ export const TrackHeader: React.FC<TrackHeaderProps> = React.memo(function Track
                   }}
                 >
                   S
-                </Button>
+                </Button>}
               </>
             )}
-            <Button variant="ghost" size="sm"
+            {!simple && <Button variant="ghost" size="sm"
               type="button"
               data-sync-lock={syncLocked ? "on" : "off"}
               aria-label={t("Sync lock {name}", { name: track.name })}
@@ -442,7 +445,7 @@ export const TrackHeader: React.FC<TrackHeaderProps> = React.memo(function Track
               }}
             >
               <RefreshCw aria-hidden />
-            </Button>
+            </Button>}
             <Button variant="ghost" size="sm"
               type="button"
               aria-label={track.locked ? t("Unlock") : t("Lock")}
@@ -454,7 +457,7 @@ export const TrackHeader: React.FC<TrackHeaderProps> = React.memo(function Track
                 lockTrack(track.id, !track.locked);
               }}
             >
-              <span aria-hidden>L</span>
+              {simple ? (track.locked ? <Lock aria-hidden /> : <LockOpen aria-hidden />) : <span aria-hidden>L</span>}
             </Button>
           </div>
       </div>
