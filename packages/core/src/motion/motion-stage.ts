@@ -40,6 +40,14 @@ export interface StageItem {
   readonly aspect?: number;
   /** How thick it is, as if cut from board. */
   readonly depth?: number;
+  /** Colors of that thickness, front to back. Left out, it is a dark shade of the item. */
+  readonly edge?: readonly string[];
+  /** Degrees the item curves around the viewer; its ends come closer. */
+  readonly bend?: number;
+  /** How far the middle rises above the ends, in item heights. */
+  readonly arch?: number;
+  /** Height of a wave running through it, in item heights. */
+  readonly wave?: number;
   /** "lit" takes the light of the room, "glow" shines by itself, "shape" is one flat color. */
   readonly look?: "lit" | "glow" | "shape";
   readonly color?: string;
@@ -197,11 +205,23 @@ export function stageLightAt(stage: MotionStage, index: number, frame: number): 
   return light.strength * mix(1, level, flicker);
 }
 
+/** How far a point of a bent item, `u` from -0.5 to 0.5 along its width, moves: x in widths, y in item heights, z in widths. */
+export function stageBend(item: StageItem, u: number, time: number): StageVector {
+  const a = ((item.bend ?? 0) * Math.PI) / 180;
+  return [
+    a ? Math.sin(a * u) / a : u,
+    (item.arch ?? 0) * (1 - 4 * u * u) + (item.wave ?? 0) * Math.sin(u * 9.4 - time * 5),
+    a ? (1 - Math.cos(a * u)) / Math.abs(a) : 0,
+  ];
+}
+export const isBent = (item: StageItem) => !!(item.bend || item.arch || item.wave);
+
 export const STAGE_PRESETS = [
   { id: "projector-stage", label: "Projector Stage", description: "Cut-outs in a dark room with real shadows, and a new picture thrown over them every few frames", pictures: true, words: false },
   { id: "giant-and-watcher", label: "Giant and Watcher", description: "A small dark figure in front, and a huge glowing one rising out of the mist behind it", pictures: false, words: false },
   { id: "word-canyon", label: "Word Canyon", description: "The camera flies between huge letters with pictures inside them", pictures: true, words: true },
   { id: "disco-title", label: "Disco Title", description: "Words on a mirror floor of lit tiles while the room runs through the rainbow", pictures: false, words: true },
+  { id: "bent-words", label: "Bent Words", description: "Thick white words with rainbow edges, curved around the camera and waving", pictures: true, words: true },
   { id: "deep-collage", label: "Deep Collage", description: "A cut-out, props and a painting at different depths, with a slow push and focus blur", pictures: true, words: false },
   { id: "light-tunnel", label: "Light Tunnel", description: "Thin lines and debris rush past from one bright point", pictures: false, words: false },
 ] as const;
@@ -340,6 +360,33 @@ function plainStage(preset: StagePresetId, given: StageIngredients): MotionStage
           { time: duration, position: [2.4 * side, 1.7, 6 * back], target: [0, centre, 0], fov: 40, roll: 3 * side, ease: "linear" },
         ],
         blur: 0.2, glow: 0.45, rays: 0.12, raysFrom: [0, 2, -4], rainbow: 0.35,
+      };
+    }
+    case "bent-words": {
+      const split = (most: number) => words.split(/\s+/).reduce<string[]>((lines, word) => {
+        const last = lines[lines.length - 1];
+        if (last !== undefined && last.length + word.length < most) lines[lines.length - 1] = `${last} ${word}`; else lines.push(word);
+        return lines;
+      }, []);
+      const tallScreen = wide < 1;
+      let most = tallScreen ? 6 : 13, rows = split(most);
+      while (rows.length > (tallScreen ? 5 : 3)) rows = split(++most);
+      const long = Math.max(...rows.map((row) => row.length)), tall = Math.min(tallScreen ? 2.7 : 2.4, 14 / long), edge = color ? [color, "#ffffff", color] : ["#ff2fd0", "#ff2a3c", "#ffd21f", "#2fff7a", "#17e6ff", "#3a3cff"];
+      return {
+        ...base, background: "#020204", mist: 0.1, mistColor: "#101830", ambient: 0.3,
+        items: [
+          ...(ids.length ? [{ id: "backdrop", name: "Backdrop", assets: ids, every: every * 4, bend: 110, aspect: shape(pictures[0]), position: [0, -9.5, -9] as StageVector, height: Math.max(19, 31 * Math.max(1, wide / 1.78) / (shape(pictures[0]) ?? 1.78)), look: "glow" as const, strength: 0.3, shadow: false }] : []),
+          ...cast.slice(0, 1).map((asset, i) => stand(asset, i, [0, -2.6, -2.2], 5.4, { sway: 1.5 })),
+          ...rows.map((row, i): StageItem => ({ id: `row-${i}`, name: row, words: row, position: [0, (rows.length - 1) * tall * 0.6 - i * tall * 1.2 - tall * 0.5, 0], rotation: [0, 0, (i % 2 ? 2 : -2) * side], height: tall, depth: 0.8, edge,
+            bend: 95, arch: rows.length < 3 && i % 2 ? -0.22 : 0.3, wave: 0.09, look: "glow", strength: 0.92, color: "#ffffff", shadow: false })),
+        ],
+        lights: [{ color: "#ffffff", strength: 160, position: [2 * side, 4, 6], target: [0, 0.4, -1.6], angle: 32 }, { color: edge[0], strength: 90, position: [-4 * side, 1, 1], target: [0, 0.4, -1.6], angle: 40, flicker: 0.6, flickerEvery: 2 }],
+        debris: [{ kind: "dust", amount: 0.5, speed: 0.5, colors: ["#ffffff"] }],
+        camera: [
+          { time: 0, position: [-3.4 * side, -2.4, 7.2 * back], target: [-0.2 * side, 0.1, 0], fov: 52, roll: -7 * side, focus: 7 * back },
+          { time: duration, position: [2.6 * side, 2, 5.8 * back], target: [0.2 * side, 0, 0], fov: 56, roll: 5 * side, focus: 5.2 * back, ease: "smooth" },
+        ],
+        blur: 0.2, glow: 0.22, rays: 0.12, raysFrom: [0, 5, -8],
       };
     }
     case "light-tunnel": {

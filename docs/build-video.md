@@ -45,7 +45,8 @@ Times are in frames, unless `"unit": "seconds"`.
 
 ## 3D scenes
 
-Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `deep-collage`, `light-tunnel`.
+Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `bent-words`, `deep-collage`, `light-tunnel`.
+- Any item in `stage.items` can take `depth` (thickness), `edge` (colors of that thickness, front to back), `bend` (degrees it curves around the viewer), `arch` and `wave` (in item heights).
 
 - `cast`: cut-outs with nothing around them (PNG or WebP), the most important first. `pictures`: whole pictures or video, for thrown light, backdrops and inside letters. Neither is sorted or cut out here; the app's own button does that.
 - `words`, `color` (`"#ff2a14"`), `every` (a new picture every so many frames), `seed` (another arrangement).

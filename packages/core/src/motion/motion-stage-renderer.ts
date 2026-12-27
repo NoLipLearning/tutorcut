@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { stageCameraAt, stageFrame, stageItemAt, stageLightAt, stagePick, stageRandom, type MotionStage, type StageDebris, type StageItem } from "./motion-stage";
+import { isBent, stageBend, stageCameraAt, stageFrame, stageItemAt, stageLightAt, stagePick, stageRandom, type MotionStage, type StageDebris, type StageItem } from "./motion-stage";
 
 export interface MotionStageRenderInput {
   readonly stage: MotionStage;
@@ -155,6 +155,7 @@ export class MotionStageRenderer {
       const words = item.words !== undefined || (item.assets?.length ?? 0) > 0;
       const shown = !words || skin !== null, at = stageItemAt(stage, item, time);
       const wide = item.height * (skin && (item.words !== undefined || item.aspect === undefined || (item.assets?.length ?? 0) > 1) ? skin.aspect : (item.aspect ?? skin?.aspect ?? 1));
+      if (isBent(item)) this.bend(piece.front.geometry, item, wide, time);
       for (const mesh of [piece.front, piece.sides, piece.mirrored]) {
         if (!mesh) continue;
         const flip = mesh === piece.mirrored ? -1 : 1;
@@ -254,6 +255,16 @@ export class MotionStageRenderer {
     return this.built;
   }
 
+  /** Moves the points of a bent item's own sheet; its sides and its reflection share it. */
+  private bend(sheet: THREE.BufferGeometry, item: StageItem, wide: number, time: number): void {
+    const at = sheet.attributes.position as THREE.BufferAttribute, uv = sheet.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < at.count; i++) {
+      const [x, y, z] = stageBend(item, uv.getX(i) - 0.5, time);
+      at.setXYZ(i, x, uv.getY(i) + y, z * wide);
+    }
+    at.needsUpdate = true;
+  }
+
   private piece(scene: THREE.Scene, item: StageItem, mirrored: boolean): Piece {
     const strength = item.strength ?? 1, tint = new THREE.Color(item.color ?? "#ffffff"), pictured = item.words !== undefined || (item.assets?.length ?? 0) > 0;
     // A cut-out edge: hard for the shadow and the depth, smoothed by the extra samples per pixel.
@@ -261,19 +272,25 @@ export class MotionStageRenderer {
     const skin = () => (item.look === "glow" || item.look === "shape"
       ? new THREE.MeshBasicMaterial({ ...cut, color: tint.clone().multiplyScalar(strength) })
       : new THREE.MeshStandardMaterial({ ...cut, color: tint.clone().multiplyScalar(strength), roughness: 0.88 }));
-    const front = new THREE.Mesh(this.plane, skin());
+    const sheet = isBent(item) ? new THREE.PlaneGeometry(1, 1, 64, 1) : this.plane;
+    const front = new THREE.Mesh(sheet, skin());
+    front.frustumCulled = sheet === this.plane;
     front.castShadow = item.shadow !== false; front.receiveShadow = true;
     scene.add(front);
     let sides: THREE.InstancedMesh | undefined;
     if (item.depth && pictured) {
       const layers = Math.max(2, Math.min(28, Math.ceil(item.depth / 0.028)));
-      sides = new THREE.InstancedMesh(this.plane, item.look === "shape" ? skin() : new THREE.MeshBasicMaterial({ ...cut, color: tint.clone().multiplyScalar(item.look === "glow" ? 0.16 : 0.05) }), layers);
+      sides = new THREE.InstancedMesh(sheet, item.look === "shape" ? skin() : new THREE.MeshBasicMaterial({ ...cut, color: item.edge?.length ? new THREE.Color("#ffffff") : tint.clone().multiplyScalar(item.look === "glow" ? 0.16 : 0.05) }), layers);
+      if (item.edge?.length) for (let i = 0; i < layers; i++) {
+        const along = (i / Math.max(1, layers - 1)) * (item.edge.length - 1), k = Math.min(item.edge.length - 2, Math.floor(along));
+        sides.setColorAt(i, k < 0 ? new THREE.Color(item.edge[0]) : new THREE.Color(item.edge[k]).lerp(new THREE.Color(item.edge[k + 1]), along - k));
+      }
       for (let i = 0; i < layers; i++) sides.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0, 0, (-item.depth * (i + 1)) / layers));
       sides.frustumCulled = false;
       scene.add(sides);
     }
     let twin: THREE.Mesh | undefined;
-    if (mirrored) { twin = new THREE.Mesh(this.plane, skin()); scene.add(twin); }
+    if (mirrored) { twin = new THREE.Mesh(sheet, skin()); twin.frustumCulled = front.frustumCulled; scene.add(twin); }
     return { front, sides, mirrored: twin };
   }
 
