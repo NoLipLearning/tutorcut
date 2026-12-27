@@ -7357,5 +7357,10 @@
   "Select other items and paste the properties onto them.": "Sélectionnez d’autres éléments et collez-y les propriétés.",
   "Copy the properties of something first.": "Copiez d’abord les propriétés d’un élément.",
   "Magnetic track": "Piste magnétique",
-  "The magnet left a gap": "L’aimant a laissé un vide"
+  "The magnet left a gap": "L’aimant a laissé un vide",
+  "Close {name}": "Fermer {name}",
+  "Open Group": "Ouvrir le groupe",
+  "Group {n}": "Groupe {n}",
+  "Ungrouped": "Groupe dissocié",
+  "Effects and animations on the group itself were removed. Undo brings them back.": "Les effets et animations du groupe lui-même ont été supprimés. Annuler les rétablit."
 }

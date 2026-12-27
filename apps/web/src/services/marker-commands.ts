@@ -12,6 +12,7 @@ import {
 import { chapterMarkers, chaptersToWebVtt, chaptersToYouTubeText, deliveryChapters } from "@openreel/core/export/chapters";
 import { markerSourceMetadata } from "./export-metadata";
 import { useEditorWorkspaceStore } from "../stores/editor-workspace-store";
+import { useScreenStore } from "../stores/screen-store";
 import { useProjectStore } from "../stores/project-store";
 import { useTimelineStore } from "../stores/timeline-store";
 import { useUIStore } from "../stores/ui-store";
@@ -88,7 +89,8 @@ export async function addMarkerAtPlayhead(): Promise<void> {
   }
   await useProjectStore
     .getState()
-    .addMarker(time, `Marker ${markers().length + 1}`, DEFAULT_MARKER_COLOR);
+    // The simple screen has one kind of marker, as Camtasia does: they become the chapters of the exported video.
+    .addMarker(time, `Marker ${markers().length + 1}`, DEFAULT_MARKER_COLOR, useScreenStore.getState().mode === "simple" ? { kind: "chapter" } : undefined);
 }
 
 /** Alt+M: edit the marker at (or the nearest one before) the playhead. */

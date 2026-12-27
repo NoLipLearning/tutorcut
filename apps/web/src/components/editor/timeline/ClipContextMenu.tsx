@@ -32,7 +32,7 @@ import {
   Group,
   Ungroup,
 } from "@/icons/lucide-compat";
-import { findLinkedPartners, effectiveTimeInterpolation, isTimeInterpolation, TIME_INTERPOLATION_LABELS, TIME_INTERPOLATION_MODES, type Clip, type Track } from "@openreel/core";
+import { findLinkedPartners, getCompoundClipId, effectiveTimeInterpolation, isTimeInterpolation, TIME_INTERPOLATION_LABELS, TIME_INTERPOLATION_MODES, type Clip, type Track } from "@openreel/core";
 import { setClipsTimeInterpolation, timeInterpolationTargets } from "../../../services/time-interpolation-edit";
 import { useProjectStore } from "../../../stores/project-store";
 import { useTimelineStore } from "../../../stores/timeline-store";
@@ -277,6 +277,7 @@ export function ClipContextMenu({
       if (!ui.selectedItems.some((selected) => selected.id === clip.id)) ui.select({ type: "clip", id: clip.id });
       keyboardShortcuts.runCommand(id);
     };
+    const nested = getCompoundClipId(clip) !== null;
     return (
       <ContextMenuContent className="w-[250px]" data-testid="simple-clip-menu"
         onPointerDown={event => event.stopPropagation()} onMouseDown={event => event.stopPropagation()}
@@ -293,8 +294,9 @@ export function ClipContextMenu({
         {isVideoWithAudio && <ContextMenuItem disabled={editingDisabled} onSelect={() => void handleSeparateAudio()}>{t("Separate Audio and Video")}</ContextMenuItem>}
         {(isVideo || isAudio) && <ContextMenuItem disabled={editingDisabled} onSelect={run(command("editing.speedDuration"))}>{t("Clip Speed…")}</ContextMenuItem>}
         <ContextMenuSeparator />
-        {item(t("Group"), "editing.group", command("editing.group"), editingDisabled || selectedCount < 2)}
-        {item(t("Ungroup"), "editing.ungroup", command("editing.ungroup"), editingDisabled || !clip.groupId)}
+        {item(t("Group"), "editing.group", command("editing.group"), editingDisabled || (selectedCount < 2 && nested))}
+        {nested && <ContextMenuItem data-testid="open-group" onSelect={() => { void openNestClip(clip.id); onClose?.(); }}>{t("Open Group")}</ContextMenuItem>}
+        {item(t("Ungroup"), "editing.ungroup", command("editing.ungroup"), editingDisabled || !(nested || clip.groupId))}
         <ContextMenuSeparator />
         {item(t("Copy Properties"), "editing.copyProperties", () => copyProperties(clip.id))}
         {item(t("Paste Properties"), "editing.pasteProperties", () => pasteProperties(clip.id), editingDisabled || !copiedProperties)}

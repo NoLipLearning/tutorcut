@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useEditorWorkspaceStore } from "../../stores/editor-workspace-store";
 import { translateNow } from "@openreel/i18n/translate";
 import { useT } from "@openreel/i18n/react";
@@ -599,34 +600,42 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
   useEffect(() => {
     const el = tracksRef.current;
     if (!el) return;
+    // A wheel or trackpad sends several steps per drawn frame: add them up and zoom once per frame.
+    let factor = 1;
+    let clientX = 0;
+    let frame = 0;
+    const zoom = () => {
+      frame = 0;
+      const pointerX = clientX - el.getBoundingClientRect().left;
+      const { pixelsPerSecond: pps, setZoom: applyZoom } = useTimelineStore.getState();
+      const inset = phone ? el.clientWidth / 2 : 0;
+      const timeAtCursor = (pointerX + el.scrollLeft - inset) / pps;
+      const next = Math.max(ZOOM_PRESETS.MIN, Math.min(ZOOM_PRESETS.MAX, pps * factor));
+      factor = 1;
+      if (next === pps) return;
+      // The new width has to be there before the scroll position that depends on it, or the view jumps for a frame.
+      flushSync(() => applyZoom(next));
+      el.scrollLeft = phone
+        ? useTimelineStore.getState().playheadPosition * next
+        : Math.max(0, timeAtCursor * next - pointerX);
+    };
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        const rect = el.getBoundingClientRect();
-        const pointerX = e.clientX - rect.left;
-        const { pixelsPerSecond: pps, setZoom: applyZoom } =
-          useTimelineStore.getState();
-        const inset = phone ? el.clientWidth / 2 : 0;
-        const timeAtCursor = (pointerX + el.scrollLeft - inset) / pps;
-        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-        const next = Math.max(
-          ZOOM_PRESETS.MIN,
-          Math.min(ZOOM_PRESETS.MAX, pps * factor),
-        );
-        if (next === pps) return;
-        applyZoom(next);
-        requestAnimationFrame(() => {
-          el.scrollLeft = phone
-            ? useTimelineStore.getState().playheadPosition * next
-            : Math.max(0, timeAtCursor * next - pointerX);
-        });
+        if (e.deltaY === 0) return;
+        factor *= e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        clientX = e.clientX;
+        frame ||= requestAnimationFrame(zoom);
       } else if (e.shiftKey && e.deltaY !== 0) {
         e.preventDefault();
         el.scrollLeft += e.deltaY;
       }
     };
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener("wheel", onWheel);
+    };
   }, [phone]);
 
   const handleTrackDragStart = useCallback(
@@ -1498,7 +1507,7 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
       className="h-full bg-tl-bg flex flex-col min-h-0 relative overflow-hidden"
     >
       <ReplaceDropMenu />
-      {!phone && (!simple || (project.sequences?.length ?? 0) > 1) && <SequenceTabs />}
+      {!phone && (!simple || (project.openSequenceIds?.length ?? 0) > 1) && <SequenceTabs />}
       {/* ── Timeline toolbar (mock: 48px line-icon tools + emerald zoom slider) ── */}
       {phone ? <ShadcnPopover open={phoneOptionsOpen} onOpenChange={setPhoneOptionsOpen}>
         <PopoverTrigger asChild><ShadcnButton type="button" variant="ghost" size="icon" className="mobile-timeline-add" aria-label={t("Add media or open timeline tools")}><Plus size={20} aria-hidden /></ShadcnButton></PopoverTrigger>

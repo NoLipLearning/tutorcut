@@ -52,6 +52,7 @@ export {
   listSequences,
   moveSequencesToBin,
   nestClips,
+  unnestClip,
   nestedSequenceIds,
   projectForSequence,
   renameSequence,

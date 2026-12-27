@@ -10,6 +10,7 @@ import React, {
 import { hasExportSdrChoice, rememberExportSdrChoice } from "./export-hdr-choice";
 import { useProjectStore } from "../../stores/project-store";
 import { useUIStore } from "../../stores/ui-store";
+import { useSimpleScreen } from "../../stores/screen-store";
 import { ExportStemsSection } from "./ExportStemsSection";
 import { ExportPresetManager } from "./ExportPresetManager";
 import { estimatePresetBytes, formatEstimatedSize } from "./export-preset-estimate";
@@ -541,6 +542,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
   const projectName = useProjectStore((state) => state.project.name);
   const [captionExport, setCaptionExport] = useState<CaptionExportSettings>({ tracks: [] });
   const [embedChapters, setEmbedChapters] = useState(true);
+  const simple = useSimpleScreen();
   const chapterMarkerCount = useProjectStore((state) => state.project.timeline.markers.filter((m) => m.kind === "chapter").length);
   const [timecodeBurnIn, setTimecodeBurnIn] = useState<TimecodeBurnInSettings>({ enabled: false });
   const loudnessInvalid =
@@ -570,11 +572,11 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
       // One click, on every video tab: the sequence timecode is drawn into each frame.
       burnInTimecode: timecodeBurnIn.enabled && activeTab !== "stills" ? { ...timecodeBurnIn } : undefined,
       // MP4 / MOV: chapter markers become chapters of the file.
-      ...(activeTab === "custom" && embedChapters && chapterMarkerCount > 0 ? { embedChapters: true } : {}),
+      ...((activeTab === "custom" || simple) && embedChapters && chapterMarkerCount > 0 ? { embedChapters: true } : {}),
       // On unless switched off: the engine copies untouched spans whenever the export matches the sources.
       ...(smartRenderOn ? {} : { smartRender: false }),
     }),
-    [exportSection, validMarkedRange, loudness, activeTab, captionExport, timecodeBurnIn, sequenceIsSurround, audioChannelChoice, smartRenderOn, embedChapters, chapterMarkerCount],
+    [exportSection, validMarkedRange, loudness, activeTab, captionExport, timecodeBurnIn, sequenceIsSurround, audioChannelChoice, smartRenderOn, embedChapters, chapterMarkerCount, simple],
   );
 
   /** Sidecar caption files are independent of the render: save them when the export starts. */

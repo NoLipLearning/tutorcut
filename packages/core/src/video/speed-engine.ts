@@ -16,6 +16,8 @@ interface ClipSpeedData {
   pitchCorrection: boolean;
   freezeFrames: FreezeFrame[];
   originalDuration: number;
+  /** The clip goes on showing its last frame after its footage (`clip.holdTail`). */
+  holdsLastFrame?: boolean;
 }
 
 export const SPEED_MIN = 0.1;
@@ -338,8 +340,9 @@ export class SpeedEngine {
     }
 
     let sourceTime = adjustedTime * data.baseSpeed;
-    // Past the end of the footage the last frame is held: read inside it, not at the frame after the cut.
-    if (sourceTime > data.originalDuration + 1e-4) sourceTime = Math.max(0, data.originalDuration - 1e-3);
+    // Past the end of the footage the last frame is held: read inside it, not at the frame after the cut. On a clip
+    // with a hold that starts at the very end, where any other clip has already stopped.
+    if (sourceTime > data.originalDuration + (data.holdsLastFrame ? -1e-6 : 1e-4)) sourceTime = Math.max(0, data.originalDuration - 1e-3);
     if (data.reverse) {
       sourceTime = data.originalDuration - sourceTime;
     }

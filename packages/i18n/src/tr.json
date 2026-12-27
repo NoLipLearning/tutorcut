@@ -7357,5 +7357,10 @@
   "Select other items and paste the properties onto them.": "Başka öğeleri seçip özellikleri onlara yapıştırın.",
   "Copy the properties of something first.": "Önce bir öğenin özelliklerini kopyalayın.",
   "Magnetic track": "Manyetik parça",
-  "The magnet left a gap": "Mıknatıs bir boşluk bıraktı"
+  "The magnet left a gap": "Mıknatıs bir boşluk bıraktı",
+  "Close {name}": "{name} öğesini kapat",
+  "Open Group": "Grubu aç",
+  "Group {n}": "Grup {n}",
+  "Ungrouped": "Grup çözüldü",
+  "Effects and animations on the group itself were removed. Undo brings them back.": "Grubun kendisindeki efektler ve animasyonlar kaldırıldı. Geri al ile geri gelir."
 }

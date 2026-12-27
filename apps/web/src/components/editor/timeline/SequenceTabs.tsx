@@ -21,7 +21,8 @@ import {
   Input,
 } from "@openreel/ui";
 import { Copy, Edit3, Layers, Plus, Trash2, X } from "@/icons/lucide-compat";
-import { ensureSequences, type Sequence } from "@openreel/core";
+import { ensureSequences, MAIN_SEQUENCE_ID, type Sequence } from "@openreel/core";
+import { useSimpleScreen } from "../../../stores/screen-store";
 import { useT } from "@openreel/i18n/react";
 import { useProjectStore } from "../../../stores/project-store";
 import { useUIStore } from "../../../stores/ui-store";
@@ -171,6 +172,9 @@ export const NewSequenceDialog: React.FC<{ open: boolean; onOpenChange: (open: b
 export const SequenceTabs: React.FC = React.memo(function SequenceTabs() {
   const t = useT();
   const { tabs, activeId, total } = useSequenceTabs();
+  // The simple screen has one timeline and groups that open in tabs beside it.
+  const simple = useSimpleScreen();
+  const nameOf = (sequence: Sequence) => (simple && sequence.id === MAIN_SEQUENCE_ID ? t("Timeline") : sequence.name);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dragOver, setDragOver] = useState<string | null>(null);
@@ -236,12 +240,12 @@ export const SequenceTabs: React.FC = React.memo(function SequenceTabs() {
                 {renamingId === sequence.id ? (
                   <SequenceNameEditor sequence={sequence} onDone={() => setRenamingId(null)} />
                 ) : (
-                  <span className="min-w-0 truncate" title={sequence.name} data-testid="sequence-tab-name">{sequence.name}</span>
+                  <span className="min-w-0 truncate" title={nameOf(sequence)} data-testid="sequence-tab-name">{nameOf(sequence)}</span>
                 )}
-                {tabs.length > 1 && (
+                {tabs.length > 1 && !(simple && sequence.id === MAIN_SEQUENCE_ID) && (
                   <button
                     type="button"
-                    aria-label={t("Close sequence {name}", { name: sequence.name })}
+                    aria-label={t(simple ? "Close {name}" : "Close sequence {name}", { name: nameOf(sequence) })}
                     data-testid="sequence-tab-close"
                     onClick={(event) => {
                       event.stopPropagation();
@@ -258,13 +262,13 @@ export const SequenceTabs: React.FC = React.memo(function SequenceTabs() {
               <ContextMenuItem onSelect={() => setRenamingId(sequence.id)}><Edit3 size={13} aria-hidden />{t("Rename")}</ContextMenuItem>
               <ContextMenuItem onSelect={() => void duplicateSequenceCommand(sequence.id)}><Copy size={13} aria-hidden />{t("Duplicate")}</ContextMenuItem>
               <ContextMenuItem disabled={tabs.length <= 1} onSelect={() => void closeSequenceTabCommand(sequence.id)}><X size={13} aria-hidden />{t("Close tab")}</ContextMenuItem>
-              <ContextMenuSeparator />
-              <ContextMenuItem disabled={total <= 1} onSelect={() => void deleteSequenceCommand(sequence.id)}><Trash2 size={13} aria-hidden />{t("Delete sequence")}</ContextMenuItem>
+              {!simple && <ContextMenuSeparator />}
+              {!simple && <ContextMenuItem disabled={total <= 1} onSelect={() => void deleteSequenceCommand(sequence.id)}><Trash2 size={13} aria-hidden />{t("Delete sequence")}</ContextMenuItem>}
             </ContextMenuContent>
           </ContextMenu>
         );
       })}
-      <DropdownMenu>
+      {!simple && <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
@@ -285,7 +289,7 @@ export const SequenceTabs: React.FC = React.memo(function SequenceTabs() {
           <DropdownMenuItem disabled={!hasSelectedClips} onSelect={() => void nestSelectedClips()}>{t("Nest selected clips")}</DropdownMenuItem>
           <DropdownMenuItem data-testid="make-subsequence" onSelect={() => void makeSubsequenceCommand()}>{t("Make subsequence from In/Out or selection")}</DropdownMenuItem>
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
       <NewSequenceDialog open={dialogOpen} onOpenChange={setDialogOpen} />
     </div>
   );

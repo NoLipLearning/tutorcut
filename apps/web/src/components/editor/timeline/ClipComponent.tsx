@@ -330,7 +330,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
       if(time>clip.startTime && time<clip.startTime+clip.duration) void editTimelineSelection([clip.id], "split", time);
       return;
     }
-    onSelect(clip.id, e.shiftKey || e.metaKey);
+    onSelect(clip.id, e.shiftKey || e.metaKey || e.ctrlKey);
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -651,7 +651,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
     const handlePendingMouseUp = (e: MouseEvent) => {
       dragPendingRef.current.active = false;
       setIsPendingDrag(false);
-      onSelect(clip.id, e.shiftKey || e.metaKey);
+      onSelect(clip.id, e.shiftKey || e.metaKey || e.ctrlKey);
     };
 
     const stopListening = listenTimelineGesture(touchGesture.pointerId, handlePendingMouseMove, handlePendingMouseUp, () => {

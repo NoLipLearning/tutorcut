@@ -7357,5 +7357,10 @@
   "Select other items and paste the properties onto them.": "Chọn các mục khác rồi dán thuộc tính lên chúng.",
   "Copy the properties of something first.": "Trước tiên hãy sao chép thuộc tính của một mục.",
   "Magnetic track": "Track nam châm",
-  "The magnet left a gap": "Nam châm để lại một khoảng trống"
+  "The magnet left a gap": "Nam châm để lại một khoảng trống",
+  "Close {name}": "Đóng {name}",
+  "Open Group": "Mở nhóm",
+  "Group {n}": "Nhóm {n}",
+  "Ungrouped": "Đã bỏ nhóm",
+  "Effects and animations on the group itself were removed. Undo brings them back.": "Hiệu ứng và hoạt ảnh trên chính nhóm đã bị xóa. Hoàn tác để khôi phục."
 }

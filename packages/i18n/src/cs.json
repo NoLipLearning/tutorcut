@@ -7357,5 +7357,10 @@
   "Select other items and paste the properties onto them.": "Vyberte jiné položky a vložte na ně vlastnosti.",
   "Copy the properties of something first.": "Nejprve zkopírujte vlastnosti nějaké položky.",
   "Magnetic track": "Magnetická stopa",
-  "The magnet left a gap": "Magnet nechal mezeru"
+  "The magnet left a gap": "Magnet nechal mezeru",
+  "Close {name}": "Zavřít {name}",
+  "Open Group": "Otevřít skupinu",
+  "Group {n}": "Skupina {n}",
+  "Ungrouped": "Skupina zrušena",
+  "Effects and animations on the group itself were removed. Undo brings them back.": "Efekty a animace na samotné skupině byly odebrány. Vrátíte je tlačítkem Zpět."
 }

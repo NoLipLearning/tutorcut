@@ -26,6 +26,7 @@ import {
   renameSequence,
   reorderOpenSequences,
   syncActiveSequence,
+  unnestClip,
   wouldCreateSequenceCycle,
 } from "./sequences";
 
@@ -148,6 +149,73 @@ describe("active sequence invariant", () => {
 
   it("rejects invalid settings", () => {
     expect(createSequence(ensureSequences(legacyProject()), { settings: { width: 0 } }).ok).toBe(false);
+  });
+});
+
+describe("ungrouping a nest", () => {
+  const withTitle = () => ({
+    ...legacyProject(),
+    textClips: [{ id: "title", trackId: "v1", startTime: 5, duration: 2, text: "Hi" }] as unknown as Project["textClips"],
+  });
+  const layout = (project: Project) => ({
+    tracks: project.timeline.tracks.map((t) => [t.id, t.clips.map((c) => [c.id, c.trackId, c.startTime, c.duration])]),
+    markers: project.timeline.markers,
+    titles: project.textClips?.map((t) => [t.id, t.trackId, t.startTime]),
+  });
+  const must = (result: ReturnType<typeof nestClips>) => {
+    if (!result.ok) throw new Error(result.message);
+    return result;
+  };
+
+  it("puts everything back exactly where it was", () => {
+    const base = ensureSequences(withTitle());
+    const group = must(nestClips(base, ["b", "title"], "Group 1"));
+    expect(group.project.textClips?.[0].startTime).toBe(1);
+    const back = must(unnestClip(group.project, group.clipId as string)).project;
+    expect(layout(back)).toEqual(layout(base));
+    expect(back.sequences).toHaveLength(1);
+    expect(back.nestedInstances).toEqual([]);
+  });
+
+  it("follows a group that was moved, in time and to another track", () => {
+    const base = ensureSequences({ ...legacyProject(), timeline: { ...legacyProject().timeline, tracks: [track("top", "video"), ...legacyProject().timeline.tracks] } });
+    const group = must(nestClips(base, ["b"]));
+    const nest = group.project.timeline.tracks.flatMap((t) => t.clips).find((c) => c.id === group.clipId) as Clip;
+    const moved = { ...group.project, timeline: { ...group.project.timeline, tracks: group.project.timeline.tracks.map((t) => ({ ...t, clips: [...t.clips.filter((c) => c.id !== nest.id), ...(t.id === "top" ? [{ ...nest, trackId: "top", startTime: 1 }] : [])] })) } };
+    const back = must(unnestClip(moved, nest.id)).project;
+    expect(back.timeline.tracks.find((t) => t.id === "top")?.clips.map((c) => [c.id, c.trackId, c.startTime])).toEqual([["b", "top", 1]]);
+  });
+
+  it("gives clips a track of their own when their old place is taken", () => {
+    const group = must(nestClips(ensureSequences(legacyProject()), ["a", "b"]));
+    const nest = group.project.timeline.tracks[0].clips[0];
+    // The nest slid to 1 s and something else now sits behind it at 9 s, where nothing may be overwritten.
+    const shifted = { ...group.project, timeline: { ...group.project.timeline, tracks: group.project.timeline.tracks.map((t) => (t.id === "v1" ? { ...t, clips: [{ ...nest, startTime: 1 }, clip("late", "v1", 8.5, 2)] } : t)) } };
+    const back = must(unnestClip(shifted, nest.id)).project;
+    const where = Object.fromEntries(back.timeline.tracks.flatMap((t) => t.clips.map((c) => [c.id, t.id])));
+    expect(where.late).toBe("v1");
+    expect(where.a).toBe(where.b);
+    expect(where.a).not.toBe("v1");
+    expect(back.timeline.tracks.every((t) => t.clips.every((c) => c.trackId === t.id))).toBe(true);
+  });
+
+  it("leaves the other copy of a group alone", () => {
+    const group = must(nestClips(ensureSequences(legacyProject()), ["a"]));
+    const twice = must(insertSequenceAsNest(group.project, group.sequenceId as string, { trackId: "v1", startTime: 20 }));
+    const back = must(unnestClip(twice.project, group.clipId as string)).project;
+    expect(getSequence(back, group.sequenceId as string)).toBeTruthy();
+    expect(countSequenceInstances(back, group.sequenceId as string)).toBe(1);
+    expect(back.sequences).toHaveLength(2);
+    const ids = back.sequences!.flatMap((s) => s.timeline.tracks.flatMap((t) => t.clips.map((c) => c.id)));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("says why a trimmed group cannot be taken apart", () => {
+    const group = must(nestClips(ensureSequences(legacyProject()), ["a", "b"]));
+    const cut = { ...group.project, timeline: { ...group.project.timeline, tracks: group.project.timeline.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => ({ ...c, duration: 3, outPoint: 3 })) })) } };
+    const result = unnestClip(cut, group.clipId as string);
+    expect(result.ok).toBe(false);
+    expect(unnestClip(cut, "a").ok).toBe(false);
   });
 });
 

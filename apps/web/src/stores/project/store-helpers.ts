@@ -258,6 +258,7 @@ export function createProjectStoreHelpers(
           data.keyframes = (c.speedKeyframes ?? []).map((key) => ({ ...key }));
           data.freezeFrames = (c.freezeFrames ?? []).map((frame) => ({ ...frame }));
           data.pitchCorrection = c.pitchCorrection ?? true;
+          data.holdsLastFrame = Boolean(c.holdTail);
         }
       }
     }

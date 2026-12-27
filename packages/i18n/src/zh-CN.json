@@ -7357,5 +7357,10 @@
   "Select other items and paste the properties onto them.": "选择其他项目并粘贴属性。",
   "Copy the properties of something first.": "请先复制某项的属性。",
   "Magnetic track": "磁吸轨道",
-  "The magnet left a gap": "磁吸留下了间隙"
+  "The magnet left a gap": "磁吸留下了间隙",
+  "Close {name}": "关闭{name}",
+  "Open Group": "打开编组",
+  "Group {n}": "编组 {n}",
+  "Ungrouped": "已取消编组",
+  "Effects and animations on the group itself were removed. Undo brings them back.": "应用在编组本身上的效果和动画已移除。撤销可恢复。"
 }
