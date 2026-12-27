@@ -20,6 +20,9 @@ import {
   isNeutralColorGrading,
   type ProEffectType,
   type BurnInEffectType,
+  framePixelScale,
+  pixelParamsOf,
+  scaleEffectPixels,
 } from "@openreel/core";
 import type { Effect } from "@openreel/core";
 import { v4 as uuidv4 } from "uuid";
@@ -435,6 +438,36 @@ export class EffectsBridge {
       : effect;
   }
 
+  private projectSize: { width: number; height: number } | null = null;
+
+  /** The project frame in display pixels. Effect settings given in pixels are measured on it, as in the export. */
+  setProjectSize(width: number, height: number): void {
+    this.projectSize = { width, height };
+  }
+
+  /** Size of `frame` fitted into the project frame, or null when it already has that size. */
+  projectFitSize(frame: { width: number; height: number }): { width: number; height: number } | null {
+    const project = this.projectSize;
+    const scale = project ? framePixelScale(frame.width, frame.height, project.width, project.height) : 1;
+    if (scale === 1) return null;
+    return {
+      width: Math.max(1, Math.round(frame.width / scale)),
+      height: Math.max(1, Math.round(frame.height / scale)),
+    };
+  }
+
+  /** Effects with live overrides applied and pixel settings converted to the pixels of `frame`. */
+  private effectsForFrame(
+    effects: readonly { id: string; type: string; enabled: boolean; params: Record<string, unknown> }[],
+    frame: { width: number; height: number },
+  ): Effect[] {
+    const live = effects.map((effect) => this.withTransientParams(effect)) as Effect[];
+    const project = this.projectSize;
+    return project
+      ? scaleEffectPixels(live, framePixelScale(frame.width, frame.height, project.width, project.height))
+      : live;
+  }
+
   getEffects(clipId: string): VideoEffect[] {
     const effects = this.clipEffects.get(clipId) || [];
     return [...effects].sort((a, b) => a.order - b.order);
@@ -457,6 +490,9 @@ export class EffectsBridge {
     ) {
       return null;
     }
+
+    // A CSS blur spreads and fades edges differently from the export's blur, so blurred clips are rendered instead.
+    if (enabledEffects.some((effect) => pixelParamsOf(effect.type).length > 0)) return null;
 
     const engineEffects: Effect[] = enabledEffects.map((e) => ({
       id: e.id,
@@ -570,12 +606,7 @@ export class EffectsBridge {
 
     try {
       // Convert VideoEffect[] to Effect[] for the engine
-      const engineEffects: Effect[] = enabledEffects.map((e) => ({
-        id: e.id,
-        type: e.type,
-        enabled: e.enabled,
-        params: this.withTransientParams(e).params,
-      }));
+      const engineEffects = this.effectsForFrame(enabledEffects, image);
 
       const result = await this.videoEffectsEngine.applyEffects(
         image,
@@ -638,9 +669,10 @@ export class EffectsBridge {
     }
     const runner = this.gradeRunner;
     this.gradeChain ??= new runner.GpuGradeChain();
-    const stack: Effect[] = (animated ?? this.getEffects(clipId))
-      .filter((effect) => effect.enabled !== false)
-      .map((effect) => ({ id: effect.id, type: effect.type, enabled: true, params: this.withTransientParams(effect).params }));
+    const stack = this.effectsForFrame(
+      (animated ?? this.getEffects(clipId)).filter((effect) => effect.enabled !== false),
+      image,
+    ).map((effect) => ({ id: effect.id, type: effect.type, enabled: true, params: effect.params }));
     const grading: ColorGradingSettings = { ...this.getColorGrading(clipId), ...sampled };
     const result = await runner.runGpuGrade(this.gradeChain, image, stack, grading);
     if (!result && this.gradeChain.broken) this.gradeChainOff = true;
@@ -658,9 +690,10 @@ export class EffectsBridge {
     effects: readonly Effect[],
   ): Promise<ImageBitmap> {
     if (!this.initialized || !this.videoEffectsEngine) return image;
-    const enabled = effects
-      .filter((effect) => effect.enabled !== false)
-      .map((effect) => this.withTransientParams(effect));
+    const enabled = this.effectsForFrame(
+      effects.filter((effect) => effect.enabled !== false),
+      image,
+    );
     if (enabled.length === 0) return image;
     try {
       const result = await this.videoEffectsEngine.applyEffects(image, enabled);
@@ -692,12 +725,7 @@ export class EffectsBridge {
     }
 
     try {
-      const engineEffects: Effect[] = enabledEffects.map((e) => ({
-        id: e.id,
-        type: e.type,
-        enabled: e.enabled,
-        params: this.withTransientParams(e).params,
-      }));
+      const engineEffects = this.effectsForFrame(enabledEffects, image);
 
       const canvas = await this.videoEffectsEngine.applyEffectsToCanvas(
         image,

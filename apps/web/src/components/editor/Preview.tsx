@@ -1092,7 +1092,7 @@ export const Preview: React.FC = () => {
   // every render path (scrub, playback, transitions) picks up the current
   // value without re-creating callbacks. (Blur fill draws a cover-fit blurred
   // backdrop of the base clip in both preview and export.)
-  const previewBgRef = useRef<string>(isDark ? "#000000" : "#ffffff");
+  const previewBgRef = useRef<string>("#000000");
 
   // Canvas interaction state for resize/move
   const [interactionMode, setInteractionMode] =
@@ -1514,6 +1514,7 @@ export const Preview: React.FC = () => {
   const programPar = normalizeSequencePar(settings.pixelAspectRatio);
   const programWidth = displayLayoutWidth(settings.width, programPar);
   setPreviewSequencePar(programPar);
+  getEffectsBridge().setProjectSize(settings.width * programPar, settings.height);
   const editingFrameDuration = editingFrameDurationMs(settings.frameRate);
 
   const canvasFillMode = project.timeline.backgroundFillMode;
@@ -1523,14 +1524,9 @@ export const Preview: React.FC = () => {
       previewBgRef.current = canvasFillColor;
       return;
     }
-    const screenBg =
-      typeof window !== "undefined"
-        ? getComputedStyle(document.documentElement)
-            .getPropertyValue("--screen-bg")
-            .trim()
-        : "";
-    previewBgRef.current = screenBg || (isDark ? "#000000" : "#ffffff");
-  }, [canvasFillMode, canvasFillColor, isDark]);
+    // Empty parts of the frame are black in the exported video, so the monitor shows them black in every theme.
+    previewBgRef.current = "#000000";
+  }, [canvasFillMode, canvasFillColor]);
 
   const playbackQuality = useUIStore((state) => state.playbackQuality);
   const hardwareAcceleration = useUIStore((state) => state.hardwareAcceleration);

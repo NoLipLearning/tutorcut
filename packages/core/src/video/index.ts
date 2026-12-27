@@ -6,6 +6,7 @@ export * from "./clip-iris";
 export * from "./canvas-fit";
 export * from "./video-effects-engine";
 export * from "./pro-effects";
+export * from "./effect-pixel-scale";
 export * from "./temporal-effects";
 export * from "./repair-effects";
 export * from "./creative-effects";

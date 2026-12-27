@@ -140,6 +140,7 @@ import { GPUCompositor, initializeGPUCompositor } from "./gpu-compositor";
 import { getRendererFactory, type Renderer } from "./renderer-factory";
 import { keyframeEngine } from "./keyframe-engine";
 import { samplePositionPath } from "../animation/spatial-path";
+import { framePixelScale, scaleEffectPixels } from "./effect-pixel-scale";
 import { getAnimatedVideoEffects, isRenderableVideoEffect } from "./animated-video-effects";
 import { createBurnInSource, drawBurnIn, timecodeBurnInOverlay, withBurnInText, type BurnInSource, type TimecodeBurnInSettings } from "./burn-in";
 import { getAnimatedColorGrading } from "./animated-color-grading";
@@ -273,6 +274,8 @@ export class VideoEngine {
   private frameCache: Map<string, CachedFrame> = new Map();
   /** Pixel aspect of the sequence being rendered (1 = square); clips are squeezed by it so they keep their display shape. */
   private sequencePixelAspect = 1;
+  /** Project frame in display pixels; effect settings given in pixels are measured on it. */
+  private sequenceDisplaySize: { width: number; height: number } | null = null;
   /** Burn-in source of the project being composed (frames are serialized, so one slot is enough). */
   private burnInSource: BurnInSource | undefined;
   private gifFrameCache: Map<string, GifFrameCache> = new Map();
@@ -1015,6 +1018,10 @@ export class VideoEngine {
     const scaleX = width / settings.width;
     const scaleY = height / settings.height;
     this.sequencePixelAspect = normalizeSequencePar(settings.pixelAspectRatio);
+    this.sequenceDisplaySize = {
+      width: settings.width * this.sequencePixelAspect,
+      height: settings.height,
+    };
     this.burnInSource = createBurnInSource(project);
 
     const activeTextClips = this.getActiveTextClips(timeline, time, options.textClips);
@@ -1446,7 +1453,7 @@ export class VideoEngine {
               geometry,
               opacity: t.opacity,
               grade: prepareHdrGrade(clipGrading, colorPipeline),
-              effects: resolveHdrEffects(clipInfo.effects ?? []).effects,
+              effects: resolveHdrEffects(this.effectsForFrame(clipInfo.effects ?? [], source)).effects,
             });
             if (bitmap && !bitmapFromCache) bitmap.close();
             continue;
@@ -1796,7 +1803,7 @@ export class VideoEngine {
         geometry,
         opacity: t.opacity * opacityScale,
         grade: prepareHdrGrade(grading, colorPipeline),
-        effects: resolveHdrEffects(clipInfo.effects ?? []).effects,
+        effects: resolveHdrEffects(this.effectsForFrame(clipInfo.effects ?? [], source)).effects,
       });
       return true;
     } finally {
@@ -1963,7 +1970,7 @@ export class VideoEngine {
         // Effects see display space (stored width x PAR), so blur-like radii are isotropic where the frame is shown.
         source = await snapshotInDisplaySpace(ctx.canvas, width, height, this.sequencePixelAspect);
         const effectsEngine = await this.ensureEffectsEngine(width, height);
-        const result = await effectsEngine.applyEffects(source, effects);
+        const result = await effectsEngine.applyEffects(source, this.effectsForFrame(effects, source));
         processed = result.image;
         if (!processed || processed.width <= 0 || processed.height <= 0) return;
         ctx.save();
@@ -2869,7 +2876,7 @@ export class VideoEngine {
       const effectsEngine = await this.ensureEffectsEngine(width, height);
       const result = await effectsEngine.applyEffects(
         sourceBitmap,
-        enabledEffects as Effect[],
+        this.effectsForFrame(enabledEffects as Effect[], sourceBitmap),
       );
       processedBitmap = result.image;
       // drawImage to the stored size squeezes the display-space result by 1/PAR.
@@ -3458,6 +3465,14 @@ export class VideoEngine {
     return processed;
   }
 
+  /** Effects with their pixel settings converted from project pixels to the pixels of `frame`. */
+  private effectsForFrame(effects: Effect[], frame: { width: number; height: number }): Effect[] {
+    const project = this.sequenceDisplaySize;
+    return project
+      ? scaleEffectPixels(effects, framePixelScale(frame.width, frame.height, project.width, project.height))
+      : effects;
+  }
+
   private async applyClipEffects(
     clipId: string,
     image: ImageBitmap,
@@ -3500,14 +3515,15 @@ export class VideoEngine {
       );
     }
 
-    const onGpu = await this.runGpuGradeChain(image, sourceImage, enabledEffects, undefined);
+    const frameEffects = this.effectsForFrame(enabledEffects, image);
+    const onGpu = await this.runGpuGradeChain(image, sourceImage, frameEffects, undefined);
     if (onGpu) return onGpu;
 
     try {
       const effectsEngine = await this.ensureEffectsEngine(width, height);
-      const result = this.exportMode && enabledEffects[0].type === "glow" && this.opaqueExportFrames.has(image)
-        ? await effectsEngine.applyEffects(image, enabledEffects, { opaqueExport: true })
-        : await effectsEngine.applyEffects(image, enabledEffects);
+      const result = this.exportMode && frameEffects[0].type === "glow" && this.opaqueExportFrames.has(image)
+        ? await effectsEngine.applyEffects(image, frameEffects, { opaqueExport: true })
+        : await effectsEngine.applyEffects(image, frameEffects);
       return this.adoptProcessedBitmap(image, sourceImage, result.image);
     } catch (error) {
       console.warn(
@@ -3526,7 +3542,7 @@ export class VideoEngine {
         let retryEngine: VideoEffectsEngine | null = null;
         try {
           retryEngine = await this.ensureEffectsEngine(width, height);
-          const result = await retryEngine.applyEffects(image, enabledEffects);
+          const result = await retryEngine.applyEffects(image, frameEffects);
           return this.adoptProcessedBitmap(image, sourceImage, result.image);
         } catch (retryError) {
           retryEngine?.dispose();
@@ -3560,7 +3576,7 @@ export class VideoEngine {
     const grading = colorGrading ? this.normalizeClipColorGrading(colorGrading) : undefined;
     if (enabledEffects.length === 0 && (!grading || isNeutralColorGrading(grading))) return null;
     void clipId;
-    return this.runGpuGradeChain(image, sourceImage, enabledEffects, grading);
+    return this.runGpuGradeChain(image, sourceImage, this.effectsForFrame(enabledEffects, image), grading);
   }
 
   private async runGpuGradeChain(
