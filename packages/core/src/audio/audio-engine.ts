@@ -33,7 +33,8 @@ import {
 } from "./clip-audio-resolution";
 import { scheduleVolumeAutomationOnGain } from "./clip-volume-automation";
 import { schedulePanAutomationOnParam } from "./clip-pan-automation";
-import { shouldPreservePitch, timeStretchChannels } from "./time-stretch";
+import { PITCH_SHIFT_EFFECT_TYPE, clipPitchRatio } from "./pitch-shift";
+import { timeStretchChannels } from "./time-stretch";
 import { getSharedStretchCache } from "./stretch-cache";
 import { getSharedSpectralRepairCache } from "./spectral/spectral-repair-cache";
 import { SPECTRAL_REPAIR_EFFECT_TYPE, getSpectralRepairRegions, type SpectralRegion } from "./spectral/spectral-regions";
@@ -794,19 +795,20 @@ export class AudioEngine {
     }
     // Maintain audio pitch: time-stretch the source excerpt to timeline length and play it at 1x,
     // instead of letting playbackRate resample it (which shifts pitch with speed).
-    const stretch = shouldPreservePitch(speed, clipInfo.pitchCorrection);
+    const pitch = clipPitchRatio(speed, clipInfo.pitchCorrection, clipInfo.effects);
+    const stretch = pitch !== null;
     let playSpeed = speed, processDuration = sourceDuration;
     if (stretch) {
       // Shared with the preview: the same clip range at the same speed is stretched once (off the main thread
       // where workers exist) and reused by later exports and passes.
       const cached = await getSharedStretchCache((channels, sampleRate) => this.buildStretchBuffer(channels, sampleRate)).request({
-        buffer: audioBuffer, speed, start: sourceOffset, end: sourceOffset + sourceDuration,
+        buffer: audioBuffer, speed, ...(pitch !== 1 ? { pitch } : {}), start: sourceOffset, end: sourceOffset + sourceDuration,
       });
       if (cached) {
         processingBuffer = reversed ? this.reversedCopy(cached) : cached;
       } else {
         const excerpt = reversed ? processingBuffer : this.extractAudioSegment(audioBuffer, sourceOffset, sourceDuration);
-        processingBuffer = this.stretchAudioBuffer(excerpt, speed);
+        processingBuffer = this.stretchAudioBuffer(excerpt, speed, pitch);
       }
       processingOffset = 0;
       playSpeed = 1;
@@ -874,7 +876,7 @@ export class AudioEngine {
   }> {
     const enabledEffects = clipInfo.effects.filter(
       (effect) =>
-        effect.enabled && effect.type !== "pan" && effect.type !== "fadeIn" && effect.type !== "fadeOut" && effect.type !== SPECTRAL_REPAIR_EFFECT_TYPE && effect.type !== ENHANCE_SPEECH_EFFECT_TYPE && effect.type !== REDUCE_REVERB_EFFECT_TYPE && effect.type !== NATIVE_PLUGIN_EFFECT_TYPE,
+        effect.enabled && effect.type !== "pan" && effect.type !== "fadeIn" && effect.type !== "fadeOut" && effect.type !== PITCH_SHIFT_EFFECT_TYPE && effect.type !== SPECTRAL_REPAIR_EFFECT_TYPE && effect.type !== ENHANCE_SPEECH_EFFECT_TYPE && effect.type !== REDUCE_REVERB_EFFECT_TYPE && effect.type !== NATIVE_PLUGIN_EFFECT_TYPE,
     );
 
     if (
@@ -1073,10 +1075,10 @@ export class AudioEngine {
     return out;
   }
 
-  private stretchAudioBuffer(buffer: AudioBuffer, speed: number): AudioBuffer {
+  private stretchAudioBuffer(buffer: AudioBuffer, speed: number, pitch: number): AudioBuffer {
     const channels: Float32Array[] = [];
     for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(buffer.getChannelData(c));
-    const stretched = timeStretchChannels(channels, buffer.sampleRate, speed);
+    const stretched = timeStretchChannels(channels, buffer.sampleRate, speed, pitch);
     const out = this.audioContext!.createBuffer(buffer.numberOfChannels, Math.max(1, stretched[0]?.length ?? 1), buffer.sampleRate);
     stretched.forEach((data, c) => out.getChannelData(c).set(data));
     return out;

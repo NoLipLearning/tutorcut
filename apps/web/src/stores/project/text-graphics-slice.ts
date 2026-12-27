@@ -382,6 +382,8 @@ export function createTextGraphicsSlice(
           ...(geometry?.points !== undefined ? { points: geometry.points } : {}),
           ...(geometry?.pathData !== undefined ? { pathData: geometry.pathData } : {}),
           ...(geometry?.closed !== undefined ? { closed: geometry.closed } : {}),
+          ...(geometry?.extent ? { extent: geometry.extent } : {}),
+          ...(geometry?.visualizer ? { visualizer: geometry.visualizer } : {}),
         },
         trackId,
         startTime,

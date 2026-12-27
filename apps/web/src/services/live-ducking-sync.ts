@@ -13,10 +13,13 @@ import { useProjectStore } from "../stores/project-store";
 /** One string covering every live-ducked clip's current dip; empty when nothing is ducked. */
 export function projectLiveDuckingSignature(project: Pick<Project, "timeline">): string {
   const parts: string[] = [];
-  for (const track of project.timeline.tracks) {
+  const { tracks } = project.timeline;
+  const lowered = tracks.some((track) => track.clips.some((clip) => clip.metadata?.emphasize));
+  for (const track of tracks) {
     for (const clip of track.clips) {
-      if (!clip.metadata?.liveDucking) continue;
-      parts.push(`${clip.id}:${liveDuckingSignature(clip, project.timeline)}`);
+      if (!lowered && !clip.metadata?.liveDucking) continue;
+      const signature = liveDuckingSignature(clip, project.timeline);
+      if (signature) parts.push(`${clip.id}:${signature}`);
     }
   }
   return parts.join("|");

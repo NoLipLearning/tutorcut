@@ -154,7 +154,7 @@ function reflowMotion(composition: MotionComposition): MotionComposition {
  * All async methods return ActionResult with success status and error details.
  */
 /** Optional path/polygon geometry for a shape clip (pathData wins over points). */
-export type ShapePathGeometry = Pick<ShapeClip, "points" | "pathData" | "closed">;
+export type ShapePathGeometry = Pick<ShapeClip, "points" | "pathData" | "closed" | "extent" | "visualizer">;
 
 export interface TimelineToolCommitOptions {
   /** Pushes tagged with the open history burst's key join its undo group. */

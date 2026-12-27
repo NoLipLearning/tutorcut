@@ -18,6 +18,7 @@ import {
   type RenderSummary,
   type RenderTimeRange,
 } from "@openreel/core";
+import { prepareVisualizers } from "@openreel/core/audio/visualizer";
 import { useEngineStore } from "../stores/engine-store";
 import { useProjectStore } from "../stores/project-store";
 import { useTimelineStore } from "../stores/timeline-store";
@@ -378,6 +379,7 @@ class RenderCacheService {
         renderFrame: async (project, time, width, height) => {
           const engine = useEngineStore.getState().videoEngine;
           if (!engine) throw new Error("Video engine is not ready");
+          await prepareVisualizers(project);
           const frame = await engine.renderFrame(project, time, width, height);
           return frame.image;
         },

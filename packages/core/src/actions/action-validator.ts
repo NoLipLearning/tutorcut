@@ -1661,6 +1661,14 @@ export class ActionValidator {
         break;
       }
 
+      case "audio/setEmphasis": {
+        const { config } = action.params;
+        if (config !== null && !([config?.amountDb, config?.fadeMs].every((n) => typeof n === "number" && Number.isFinite(n) && n > 0))) {
+          errors.push({ code: "INVALID_PARAMS", message: "Lowering other sound needs a positive amountDb and fadeMs", path: "params.config" });
+        }
+        break;
+      }
+
       case "audio/setEssentialSound": {
         const { audioType, state } = action.params;
         if (audioType !== null && !AUDIO_TYPES.includes(audioType)) {

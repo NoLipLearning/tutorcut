@@ -6,6 +6,7 @@ export interface StretchWorkerRequest {
   readonly channels: Float32Array[];
   readonly sampleRate: number;
   readonly speed: number;
+  readonly pitch?: number;
 }
 
 export interface StretchWorkerResponse {
@@ -20,9 +21,9 @@ const scope = self as unknown as {
 };
 
 scope.onmessage = (event) => {
-  const { id, channels, sampleRate, speed } = event.data;
+  const { id, channels, sampleRate, speed, pitch } = event.data;
   try {
-    const out = timeStretchChannels(channels, sampleRate, speed);
+    const out = timeStretchChannels(channels, sampleRate, speed, pitch);
     scope.postMessage({ id, channels: out }, out.map((channel) => channel.buffer));
   } catch (error) {
     scope.postMessage({ id, error: error instanceof Error ? error.message : String(error) }, []);

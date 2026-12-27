@@ -93,3 +93,17 @@ describe("shouldPreservePitch", () => {
     expect(shouldPreservePitch(undefined, true)).toBe(false);
   });
 });
+
+describe("pitch", () => {
+  it("raises the note and keeps the length", () => {
+    const [out] = timeStretchChannels([sine(440, 2)], SR, 1, Math.pow(2, 7 / 12));
+    expect(Math.abs(out.length - 2 * SR)).toBeLessThan(SR * 0.01);
+    expect(Math.abs(peakFrequency(body(out)) - 440 * Math.pow(2, 7 / 12))).toBeLessThan(6);
+  });
+
+  it("lowers the note while the clip plays faster", () => {
+    const [out] = timeStretchChannels([sine(800, 2)], SR, 2, 0.5);
+    expect(Math.abs(out.length - SR)).toBeLessThan(SR * 0.01);
+    expect(Math.abs(peakFrequency(body(out)) - 400)).toBeLessThan(6);
+  });
+});

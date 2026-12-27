@@ -2239,6 +2239,25 @@ export class ActionExecutor {
         break;
       }
 
+      case "audio/setEmphasis": {
+        const params = action.params as { clipId: string; config: { amountDb: number; fadeMs: number } | null };
+        timeline.tracks = timeline.tracks.map((track: MutableTrack) => ({
+          ...track,
+          clips: track.clips.map((clip: MutableClip) => {
+            if (clip.id !== params.clipId) return clip;
+            const { emphasize: _previous, ...metadata } = clip.metadata ?? {};
+            if (params.config) {
+              const { amountDb, attackMs } = normalizeLiveDucking({ amountDb: params.config.amountDb, attackMs: params.config.fadeMs });
+              return { ...clip, metadata: { ...metadata, emphasize: { enabled: true, amountDb, fadeMs: attackMs } } };
+            }
+            if (Object.keys(metadata).length > 0) return { ...clip, metadata };
+            const { metadata: _metadata, ...bare } = clip;
+            return bare;
+          }),
+        }));
+        break;
+      }
+
       case "audio/setEssentialSound": {
         const params = action.params as {
           clipId: string;

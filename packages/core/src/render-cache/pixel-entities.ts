@@ -1,6 +1,7 @@
 import { ocioSettingsKey } from "../color/ocio/settings";
 import type { Project, MediaItem } from "../types/project";
 import type { Clip, Track, Transition, Effect } from "../types/timeline";
+import type { ShapeClip } from "../graphics/types";
 import { mediaImageVersion } from "../raw/raw-media";
 import { normalizeRanges, type TimeRange } from "./time-ranges";
 
@@ -353,6 +354,7 @@ export function buildPixelModel(project: Project, options: PixelModelOptions = {
     }
   }
 
+  let sound: string | undefined;
   for (const collection of TIMED_COLLECTIONS) {
     const items = (project[collection] ?? []) as unknown as TimedItem[];
     for (const item of items) {
@@ -364,6 +366,16 @@ export function buildPixelModel(project: Project, options: PixelModelOptions = {
       } else if (collection === "nestedInstances") {
         const compoundClipId = (item as unknown as { compoundClipId: string }).compoundClipId;
         extra = stableStringify(compoundById.get(compoundClipId) ?? null);
+      } else if (collection === "shapeClips" && (item as unknown as ShapeClip).visualizer) {
+        // A visualizer draws the sound under it, so any change to the sound can change its picture.
+        extra = (sound ??= stableStringify([
+          project.timeline.tracks.map((track) => [
+            track.id, track.muted, track.hidden, track.solo,
+            track.clips.map((clip) => [clip.mediaId, clip.startTime, clip.duration, clip.inPoint, clip.outPoint, clip.volume,
+              clip.fade, clip.automation, clip.keyframes, clip.speed, clip.reversed, clip.holdTail, clip.metadata]),
+          ]),
+          project.compoundClips ?? null,
+        ]));
       }
       const hidden = item.trackId ? trackHidden.get(item.trackId) === true : false;
       const key = `${collection}:${item.id}`;

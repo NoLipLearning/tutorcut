@@ -80,6 +80,7 @@ import {
 import { exportRenderTime, frameStartTime } from "../video/frame-time";
 import { addStageTime, resetStageProfile, stageProfileSnapshot } from "../video/frame-stage-profile";
 import { isolateStem, planStems } from "./stem-export";
+import { prepareVisualizers } from "../audio/visualizer";
 import { resolveWebCodecsExportLimits } from "./webcodecs-limits";
 import { checkBrowserExportCapability, getVideoExportValidationError, getMissingExportMedia } from "./browser-capabilities";
 import {
@@ -400,6 +401,7 @@ export class ExportEngine {
         // Rec.2020 / HDR output: render the float image and encode it directly (no 8-bit read-back).
         this.videoEngine.setHdrExportTarget?.(hdrTarget);
       }
+      if (this.videoEngine) await prepareVisualizers(project);
       await backend.start(fullSettings, sourceProject, writableStream);
       phase("backend-start");
       checkCancelled();
@@ -986,6 +988,7 @@ export class ExportEngine {
     };
 
     try {
+      await prepareVisualizers(project);
       const renderedFrame = await this.videoEngine!.renderFrame(
         project,
         time,
@@ -1083,6 +1086,7 @@ export class ExportEngine {
 
   /** Render one timeline frame onto an OffscreenCanvas of the given size. */
   private async renderFrameCanvas(project: Project, time: number, width: number, height: number): Promise<OffscreenCanvas> {
+    await prepareVisualizers(project);
     const rendered = await this.videoEngine!.renderFrame(project, time, width, height);
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext("2d");

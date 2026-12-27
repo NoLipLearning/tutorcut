@@ -62,6 +62,7 @@ import type { ShapeClip, EmphasisAnimation } from "../graphics/types";
 import { titleEngine } from "../text/title-engine";
 import type { ThreeJSLayerRenderer } from "./overlay-three-renderer";
 import { graphicsEngine } from "../graphics/graphics-engine";
+import { visualizerLevelsAt, type VisualizerLevels } from "../audio/visualizer";
 import { VideoEffectsEngine } from "./video-effects-engine";
 import { EchoCompositor } from "./echo-compositor";
 import {
@@ -1641,6 +1642,7 @@ export class VideoEngine {
           time,
           width,
           height,
+          shapeClip.visualizer ? visualizerLevelsAt(project, shapeClip.visualizer, time) : undefined,
         );
       }
       for (const svgClip of activeSVGClips.filter(
@@ -2766,6 +2768,7 @@ export class VideoEngine {
     time: number,
     width: number,
     height: number,
+    levels?: VisualizerLevels,
   ): Promise<void> {
     const clipLocalTime = time - shapeClip.startTime;
     const par = this.sequencePixelAspect;
@@ -2774,6 +2777,7 @@ export class VideoEngine {
       clipLocalTime,
       displayLayoutWidth(width, par),
       height,
+      levels,
     );
 
     await this.drawOverlayCanvasWithEffects(

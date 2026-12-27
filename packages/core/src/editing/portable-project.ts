@@ -52,6 +52,7 @@ export const AUDIO_EDIT_PARAM_SCHEMAS: Record<string, EditSchema> = {
     points: arr(obj({ t: num(0, 86400), hz: num(0, 192000) }, ["t", "hz"]), 512), brushSeconds: num(0.001, 5), brushOctaves: num(0.005, 4), feather: num(0, 8),
   }, ["mode", "startTime", "endTime", "lowHz", "highHz"]), 256) }),
   enhanceSpeech: obj({ mix: num(0, 100), balance: num(0, 100) }),
+  pitchShift: obj({ semitones: num(-12, 12) }),
   reduceReverb: obj({ amount: num(0, 100), sensitivity: num(0, 100) }),
   fadeIn: obj({ duration: time, curve: en(["linear", "exponential", "logarithmic", "s-curve"]) }),
   fadeOut: obj({ duration: time, curve: en(["linear", "exponential", "logarithmic", "s-curve"]) }),
@@ -72,7 +73,7 @@ const essentialStateSchema = obj({
   ducking: obj({ live: bool, previousVolumeLane: laneSchema, appliedVolumeLane: laneSchema }),
 }, ["options"]);
 const liveDuckingSchema = obj({ enabled: bool, amountDb: num(1, 40), attackMs: num(10, 3000), releaseMs: num(10, 3000), holdMs: num(0, 3000) }, ["enabled", "amountDb", "attackMs", "releaseMs", "holdMs"]);
-const clipLinkMetadataSchema = obj({ splitSourceClipId: id, separatedFromClipId: id, sourceAudioTrackIndex: num(0, 63), essentialSound: essentialStateSchema, liveDucking: liveDuckingSchema });
+const clipLinkMetadataSchema = obj({ splitSourceClipId: id, separatedFromClipId: id, sourceAudioTrackIndex: num(0, 63), essentialSound: essentialStateSchema, liveDucking: liveDuckingSchema, emphasize: obj({ enabled: bool, amountDb: num(1, 40), fadeMs: num(10, 3000) }, ["enabled", "amountDb", "fadeMs"]) });
 const clipKeyframeSchema = { ...keyframeSchema, properties: { ...keyframeSchema.properties, time: num(-86400, 86400), bezierHandles: obj({ in: pair, out: pair }, ["in", "out"]), roving: bool, interpolationIn: en(["auto-bezier", "continuous-bezier"]), interpolationOut: en(["auto-bezier", "continuous-bezier"]) } };
 const automation = obj({ volume: arr(obj({ time, value: num(0, 4) }, ["time", "value"])), pan: arr(obj({ time, value: num(-1, 1) }, ["time", "value"])) });
 const clipSchema = obj({ id, mediaId: id, trackId: id, startTime: time, duration: num(0.001, 86400), inPoint: time, outPoint: time, holdTail: time, effects: arr(effectSchema, 100), audioEffects: arr(audioEffectSchema, 100), transform: fullTransformSchema, volume: num(0, 4), fade: obj({ fadeIn: time, fadeOut: time, origin: obj({ offset: num(-86400, 86400), duration: num(0.000001, 86400), fadeIn: bool, fadeOut: bool, out: obj({ offset: num(-86400, 86400), duration: num(0.000001, 86400) }, ["offset", "duration"]) }, ["offset", "duration"]) }, ["fadeIn", "fadeOut"]), keyframes: arr(clipKeyframeSchema), automation, speed: num(-20, 20), reversed: bool, smoothSlowMo: bool, timeInterpolation: en(["frameSampling", "frameBlending", "opticalFlow"]), interpolationQuality: en(["low", "medium", "high"]), pitchCorrection: bool, audioType: en(["dialogue", "music", "sfx", "ambience"]), audioTrackIndex: num(0, 63), metadata: clipLinkMetadataSchema }, ["id", "mediaId", "trackId", "startTime", "duration", "inPoint", "outPoint", "effects", "audioEffects", "transform", "volume", "keyframes"]);

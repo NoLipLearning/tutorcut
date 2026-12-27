@@ -20,6 +20,9 @@ const clampRate = (rate: number): number =>
 export const stretchedLength = (inputLength: number, rate: number): number =>
   Math.max(0, Math.round(inputLength / clampRate(rate)));
 
+export const isPitchShift = (ratio: number | undefined): ratio is number =>
+  typeof ratio === "number" && Number.isFinite(ratio) && ratio > 0 && Math.abs(ratio - 1) > 1e-6;
+
 /** True when a clip at this speed should be time-stretched instead of resampled. */
 export const shouldPreservePitch = (
   speed: number | undefined,
@@ -31,7 +34,48 @@ export const shouldPreservePitch = (
   speed > 0 &&
   Math.abs(speed - 1) > 1e-6;
 
+/**
+ * Changes speed and pitch together: `speed` sets the length as in {@link timeStretchChannels}, `pitchRatio` moves
+ * every frequency (2 = an octave up). The sound is stretched to the length that, played `pitchRatio` times faster,
+ * lands on the wanted length, and is then read back at that rate.
+ */
 export const timeStretchChannels = (
+  input: readonly Float32Array[],
+  sampleRate: number,
+  speed: number,
+  pitchRatio = 1,
+): Float32Array[] => {
+  if (!isPitchShift(pitchRatio)) return stretchChannels(input, sampleRate, speed);
+  const rate = clampRate(speed);
+  const outLength = stretchedLength(input[0]?.length ?? 0, rate);
+  return stretchChannels(input, sampleRate, rate / pitchRatio)
+    .map((channel) => resampleAt(channel, pitchRatio, outLength));
+};
+
+/** Half width, in input samples, of the windowed-sinc reader. */
+const SINC_ZEROS = 16;
+
+/** Reads `data` `step` samples at a time. Raising the pitch filters out what would fold back as noise. */
+const resampleAt = (data: Float32Array, step: number, length: number): Float32Array => {
+  const out = new Float32Array(length);
+  const cutoff = Math.min(1, 1 / step);
+  const reach = SINC_ZEROS / cutoff;
+  for (let i = 0; i < length; i++) {
+    const at = i * step;
+    let sum = 0, weight = 0;
+    for (let j = Math.ceil(at - reach); j <= at + reach; j++) {
+      const x = (at - j) * cutoff;
+      const sinc = Math.abs(x) < 1e-9 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x);
+      const w = sinc * (0.5 + 0.5 * Math.cos((Math.PI * x) / SINC_ZEROS));
+      weight += w;
+      if (j >= 0 && j < data.length) sum += w * data[j];
+    }
+    out[i] = weight ? sum / weight : 0;
+  }
+  return out;
+};
+
+const stretchChannels = (
   input: readonly Float32Array[],
   sampleRate: number,
   speed: number,

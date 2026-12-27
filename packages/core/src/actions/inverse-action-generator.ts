@@ -900,6 +900,12 @@ export class InverseActionGenerator {
           config: clip.metadata?.liveDucking ? structuredClone(clip.metadata.liveDucking) : null,
         });
 
+      case "audio/setEmphasis":
+        return this.createInverseAction(action, "audio/setEmphasis", {
+          clipId: action.params.clipId,
+          config: clip.metadata?.emphasize ? structuredClone(clip.metadata.emphasize) : null,
+        });
+
       case "audio/setEssentialSound":
         return this.createInverseAction(action, "audio/setEssentialSound", {
           clipId: action.params.clipId,

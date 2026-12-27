@@ -18,7 +18,7 @@ import type { AudioRack, Timeline } from "../types/timeline";
 import { AudioRoutingGraph } from "./audio-routing-graph";
 import { schedulePanAutomationOnParam } from "./clip-pan-automation";
 import { effectiveTrackAutomation, hasEffectiveTrackAutomation } from "./track-automation-modes";
-import { shouldPreservePitch } from "./time-stretch";
+import { PITCH_SHIFT_EFFECT_TYPE, clipPitchRatio } from "./pitch-shift";
 import { SCRUB_GRAIN_SECONDS, SCRUB_MAX_GRAINS, planScrubGrains } from "./scrub-grain";
 import { StretchCache, getSharedStretchCache, type StretchRequest, type StretchRunner } from "./stretch-cache";
 import { SpectralRepairCache, getSharedSpectralRepairCache, type SpectralRepairRequest } from "./spectral/spectral-repair-cache";
@@ -1145,10 +1145,12 @@ export class RealtimeAudioGraph {
 
   private stretchRequestFor(schedule: AudioClipSchedule): StretchRequest | null {
     const speed = Number.isFinite(schedule.speed) && schedule.speed > 0 ? schedule.speed : 1;
-    if (!shouldPreservePitch(speed, schedule.pitchCorrection)) return null;
+    const pitch = clipPitchRatio(speed, schedule.pitchCorrection, schedule.effects);
+    if (pitch === null) return null;
     return {
       buffer: schedule.audioBuffer,
       speed,
+      ...(pitch !== 1 ? { pitch } : {}),
       start: schedule.mediaOffset,
       end: schedule.mediaOffset + (schedule.endTime - schedule.startTime) * speed,
     };
@@ -1175,7 +1177,7 @@ export class RealtimeAudioGraph {
       for (const scheduled of [...sources]) {
         if (scheduled.stretched || scheduled.schedule.audioBuffer !== request.buffer) continue;
         const wanted = this.stretchRequestFor(scheduled.schedule);
-        if (!wanted || wanted.speed !== request.speed || Math.abs(wanted.start - request.start) > 1e-4 || Math.abs(wanted.end - request.end) > 1e-4) continue;
+        if (!wanted || wanted.speed !== request.speed || wanted.pitch !== request.pitch || Math.abs(wanted.start - request.start) > 1e-4 || Math.abs(wanted.end - request.end) > 1e-4) continue;
         scheduled.retire(STRETCH_SWAP_FADE_SECONDS);
         rebuild.push(scheduled.spectralWait ?? scheduled.schedule);
       }
@@ -1545,7 +1547,7 @@ export class RealtimeAudioGraph {
     const stretched = stretchRequest ? this.getStretchedBuffer(stretchRequest) : null;
     const clipBuffer = stretched ?? schedule.audioBuffer;
     const enabledEffects = schedule.effects.filter((effect) => effect.enabled);
-    const processingEffects = enabledEffects.filter((effect) => effect.type !== "pan" && effect.type !== "fadeIn" && effect.type !== "fadeOut" && effect.type !== SPECTRAL_REPAIR_EFFECT_TYPE && effect.type !== ENHANCE_SPEECH_EFFECT_TYPE && effect.type !== REDUCE_REVERB_EFFECT_TYPE && effect.type !== NATIVE_PLUGIN_EFFECT_TYPE);
+    const processingEffects = enabledEffects.filter((effect) => effect.type !== "pan" && effect.type !== "fadeIn" && effect.type !== "fadeOut" && effect.type !== PITCH_SHIFT_EFFECT_TYPE && effect.type !== SPECTRAL_REPAIR_EFFECT_TYPE && effect.type !== ENHANCE_SPEECH_EFFECT_TYPE && effect.type !== REDUCE_REVERB_EFFECT_TYPE && effect.type !== NATIVE_PLUGIN_EFFECT_TYPE);
     const chain = processingEffects.length > 0 ? this.buildEffectChain(processingEffects, Math.max(1, clipBuffer.numberOfChannels)) : null;
     const source = this.audioContext.createBufferSource();
     source.buffer = clipBuffer;

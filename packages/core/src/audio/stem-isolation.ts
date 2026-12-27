@@ -2,7 +2,7 @@ import type { AudioType, Clip, Project, Track } from "../types";
 import { getCompoundClipId } from "../timeline/timeline-items";
 import { resolveClipVolumeAutomation } from "./clip-audio-resolution";
 import { AUDIO_TYPE_LABELS, resolveAudioType } from "./essential-sound";
-import { getLiveDucking } from "./live-ducking";
+import { getEmphasis, getLiveDucking } from "./live-ducking";
 
 /**
  * Stems that are not buses: one per audio-carrying track, or one per Essential
@@ -36,17 +36,21 @@ export const STEM_MODE_LABELS: Record<StemMode, string> = {
  */
 export function bakeLiveDucking(project: Project): Project {
   const { timeline } = project;
+  // A clip that lowers the rest can touch any track.
+  const lowered = timeline.tracks.some((track) => track.clips.some((clip) => getEmphasis(clip)));
+  const ducked = (clip: Clip) => lowered || !!getLiveDucking(clip);
   let changed = false;
   const tracks = timeline.tracks.map((track) => {
-    if (!track.clips.some((clip) => getLiveDucking(clip))) return track;
+    if (!track.clips.some(ducked)) return track;
     changed = true;
     return {
       ...track,
       clips: track.clips.map((clip): Clip => {
-        if (!getLiveDucking(clip)) return clip;
+        if (!ducked(clip)) return clip;
         const lane = resolveClipVolumeAutomation(clip, timeline);
-        const { liveDucking: _live, ...metadata } = clip.metadata ?? {};
+        const { liveDucking: _live, emphasize: _emphasize, ...metadata } = clip.metadata ?? {};
         void _live;
+        void _emphasize;
         const { metadata: _m, ...rest } = clip;
         void _m;
         return {
