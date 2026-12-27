@@ -505,6 +505,27 @@ export const TransitionInspector: React.FC<TransitionInspectorProps> = ({
           />
         );
 
+      case "stripWhip":
+        return (
+          <>
+            <DirectionSelector value={(params.direction as string) || "left"} onChange={(direction) => handleParamChange("direction", direction)} />
+            <TransitionSlider label={t("Motion Blur")} value={((params.blur as number) ?? 1) * 100} onChange={(value) => handleParamChange("blur", value / 100)} min={0} max={300} step={5} unit="%" />
+            <TransitionSlider label={t("Overshoot")} value={((params.overshoot as number) ?? 0.06) * 100} onChange={(value) => handleParamChange("overshoot", value / 100)} min={0} max={30} step={1} unit="%" />
+          </>
+        );
+
+      case "lightBurst": {
+        const center = (params.center as { x: number; y: number }) ?? { x: 0.5, y: 0.45 };
+        return (
+          <>
+            <TransitionSlider label={t("White hold")} value={((params.hold as number) ?? 0.2) * 100} onChange={(value) => handleParamChange("hold", value / 100)} min={0} max={90} step={5} unit="%" />
+            <TransitionSlider label={t("Stretch")} value={((params.stretch as number) ?? 0.7) * 100} onChange={(value) => handleParamChange("stretch", value / 100)} min={0} max={100} step={5} unit="%" />
+            <TransitionSlider label={t("Center X")} value={center.x * 100} onChange={(value) => handleParamChange("center", { ...center, x: value / 100 })} min={0} max={100} step={1} unit="%" />
+            <TransitionSlider label={t("Center Y")} value={center.y * 100} onChange={(value) => handleParamChange("center", { ...center, y: value / 100 })} min={0} max={100} step={1} unit="%" />
+          </>
+        );
+      }
+
       case "whipPan":
         return (
           <>

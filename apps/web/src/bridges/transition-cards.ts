@@ -79,6 +79,20 @@ export const TRANSITION_CARDS: TransitionTypeInfo[] = [
     hasCustomParams: true,
   },
   {
+    type: "stripWhip",
+    name: "Whip Strip",
+    description: "Both shots fly past as one smeared strip, with a small overshoot",
+    hasDirection: true,
+    hasCustomParams: true,
+  },
+  {
+    type: "lightBurst",
+    name: "Light Burst",
+    description: "Light grows until the screen is white, then opens on the next shot",
+    hasDirection: false,
+    hasCustomParams: true,
+  },
+  {
     type: "whipPan",
     name: "Whip Pan",
     description: "Fast motion-blurred pan",

@@ -1107,6 +1107,9 @@ export class TextAnimationEngine {
       "swing",
       "zoom-blur",
       "cascade",
+      "type-streak",
+      "word-swarm",
+      "blink-card",
     ];
   }
 }

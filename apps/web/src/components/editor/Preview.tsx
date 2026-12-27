@@ -101,6 +101,7 @@ import {
   planAdjustmentLayers,
   trackHasAdjustableContent,
   drawImageWithBlend,
+  overlayBlendAlpha,
   type MediaItem,
   getTrackTransitionAudioFades,
   resolveCanvasFitDimensions,
@@ -137,6 +138,7 @@ import {
   renderSubtitleToCanvas,
   setPreviewSequencePar,
   getPreviewSequencePar,
+  drawBlendedOverlay,
   drawFrameWithTransform,
   drawFrameWithMasks,
   applyEffectsToFrame,
@@ -266,6 +268,10 @@ interface GPULayer {
 }
 
 type PreviewClip = Track["clips"][number];
+
+/** The clip has its own blend mode or blend opacity: only drawClipFrame draws those, so every quicker path leaves it alone. */
+const clipBlends = (clip: PreviewClip): boolean =>
+  (clip.blendMode !== undefined && clip.blendMode !== "normal") || overlayBlendAlpha(clip) !== 1;
 type PreviewFrameSource = Parameters<typeof drawFrameWithTransform>[1];
 const applyPreviewAdjustmentLayers = async (
   canvas: OffscreenCanvas,
@@ -1418,7 +1424,7 @@ export const Preview: React.FC = () => {
     return byId;
   }, [project.timeline.tracks]);
 
-  const drawClipFrame = useCallback(
+  const drawClipFrameAlone = useCallback(
     async (
       ctx: CanvasRenderingContext2D,
       clipId: string,
@@ -1472,6 +1478,20 @@ export const Preview: React.FC = () => {
       }
     },
     [clipMasksById, clipById, getMaskEngine],
+  );
+
+  /** Draws a clip with its masks, blend mode and blend opacity, the way the export compositor does. */
+  const drawClipFrame = useCallback(
+    async (...args: Parameters<typeof drawClipFrameAlone>) => {
+      const [ctx, clipId, frame, transform, ...rest] = args;
+      const clip = clipById.get(clipId);
+      if (!clip || !clipBlends(clip)) return drawClipFrameAlone(...args);
+      if (!clip.blendMode || clip.blendMode === "normal") {
+        return drawClipFrameAlone(ctx, clipId, frame, { ...transform, opacity: (transform.opacity ?? 1) * overlayBlendAlpha(clip) }, ...rest);
+      }
+      await drawBlendedOverlay(ctx, clip, (target) => drawClipFrameAlone(target, clipId, frame, transform, ...rest));
+    },
+    [clipById, drawClipFrameAlone],
   );
 
   // Get subtitles from project timeline
@@ -3805,7 +3825,7 @@ export const Preview: React.FC = () => {
     if (!only) return false;
     const media = getMediaItem(only.mediaId);
     if (media?.type !== "video" || !media.blob) return false;
-    if (!isPlainVideoClip(only as Clip, clipMasksById.has(only.id)) || getVidstabEngine().hasStabilized(only.id)) return false;
+    if (!isPlainVideoClip(only as Clip, clipMasksById.has(only.id) || clipBlends(only)) || getVidstabEngine().hasStabilized(only.id)) return false;
     const sourceTime = (only.inPoint || 0)
       + getSpeedEngine().getSourceTimeAtPlaybackTime(only.id, time - only.startTime);
     const anchor = seekAnchors.nearest(media.blob, sourceTime, APPROXIMATION_MAX_DISTANCE);
@@ -3956,7 +3976,7 @@ export const Preview: React.FC = () => {
       for (const track of videoTracks) {
         for (const clip of track.clips) {
           if (clip.startTime + clip.duration > startPosition) {
-            if (clipMasksById.has(clip.id)) {
+            if (clipMasksById.has(clip.id) || clipBlends(clip)) {
               return { canUse: false, clips: [] };
             }
             const mediaItem = getMediaItem(clip.mediaId);
@@ -5428,7 +5448,7 @@ export const Preview: React.FC = () => {
               const useGPU =
                 rendererRef.current &&
                 rendererRef.current.type === "webgpu" &&
-                !clipMasksById.has(clip.id);
+                !clipMasksById.has(clip.id) && !clipBlends(clip);
               const preparedFrame = await preparePreviewFrame(
                 clip.id,
                 frameCanvas,
@@ -5594,7 +5614,7 @@ export const Preview: React.FC = () => {
           // A transition can fill the monitor. Masks and spatial effects use the original pixel grid.
           const useInset = layerWidth !== monitorWidth &&
             canvasFillModeRef.current !== "blur" && programPar === 1 && (nativeSource.pixelAspectRatio ?? 1) === 1 &&
-            !clipMasksById.has(clip.id) && !clipNeedsFrameProcessing(clip.id, clip) &&
+            !clipMasksById.has(clip.id) && !clipBlends(clip) && !clipNeedsFrameProcessing(clip.id, clip) &&
             !getTransitionBridge().getTransitionsForTrack(clip.trackId).some(
               (transition) => transition.clipAId === clip.id || transition.clipBId === clip.id,
             );
@@ -6491,7 +6511,7 @@ export const Preview: React.FC = () => {
               rendererRef.current.type === "webgpu" &&
               !activeTextNeedsSubject &&
               !hasGraphics &&
-              !validFrames.some(({ clip }) => clipMasksById.has(clip.id));
+              !validFrames.some(({ clip }) => clipMasksById.has(clip.id) || clipBlends(clip));
 
             if (useGPU) {
               const gpuLayers: GPULayer[] = [];

@@ -1,3 +1,4 @@
+import { HYPER_EFFECT_TYPES } from "./hyper-effects";
 import { VR_PRO_EFFECT_TYPES } from "./vr-effects";
 import { VR_IMAGE_EFFECT_TYPES } from "./vr-image-effects";
 import { describe, expect, it } from "vitest";
@@ -95,6 +96,7 @@ describe("pro effects registration", () => {
         ...TEMPORAL_PRO_EFFECT_TYPES,
         ...VR_PRO_EFFECT_TYPES,
         ...VR_IMAGE_EFFECT_TYPES,
+        ...HYPER_EFFECT_TYPES,
       ].sort(),
     );
   });

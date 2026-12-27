@@ -10,6 +10,7 @@ export * from "./effect-pixel-scale";
 export * from "./temporal-effects";
 export * from "./repair-effects";
 export * from "./creative-effects";
+export * from "./hyper-effects";
 export * from "./deflicker";
 export * from "./echo-compositor";
 export * from "./hsl-secondary";

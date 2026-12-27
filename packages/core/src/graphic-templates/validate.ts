@@ -76,7 +76,7 @@ const KEYFRAME_PROPERTIES: readonly GraphicKeyframeProperty[] = ["position.x", "
 const TEXT_PRESETS: readonly TextAnimationPreset[] = [
   "none", "typewriter", "fade", "slide-left", "slide-right", "slide-up", "slide-down", "scale", "blur", "bounce",
   "rotate", "wave", "shake", "pop", "glitch", "split", "flip", "word-by-word", "rainbow", "rise", "drop", "elastic",
-  "swing", "zoom-blur", "cascade",
+  "swing", "zoom-blur", "cascade", "type-streak", "word-swarm", "blink-card",
 ];
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const COLOR = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%/]+\)|hsla?\([\d\s.,%/]+\))$/i;

@@ -635,7 +635,7 @@ type BlendedOverlay = { readonly blendMode?: BlendMode; readonly blendOpacity?: 
  * then blended over what the preview already holds per pixel with the same reference the export compositor uses
  * (so Linear Burn ... Dissolve match export; THREE can only approximate them). Normal mode draws straight into `ctx`.
  */
-const drawBlendedOverlay = (
+export const drawBlendedOverlay = (
   ctx: CanvasRenderingContext2D,
   clip: BlendedOverlay,
   draw: (target: CanvasRenderingContext2D) => void | Promise<void>,

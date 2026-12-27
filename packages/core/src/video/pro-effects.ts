@@ -31,6 +31,15 @@ import {
   isExtraProEffectType,
 } from "./pro-effects-extra";
 import {
+  applyHyperEffect,
+  HYPER_EFFECT_SPECS,
+  HYPER_EFFECT_TYPES,
+  HYPER_TIME_DRIVEN,
+  hyperEffectUniforms,
+  isHyperEffectType,
+  isHyperNeutral,
+} from "./hyper-effects";
+import {
   CREATIVE_EFFECTS_WRITING_ALPHA,
   CREATIVE_PRO_EFFECT_SPECS,
   CREATIVE_PRO_EFFECT_TYPES,
@@ -100,6 +109,7 @@ export const PRO_EFFECT_TYPES = [
   ...TEMPORAL_PRO_EFFECT_TYPES,
   ...VR_PRO_EFFECT_TYPES,
   ...VR_IMAGE_EFFECT_TYPES,
+  ...HYPER_EFFECT_TYPES,
 ] as const;
 
 export type ProEffectType = (typeof PRO_EFFECT_TYPES)[number];
@@ -134,7 +144,8 @@ export type ProEffectCategory =
   | "Generate"
   | "Time"
   | "Repair"
-  | "Immersive Video";
+  | "Immersive Video"
+  | "Hyperjumper";
 
 export interface ProEffectParamSpec {
   readonly key: string;
@@ -201,6 +212,7 @@ export const PRO_EFFECT_SPECS: Readonly<Record<ProEffectType, ProEffectSpec>> = 
   ...TEMPORAL_PRO_EFFECT_SPECS,
   ...VR_PRO_EFFECT_SPECS,
   ...VR_IMAGE_EFFECT_SPECS,
+  ...HYPER_EFFECT_SPECS,
   mosaic: {
     type: "mosaic",
     label: "Mosaic",
@@ -689,6 +701,7 @@ export function isProEffectNeutral(
 ): boolean {
   const p = resolveProEffectParams(type, rawParams);
   if (isExtraProEffectType(type)) return isExtraNeutral(type, p);
+  if (isHyperEffectType(type)) return isHyperNeutral(p);
   if (isRepairProEffectType(type)) return isRepairNeutral(type, p);
   if (isCreativeProEffectType(type)) return isCreativeNeutral(type, p);
   if (isTemporalEffectType(type)) return isTemporalNeutral(type, p);
@@ -1497,6 +1510,10 @@ export function applyProEffect(
 ): boolean {
   if (!isProEffectType(type)) return false;
   const p = resolveProEffectParams(type, params);
+  if (isHyperEffectType(type)) {
+    applyHyperEffect(type, p, data, width, height);
+    return true;
+  }
   if (isExtraProEffectType(type)) {
     applyExtraProEffect(type, p, data, width, height);
     return true;
@@ -1654,6 +1671,7 @@ export function proEffectGpuUniforms(
 ): Record<string, number> {
   const p = resolveProEffectParams(type, rawParams);
   if (isExtraProEffectType(type)) return extraProEffectGpuUniforms(type, p);
+  if (isHyperEffectType(type)) return hyperEffectUniforms(type, p);
   if (isRepairProEffectType(type)) return repairProEffectGpuUniforms(type, p, rawParams);
   if (isCreativeProEffectType(type)) return creativeProEffectGpuUniforms(type, p);
   if (isTemporalEffectType(type)) return {};
@@ -1770,7 +1788,7 @@ export function proEffectGpuUniforms(
 /* Clip-local time                                                             */
 /* -------------------------------------------------------------------------- */
 
-const TIME_DRIVEN_PRO_EFFECTS: readonly string[] = ["vhs-glitch", ...EXTRA_TIME_DRIVEN, ...VR_IMAGE_TIME_DRIVEN];
+const TIME_DRIVEN_PRO_EFFECTS: readonly string[] = ["vhs-glitch", ...EXTRA_TIME_DRIVEN, ...VR_IMAGE_TIME_DRIVEN, ...HYPER_TIME_DRIVEN];
 
 /** True for effects whose output depends on playback time. */
 export function isTimeVaryingProEffect(effect: {

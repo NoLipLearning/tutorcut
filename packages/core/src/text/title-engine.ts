@@ -1,3 +1,4 @@
+import { planTextCopies, wordVisibility } from "./text-copies";
 import type { Transform, Keyframe, ClipMetadata } from "../types/timeline";
 import type {
   TextClip,
@@ -276,6 +277,46 @@ export class TitleEngine {
     time: number = 0,
     contentScale: { x: number; y: number } = { x: 1, y: 1 },
   ): TextRenderResult {
+    const plan = planTextCopies(clip, time);
+    if (!plan) return this.renderTextOnce(clip, width, height, time, contentScale);
+    const still: TextClip = { ...clip, animation: undefined };
+    const place = this.getAnimatedTextState(still, time).transform.position;
+    const x = place.x * width, y = place.y * height;
+    const drawn = plan.layers.map((layer) => {
+      const shown = layer.words && wordVisibility(clip.text, layer.words);
+      // An outline on every copy of a smear only makes noise.
+      const words = layer.smear ? { ...still, style: { ...still.style, strokeWidth: 0 } } : still;
+      return { ...layer, ...this.renderTextOnce(words, width, height, time, contentScale, shown ?? undefined) };
+    });
+    const result = drawn[0] ?? this.renderTextOnce({ ...still, text: "" }, width, height, time, contentScale);
+    const canvas = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(width, height) : Object.assign(document.createElement("canvas"), { width, height });
+    const ctx = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+    if (plan.background) {
+      ctx.globalAlpha = clip.transform.opacity;
+      ctx.fillStyle = plan.background;
+      ctx.fillRect(0, 0, width, height);
+    }
+    for (const layer of drawn) for (const copy of layer.copies) {
+      ctx.save();
+      ctx.globalAlpha = copy.opacity;
+      ctx.translate(x + copy.dx * width, y + copy.dy * height);
+      ctx.rotate((copy.rotation * Math.PI) / 180);
+      ctx.scale(copy.scaleX, copy.scaleY);
+      ctx.drawImage(layer.canvas, -x, -y);
+      ctx.restore();
+    }
+    return { canvas, width, height, textMetrics: result.textMetrics };
+  }
+
+  /** `shown`: per character, how visible it is (the others keep their room). */
+  private renderTextOnce(
+    clip: TextClip,
+    width: number,
+    height: number,
+    time: number,
+    contentScale: { x: number; y: number },
+    shown?: readonly number[],
+  ): TextRenderResult {
     let canvas: HTMLCanvasElement | OffscreenCanvas;
     let ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -292,8 +333,11 @@ export class TitleEngine {
 
     ctx.clearRect(0, 0, width, height);
 
-    const { opacity: stateOpacity, transform, style, visibleText, characterStates } =
+    const { opacity: stateOpacity, transform, style, visibleText, characterStates: ownStates } =
       this.getAnimatedTextState(clip, time);
+    const characterStates = shown
+      ? shown.map((visible, index) => ({ char: visibleText[index], index, opacity: visible, offsetX: 0, offsetY: 0, scale: 1, rotation: 0 }))
+      : ownStates;
     const opacity = stateOpacity * overlayBlendAlpha(clip);
 
     if (opacity <= 0 || visibleText.length === 0) {
