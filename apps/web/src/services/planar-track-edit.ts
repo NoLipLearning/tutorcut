@@ -3,11 +3,10 @@ import { useProjectStore } from "../stores/project-store";
 import { EditingSession } from "./agent/editing-session";
 import { assertEditable, replaceTarget } from "./motion-tracking-edit";
 import { motionTrackingSourceSignature } from "./motion-tracking-source";
-import { PLANAR_APPLICATION, applicationTargets, applyTrackToProject, readApplication, stripApplication, type PlanarApplication, type PlanarApplyOptions } from "./planar-track-apply";
+import { PLANAR_ANALYSIS, applyTrackToProject, readApplication, refreshPlanarTargets, stripApplication, type PlanarApplication, type PlanarApplyOptions } from "./planar-track-apply";
 
 export { PLANAR_APPLICATION, planarEffectId, type PlanarApplication, type PlanarApplyMode, type PlanarApplyOptions } from "./planar-track-apply";
 
-const PLANAR_ANALYSIS = "workspacePlanarTrackAnalysis";
 export interface PlanarTrackAnalysis { version: 1; signature: string; data: PlanarTrackData }
 
 function validAnalysis(value: PlanarTrackAnalysis | undefined, clipId: string): value is PlanarTrackAnalysis {
@@ -41,14 +40,8 @@ export async function persistPlanarTrackAnalysis(projectId: string, analysis: Pl
   const source = sourceOf(project, analysis.data.clipId);
   if (project.id !== projectId || !source || !validAnalysis(analysis, source.clip.id) || motionTrackingSourceSignature(project, source.clip, source.media) !== analysis.signature) throw new Error("The tracking source changed; analyze it again");
   assertEditable(project, source.clip);
-  let next = replaceTarget(project, source.clip.id, { keyframes: source.clip.keyframes, metadata: { ...source.clip.metadata, [PLANAR_ANALYSIS]: structuredClone(analysis) } });
-  for (const target of applicationTargets(next, source.clip.id)) {
-    const application = target.metadata?.[PLANAR_APPLICATION] as PlanarApplication;
-    if (!next.timeline.tracks.some(t => t.id === target.trackId && !t.locked)) continue;
-    const fresh = sourceOf(next, source.clip.id)!;
-    try { next = applyTrackToProject(next, fresh.clip, fresh.media, target.id, analysis.data, application.options); } catch { /* a target that cannot follow keeps its last result */ }
-  }
-  session.replaceDraft(next);
+  const next = replaceTarget(project, source.clip.id, { keyframes: source.clip.keyframes, metadata: { ...source.clip.metadata, [PLANAR_ANALYSIS]: structuredClone(analysis) } });
+  session.replaceDraft(refreshPlanarTargets(next, source.clip.id));
   await session.commitTransaction(transaction, label);
 }
 

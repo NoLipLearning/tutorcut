@@ -21,6 +21,10 @@ export interface MotionTrackingRunOptions extends TrackingOptions {
   anchorFrame?: number;
   /** Merge the result into the existing path instead of replacing it (partial re-track). */
   merge?: boolean;
+  /** Merge the result into this path, whatever the clip has saved. */
+  onto?: TrackingData;
+  /** False: hand the path back without saving it to the clip. */
+  save?: boolean;
 }
 
 export interface MotionTrackingState {
@@ -141,12 +145,12 @@ class MotionTrackingBridge {
     this.ensureOwner();
     if (this.active) throw new Error("The previous tracking job is still finishing");
     const controller = new AbortController();
-    const { anchorFrame, merge, ...trackingOptions } = options;
+    const { anchorFrame, merge, onto, save = true, ...trackingOptions } = options;
     const backward = options.direction === "backward";
     const probe = anchorFrame === undefined ? undefined : { startFrame: backward ? 0 : anchorFrame, endFrame: backward ? anchorFrame : Number.MAX_SAFE_INTEGER };
     const source = createMotionTrackingSource(clipId, region, controller.signal, probe);
-    const previous = merge ? readMotionTrackingAnalysis(clipId) : null;
-    const seed = previous && anchorFrame !== undefined ? previous.data.keyframes.reduce<typeof previous.data.keyframes[number] | null>((best, key) => !best || Math.abs(key.frame - anchorFrame) < Math.abs(best.frame - anchorFrame) ? key : best, null) : null;
+    const previous = onto ?? (merge ? readMotionTrackingAnalysis(clipId)?.data : null) ?? null;
+    const seed = previous && anchorFrame !== undefined ? previous.keyframes.reduce<typeof previous.keyframes[number] | null>((best, key) => !best || Math.abs(key.frame - anchorFrame) < Math.abs(best.frame - anchorFrame) ? key : best, null) : null;
     const active: { controller: AbortController; source: ReturnType<typeof createMotionTrackingSource>; job?: TrackingJob } = { controller, source };
     this.active = active;
     this.lastProgressAt = 0; this.pendingLostFrames = [];
@@ -165,8 +169,8 @@ class MotionTrackingBridge {
           source.assertCurrent();
           const result = this.engine.getTrackingDataForClip(clipId).at(-1);
           if (!result) throw new Error("Tracking did not produce a path");
-          const data = merge ? mergeTrackingData(previous?.data ?? null, result) : result;
-          await persistMotionTrackingAnalysis(source.projectId, { version: 1, signature: source.signature, data }, controller.signal, merge ? "Re-track motion" : "Analyze motion tracking");
+          const data = mergeTrackingData(previous, result);
+          if (save) await persistMotionTrackingAnalysis(source.projectId, { version: 1, signature: source.signature, data }, controller.signal, merge ? "Re-track motion" : "Analyze motion tracking");
           if (controller.signal.aborted || this.active !== active) return;
           this.clipTrackingMap.set(clipId, data.trackId);
           this.updateState({ isTracking: false, progress: 100, trackingData: data, lostFrames: data.lostFrames, currentJob: finished });
@@ -197,6 +201,15 @@ class MotionTrackingBridge {
         else reject(new Error("Tracking was cancelled"));
       });
     });
+  }
+
+  /** Tracks the whole clip from the frame where `region` was drawn, backward and forward. One undo step. */
+  async trackAround(clipId: string, region: Rectangle, anchorFrame: number, options: TrackingOptions = {}): Promise<TrackingData> {
+    if (anchorFrame <= 0) return this.track(clipId, region, options);
+    const before = await this.track(clipId, region, { ...options, anchorFrame, direction: "backward", save: false });
+    // The job before this one lets go of its decoder just after it reports.
+    while (this.active) await new Promise(resolve => setTimeout(resolve, 5));
+    return this.track(clipId, region, { ...options, anchorFrame, direction: "forward", onto: before });
   }
 
   cancelTracking(jobId?: string): void {
