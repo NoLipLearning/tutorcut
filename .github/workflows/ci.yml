@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # Every pull request, also one that builds on another pull request.
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
