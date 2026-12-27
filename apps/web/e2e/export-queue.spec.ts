@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clickClip, clipLocator, clipsOf, openEditor, readState, settle, splitIntoThree } from "./helpers";
+import { clickClip, clipLocator, clipsOf, openEditor, readState, settle, splitIntoThree, reloadEditor } from "./helpers";
 import { E2E_FFMPEG, E2E_FFPROBE, SOFTWARE_GPU } from "./env";
 
 /**
@@ -284,15 +284,7 @@ test("the queue survives a reload: a running job comes back interrupted and retr
   await expect.poll(async () => (await jobById(page, slow)).progress, { timeout: 60_000, intervals: [100] }).toBeGreaterThan(0.03);
   await settle(page, 600);
 
-  await page.reload();
-  // The autosave "We saved your work" prompt may mount at any moment (openEditor navigates again, and the
-  // prompt appears after an async IndexedDB check). The queue must not depend on it: dismiss it whenever it blocks.
-  await page.addLocatorHandler(
-    page.getByRole("dialog").filter({ hasText: "We saved your work" }),
-    async (recovery) => {
-      await recovery.getByRole("button", { name: "Close dialog" }).click();
-    },
-  );
+  await reloadEditor(page);
   await openEditor(page);
   const panel = await openPanel(page);
   await expect.poll(async () => (await jobs(page)).length, { timeout: 15_000 }).toBe(2);

@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { useAIConnectionStore } from "../src/stores/ai-connection-store";
 import type { useChatStore } from "../src/stores/chat-store";
 import { E2E_FFMPEG } from "./env";
-import { clickClip, clipsOf, readState, redo, seek, undo, waitForPresentedPlayhead } from "./helpers";
+import { clickClip, clipsOf, readState, redo, seek, undo, waitForPresentedPlayhead, reloadEditor } from "./helpers";
 import { openEditorWith, type Hook } from "./motion-track-lib";
 import { exportTo } from "./motion-track-flow";
 import { expandPanel } from "./inspector-panels";
@@ -163,7 +163,7 @@ test("Auto Zoom supports manual targets, keyboard nudges, undo and project recov
     await state.forceSave();
     return state.project.id as string;
   });
-  await page.reload();
+  await reloadEditor(page);
   await page.waitForFunction(() => Boolean((window as unknown as { __openreelE2E?: Hook }).__openreelE2E?.project));
   const recovered = await page.evaluate(async savedId => {
     const store = (window as unknown as { __openreelE2E: Hook }).__openreelE2E.project;
