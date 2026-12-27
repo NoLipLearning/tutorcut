@@ -31,7 +31,8 @@ vi.mock("@openreel/core", () => ({
 
 // The checks themselves are tested in export-safety.test.ts and packages/core finished-export.test.ts.
 const safety = vi.hoisted(() => ({
-  assertRoomForExport: vi.fn(async () => undefined),
+  assertReadyToExport: vi.fn(async () => undefined),
+  missingMediaError: vi.fn(async (): Promise<Error | null> => null),
   checkFinishedBlob: vi.fn(async () => undefined),
   checkFinishedPath: vi.fn(async () => undefined),
 }));
@@ -225,7 +226,7 @@ describe("useExportRunner", () => {
   });
 
   it("does not start encoding when the disk is too full", async () => {
-    safety.assertRoomForExport.mockRejectedValueOnce(new Error("Not enough disk space for this export."));
+    safety.assertReadyToExport.mockRejectedValueOnce(new Error("Not enough disk space for this export."));
     mockEngine.exportVideo.mockClear();
     const { result } = renderHook(() => useExportRunner({ project: fakeProject() }));
     await act(async () => { await expect(result.current.runExport({}, "mp4", fakeStream())).rejects.toThrow("Not enough disk space"); });

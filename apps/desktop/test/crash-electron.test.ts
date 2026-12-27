@@ -34,7 +34,8 @@ let media = "";
 async function launch(profile: string): Promise<Session> {
   const app = await loadPlaywright()._electron.launch({
     args: [...EXTRA, path.join(root, "apps/desktop"), `--user-data-dir=${profile}`],
-    env: { ...process.env, OPENREEL_FFMPEG_PATH: FFMPEG, OPENREEL_SKIP_ONBOARDING: "1" },
+    // HOME: the second copies go to Documents, and a test must not write into the real one.
+    env: { ...process.env, HOME: profile, OPENREEL_FFMPEG_PATH: FFMPEG, OPENREEL_SKIP_ONBOARDING: "1" },
     timeout: 120_000,
   });
   const page = await app.firstWindow();
@@ -206,4 +207,186 @@ d("force-closing the desktop app", () => {
     if (fs.existsSync(other)) expect(frameHashes(destination)).toEqual(frameHashes(other));
     await forceClose(session);
   }, 30 * 60_000);
+
+  /** What the user made: the timeline, and how many edits it holds. */
+  const state = (page: any): Promise<{ edits: number; clips: number; missing: number }> =>
+    page.evaluate(() => {
+      const { project } = (window as any).__openreelE2E.project.getState();
+      return {
+        edits: (project.timeline.markers ?? []).filter((m: any) => m.label.startsWith("edit ")).length,
+        clips: project.timeline.tracks.flatMap((t: any) => t.clips).length,
+        missing: project.mediaLibrary.items.filter((i: any) => i.isPlaceholder).length,
+      };
+    });
+  /** Keeps editing, a marker every 150 ms, until the app dies. Returns when each edit was made. */
+  const editUntilClosed = async (page: any, from: number, times: number[]): Promise<void> => {
+    for (let n = from; ; n++) {
+      try {
+        await page.evaluate((i: number) => (window as any).__openreelE2E.project.getState().addMarker(i * 0.1, `edit ${i}`), n);
+        times[n] = Date.now();
+        await sleep(150);
+      } catch {
+        return;
+      }
+    }
+  };
+  const reopen = async (page: any): Promise<void> => {
+    const offer = page.getByRole("dialog", { name: "We saved your work" });
+    await offer.waitFor({ timeout: 60_000 });
+    await offer.getByRole("button", { name: "Open my project" }).click();
+    await page.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 60_000 });
+  };
+
+  it("20 forced closes while editing, saving and exporting lose at most the last seconds", async () => {
+    const profile = path.join(work, "profile-twenty");
+    let session = await launch(profile);
+    await newProject(session.page);
+    await fillTimeline(session.page, await importClip(session.page), 13);
+    await sleep(4000);
+    let kept = 0;
+    const lost: number[] = [];
+    for (let crash = 1; crash <= 20; crash++) {
+      const kind = ["editing", "saving", "exporting"][crash % 3];
+      const times: number[] = [];
+      if (kind === "exporting") await startExport(session.page, path.join(work, `cut-off-${crash}.mp4`));
+      const saveStarted = session.page.evaluate(
+        () => new Promise<void>((done) => {
+          const put = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: [any, any?]) {
+            if (this.name === "autosaves" && args[0].data.includes("edit ")) done();
+            return put.apply(this, args);
+          };
+        }),
+      ).catch(() => undefined);
+      const editing = editUntilClosed(session.page, kept, times);
+      if (kind === "saving") await saveStarted;
+      else await sleep(6000 + crash * 170);
+      const died = Date.now();
+      await forceClose(session);
+      await editing;
+
+      session = await launch(profile);
+      await reopen(session.page);
+      const now = await state(session.page);
+      const made = times.length;
+      expect({ clips: now.clips, missing: now.missing }).toEqual({ clips: 26, missing: 0 });
+      const lostSeconds = now.edits < made ? (died - times[now.edits]) / 1000 : 0;
+      lost.push(lostSeconds);
+      console.log(`[close ${crash}, ${kind}] ${made} edits made, ${now.edits} back, ${lostSeconds.toFixed(1)} s of work lost`);
+      expect(now.edits).toBeGreaterThanOrEqual(kept);
+      // One save every 5 s of steady editing, plus the time a save takes on a busy machine.
+      expect(lostSeconds).toBeLessThan(7);
+      kept = now.edits;
+    }
+    console.log(`[20 closes] most work lost: ${Math.max(...lost).toFixed(1)} s`);
+    // A project that has been through all that still exports.
+    const file = path.join(work, "after-twenty.mp4");
+    const id = await startExport(session.page, file);
+    await waitJob(session.page, id, (j) => j.status === "completed", 600_000);
+    expect(probe(file)).toMatchObject({ frames: 3900, audio: true });
+
+    await forceClose(session);
+  }, 60 * 60_000);
+
+  it("an orderly close does not ask anything at the next start", async () => {
+    const profile = path.join(work, "profile-orderly");
+    let session = await launch(profile);
+    await newProject(session.page);
+    await importClip(session.page);
+    await sleep(5000);
+    sessions.splice(0);
+    await session.app.close();
+    session = await launch(profile);
+    await sleep(3000);
+    expect(await session.page.getByRole("dialog", { name: "We saved your work" }).count()).toBe(0);
+    await forceClose(session);
+  }, 5 * 60_000);
+
+  it("when the app's own storage is lost, the copy in Documents brings the project and its media back", async () => {
+    const profile = path.join(work, "profile-storage");
+    let session = await launch(profile);
+    await newProject(session.page);
+    await fillTimeline(session.page, await importClip(session.page), 3);
+    await session.page.evaluate(() => (window as any).__openreelE2E.project.getState().addMarker(1, "edit 1"));
+    await sleep(6000);
+    sessions.splice(0);
+    await session.app.close();
+    fs.renameSync(path.join(profile, "IndexedDB"), path.join(profile, "IndexedDB-lost"));
+    session = await launch(profile);
+    await reopen(session.page);
+    await sleep(3000);
+    const copy = await state(session.page);
+    console.log(`[storage lost] ${JSON.stringify(copy)}`);
+    expect(copy).toEqual({ clips: 6, edits: 1, missing: 0 });
+    await forceClose(session);
+  }, 10 * 60_000);
+
+  it("an unplugged media drive: the project opens, and works again once the drive is back", async () => {
+    const profile = path.join(work, "profile-drive");
+    const drive = path.join(work, "drive");
+    fs.mkdirSync(drive);
+    fs.copyFileSync(media, path.join(drive, "clip.mp4"));
+    const original = media;
+    media = path.join(drive, "clip.mp4");
+    try {
+      let session = await launch(profile);
+      await newProject(session.page);
+      await fillTimeline(session.page, await importClip(session.page), 3);
+      await sleep(5000);
+      fs.renameSync(drive, `${drive}-unplugged`);
+      await session.page.evaluate(() => (window as any).__openreelE2E.project.getState().addMarker(1, "edit 1"));
+      await sleep(4000);
+      const during = path.join(work, "during.mp4");
+      const id = await startExport(session.page, during);
+      const result = await waitJob(session.page, id, (j) => j.status === "completed" || j.status === "failed", 120_000).catch((e: Error) => ({ status: "failed", error: e.message }));
+      console.log(`[drive unplugged] ${JSON.stringify(await state(session.page))}, export ${result.status}: ${result.error ?? "ok"}`);
+      // Either the export is whole, or it says so. Never a broken file under the real name.
+      if (fs.existsSync(during)) expect(probe(during)).toMatchObject({ frames: 900, audio: true });
+      else expect(result.error).toContain("These files cannot be read: clip.mp4.");
+      await forceClose(session);
+      session = await launch(profile);
+      await reopen(session.page);
+      await sleep(3000);
+      console.log(`[reopened unplugged] ${JSON.stringify(await state(session.page))}`);
+      expect(await state(session.page)).toMatchObject({ clips: 6, edits: 1 });
+      await sleep(3000);
+      await forceClose(session);
+      fs.renameSync(`${drive}-unplugged`, drive);
+      session = await launch(profile);
+      await reopen(session.page);
+      await sleep(3000);
+      expect(await state(session.page)).toEqual({ clips: 6, edits: 1, missing: 0 });
+      const after = path.join(work, "drive-back.mp4");
+      await waitJob(session.page, await startExport(session.page, after), (j) => j.status === "completed", 120_000);
+      expect(probe(after)).toMatchObject({ frames: 900, audio: true });
+      await forceClose(session);
+    } finally {
+      media = original;
+    }
+  }, 10 * 60_000);
+
+  it("a one-hour export finishes, even with a crash halfway", async () => {
+    const profile = path.join(work, "profile-hour");
+    const destination = path.join(work, "hour.mp4");
+    let session = await launch(profile);
+    await newProject(session.page);
+    await fillTimeline(session.page, await importClip(session.page), 360);
+    await sleep(6000);
+    const started = Date.now();
+    const id = await startExport(session.page, destination);
+    await waitJob(session.page, id, (j) => j.progress > 0.5, 40 * 60_000);
+    await forceClose(session);
+    session = await launch(profile);
+    await session.page.evaluate(() => (window as any).__openreelE2E.exportQueue.getState().hydrate());
+    await session.page.evaluate((jobId: string) => (window as any).__openreelE2E.exportQueue.getState().resume(jobId), id);
+    await waitJob(session.page, id, (j) => j.status === "completed", 40 * 60_000);
+    console.log(`[one hour] exported in ${((Date.now() - started) / 60_000).toFixed(1)} minutes, crash included`);
+    expect(probe(destination)).toMatchObject({ frames: 108_000, audio: true });
+    expect(probe(destination).duration).toBeCloseTo(3600, 0);
+    // Every ten-second stretch shows the same clip, so the last one must equal the first one.
+    const at = (t: number): string => execFileSync(FFMPEG, ["-v", "error", "-ss", String(t), "-i", destination, "-frames:v", "1", "-vf", "scale=32:18", "-f", "rawvideo", "-pix_fmt", "gray", "-"]).toString("hex");
+    const difference = (a: string, b: string): number => Math.max(...Buffer.from(a, "hex").map((v, i) => Math.abs(v - Buffer.from(b, "hex")[i])));
+    for (const t of [1805, 2705, 3595]) expect(difference(at(5), at(t))).toBeLessThan(12);
+    await forceClose(session);
+  }, 90 * 60_000);
 });

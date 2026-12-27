@@ -720,10 +720,23 @@ export interface OpenReelProjectManagerBridge {
   onEvent(cb: (event: OpenReelProjectManagerEvent) => void): () => void;
 }
 
+export interface OpenReelBackupSettings {
+  enabled: boolean;
+  folder: string;
+}
+export interface OpenReelBackupsBridge {
+  get(): Promise<OpenReelBackupSettings>;
+  setEnabled(enabled: boolean): Promise<OpenReelBackupSettings>;
+  pickFolder(title: string): Promise<OpenReelBackupSettings>;
+  save(copy: { projectId: string; projectName: string; timestamp: number; data: string }): Promise<{ path: string } | null>;
+  list(): Promise<Array<{ path: string; projectId: string; projectName: string; timestamp: number }>>;
+}
+
 declare global {
   interface Window {
     openreel?: {
       ingest?: OpenReelIngestBridge;
+      backups?: OpenReelBackupsBridge;
       projectManager?: OpenReelProjectManagerBridge;
       mediaBrowser?: OpenReelMediaBrowserBridge;
       watchFolders?: OpenReelWatchFoldersBridge;

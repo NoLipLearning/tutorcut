@@ -1,3 +1,4 @@
+import { translateNow } from "@openreel/i18n/translate";
 import {
   diskSpaceProblem,
   estimateExportBytes,
@@ -75,8 +76,36 @@ export interface RoomArgs {
   readonly inBrowserStorage?: boolean;
 }
 
-/** Throws a plain message when the export would not fit on the disk. Unknown free space lets the export try. */
-export async function assertRoomForExport(project: Project, settings: VideoExportSettings, args: RoomArgs): Promise<void> {
+/** Names of the files on the timeline that can no longer be read: moved, deleted, or on a drive that is not connected. */
+export async function unreadableMedia(project: Project): Promise<string[]> {
+  const used = new Set(project.timeline.tracks.flatMap((track) => track.clips.map((clip) => clip.mediaId)));
+  const names = await Promise.all(
+    project.mediaLibrary.items
+      .filter((item) => used.has(item.id) && item.blob instanceof Blob && item.blob.size > 0)
+      .map(async (item) => {
+        try {
+          await item.blob!.slice(0, 1).arrayBuffer();
+          return null;
+        } catch {
+          return item.name;
+        }
+      }),
+  );
+  return names.filter((name): name is string => name !== null);
+}
+
+/** Says which files are missing. Used before an export, and to explain one that failed halfway. */
+export async function missingMediaError(project: Project): Promise<Error | null> {
+  const missing = await unreadableMedia(project);
+  if (missing.length === 0) return null;
+  const files = missing.slice(0, 3).join(", ") + (missing.length > 3 ? ` (+${missing.length - 3})` : "");
+  return new Error(translateNow("These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.", { files }));
+}
+
+/** Throws a plain message when a file is missing or the export would not fit on the disk. Unknown free space lets the export try. */
+export async function assertReadyToExport(project: Project, settings: VideoExportSettings, args: RoomArgs): Promise<void> {
+  const missing = await missingMediaError(project);
+  if (missing) throw missing;
   const bytes = estimateExportBytes(settings, expectedExport(project, settings).durationSeconds);
   const complain = (freeBytes: number | null, neededBytes: number): void => {
     const problem = diskSpaceProblem({ freeBytes, neededBytes });

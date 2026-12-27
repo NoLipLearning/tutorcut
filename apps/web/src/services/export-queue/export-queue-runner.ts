@@ -18,7 +18,7 @@ import {
 } from "@openreel/core";
 import { reportExportLoudness } from "../export-loudness-report";
 import { ensureProjectFonts } from "../project-fonts";
-import { assertRoomForExport, checkFinishedBlob, checkFinishedPath } from "../export-safety";
+import { assertReadyToExport, missingMediaError, checkFinishedBlob, checkFinishedPath } from "../export-safety";
 import { prepareObjectRemovalForExport } from "../export-object-removal";
 import { useProjectStore } from "../../stores/project-store";
 import { useTimelineStore } from "../../stores/timeline-store";
@@ -175,6 +175,9 @@ export async function runExportJob(job: ExportJob, project: Project, hooks: RunJ
   activeJobEngine = isolated.engine;
   try {
     return await runExportJobWith(isolated.engine, job, project, hooks, encoder);
+  } catch (error) {
+    if (error instanceof ExportJobCancelled) throw error;
+    throw (await missingMediaError(project)) ?? error;
   } finally {
     // Owned here so an early failure (engine init, fonts, output sink) cannot leak the engines.
     if (activeJobEngine === isolated.engine) activeJobEngine = null;
@@ -193,7 +196,7 @@ async function runExportJobWith(engine: ExportEngine, job: ExportJob, project: P
   // Room for the finished video, plus the pieces and their join when it is rendered in segments.
   const output = desktop ? await openDesktopOutput(job, ext, hooks) : null;
   const inPieces = desktop && (usesNativeEncoder(settings) || job.resumable === true);
-  await assertRoomForExport(project, settings, { path: output?.path, scratchCopies: inPieces ? 2 : 0, inBrowserStorage: true });
+  await assertReadyToExport(project, settings, { path: output?.path, scratchCopies: inPieces ? 2 : 0, inBrowserStorage: true });
   checkCancelled();
   await engine.initialize();
   checkCancelled();

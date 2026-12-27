@@ -922,8 +922,20 @@ function cleanupJob(jobId: string): void {
   // The run files, the prepared audio copies and the joined audio track live beside the video temp; they were left behind after a finished export.
   void entry.smart?.dispose().catch(() => undefined);
   if (entry.smartVideoPath) void releaseTemp(entry.smartVideoPath).catch(() => {});
+  releaseFrames(entry);
   jobs.delete(jobId);
   releasePowerHold(jobId);
+}
+
+/**
+ * A finished job is still referenced by its port for as long as the page that opened it lives. A long export runs
+ * hundreds of jobs from one page, so the frames held for a software retry must go now, and the port soon after.
+ */
+function releaseFrames(entry: JobEntry): void {
+  entry.replay = null;
+  entry.cfr = null;
+  // Not at once: the last message ("done", "error") still has to reach the page.
+  setTimeout(() => entry.port.close(), 5_000).unref();
 }
 
 export async function cancelExport(args: { jobId: string }): Promise<void> {
@@ -944,6 +956,7 @@ export async function cancelExport(args: { jobId: string }): Promise<void> {
       /* best-effort temp cleanup */
     }
   } finally {
+    releaseFrames(entry);
     jobs.delete(args.jobId);
     releasePowerHold(args.jobId);
   }

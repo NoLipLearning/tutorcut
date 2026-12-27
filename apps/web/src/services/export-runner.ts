@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { prepareObjectRemovalForExport } from "./export-object-removal";
 import { ensureProjectFonts } from "./project-fonts";
-import { assertRoomForExport, checkFinishedBlob, checkFinishedPath, type CheckedWritable } from "./export-safety";
+import { assertReadyToExport, missingMediaError, checkFinishedBlob, checkFinishedPath, type CheckedWritable } from "./export-safety";
 import { toast } from "../stores/notification-store";
 import { reportExportLoudness } from "./export-loudness-report";
 import { createExportFrameSource, getUseExportPreviews, isExportActive } from "./export-queue/export-queue-activity";
@@ -558,7 +558,7 @@ export function useExportRunner(options: ExportRunnerOptions): UseExportRunner {
       let generator: ReturnType<typeof engine.exportVideo> | undefined;
       try {
         const desktopPath = window.openreel?.platform === "desktop" ? (window as { __openreelExportPath?: string }).__openreelExportPath : undefined;
-        await assertRoomForExport(project, { ...DEFAULT_VIDEO_SETTINGS, ...videoSettings }, {
+        await assertReadyToExport(project, { ...DEFAULT_VIDEO_SETTINGS, ...videoSettings }, {
           path: desktopPath,
           inBrowserStorage: (writableStream as { inBrowserStorage?: boolean }).inBrowserStorage,
         });
@@ -628,7 +628,8 @@ export function useExportRunner(options: ExportRunnerOptions): UseExportRunner {
         }
       } catch (error) {
         await writableStream.abort().catch(() => undefined);
-        throw error;
+        if (error instanceof DOMException && error.name === "AbortError") throw error;
+        throw (await missingMediaError(project)) ?? error;
       } finally {
         // Closing a generator runs cleanup if cancellation lands at a yield.
         try { await generator?.return({ success: false }); } catch { /* Preserve the original failure. */ }

@@ -1,14 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { translateNow } from "@openreel/i18n/translate";
-import {
-  RotateCcw,
-  Clock,
-  FileVideo,
-  ChevronDown,
-  Trash2,
-  X,
-  Loader2,
-} from "@/icons/lucide-compat";
+import { ChevronDown, FileVideo, Loader2, X } from "@/icons/lucide-compat";
 import {
   Button,
   Collapsible,
@@ -16,20 +8,18 @@ import {
   CollapsibleTrigger,
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  ScrollArea,
 } from "@openreel/ui";
 import type { AutoSaveMetadata } from "../../services/auto-save";
 import { useT } from "@openreel/i18n/react";
 
 interface Props {
+  /** Newest first. */
   saves: AutoSaveMetadata[];
   onRecover: (saveId: string) => boolean | void | Promise<boolean | void>;
   onDismiss: () => void;
-  onClearAll?: () => void | Promise<void>;
 }
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   month: "short",
@@ -62,21 +52,16 @@ function formatTimeAgo(timestamp: number, now: number): string {
   }
   return translateNow(amount === 1 ? "{amount} day ago" : "{amount} days ago", { amount });
 }
-export function RecoveryDialog({
-  saves,
-  onRecover,
-  onDismiss,
-  onClearAll,
-}: Props) {
+
+/** Shown after the app was cut off. One button: carry on with the newest save. Older saves are a click further away. */
+export function RecoveryDialog({ saves, onRecover, onDismiss }: Props) {
   const t = useT();
-  const [older, setOlder] = useState(false),
-    [page, setPage] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null),
-    [clearing, setClearing] = useState(false),
-    [error, setError] = useState("");
+  const [older, setOlder] = useState(false);
+  const [opening, setOpening] = useState<string | null>(null);
+  const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now);
-  const operation = useRef<"recover" | "clear" | null>(null),
-    mounted = useRef(true);
+  const busy = useRef(false);
+  const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
     const timer = setInterval(() => setNow(Date.now()), 60000);
@@ -85,82 +70,51 @@ export function RecoveryDialog({
       clearInterval(timer);
     };
   }, []);
-  const busy = selected !== null || clearing,
-    latest = saves[0],
-    previous = saves.slice(1);
-  const pages = Math.max(1, Math.ceil(previous.length / 50)),
-    activePage = Math.min(page, pages - 1),
-    visible = previous.slice(activePage * 50, (activePage + 1) * 50);
+  const latest = saves[0];
+  const previous = saves.slice(1);
   const dismiss = () => {
-    if (!operation.current && !busy) onDismiss();
+    if (!busy.current) onDismiss();
   };
-  async function recover(id: string) {
-    if (operation.current || busy) return;
-    operation.current = "recover";
-    setSelected(id);
+  async function open(id: string) {
+    if (busy.current) return;
+    busy.current = true;
+    setOpening(id);
     setError("");
+    let failed = false;
     try {
-      if ((await onRecover(id)) === false && mounted.current) {
-        setError(translateNow("Could not recover this save. Your current project is still available. Try again or choose another save."),
-        );
-        setSelected(null);
-      }
+      failed = (await onRecover(id)) === false;
     } catch {
-      if (mounted.current) {
-        setError(translateNow("Could not recover this save. Try again or choose another save."),
-        );
-        setSelected(null);
-      }
-    } finally {
-      operation.current = null;
+      failed = true;
     }
-  }
-  async function clear() {
-    if (!onClearAll || operation.current || busy) return;
-    operation.current = "clear";
-    setClearing(true);
-    setError("");
-    try {
-      await onClearAll();
-      if (mounted.current) onDismiss();
-    } catch {
-      if (mounted.current)
-        setError(translateNow("Could not clear saved projects. Try again."));
-    } finally {
-      operation.current = null;
-      if (mounted.current) setClearing(false);
-    }
+    busy.current = false;
+    if (!failed || !mounted.current) return;
+    setError(translateNow("This copy could not be opened. Try again, or choose an older copy below."));
+    setOpening(null);
+    if (previous.length) setOlder(true);
   }
   if (!latest) return null;
   return (
     <Dialog
       open
-      onOpenChange={(open) => {
-        if (!open) dismiss();
+      onOpenChange={(next) => {
+        if (!next) dismiss();
       }}
     >
       <DialogContent
         hideCloseButton
-        className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md flex-col gap-0 overflow-hidden border-border bg-bg-1 p-0 text-fg shadow-xl"
+        className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-sm flex-col gap-0 overflow-hidden border-border bg-bg-1 p-0 text-fg shadow-xl"
         onEscapeKeyDown={(event) => {
-          if (busy) event.preventDefault();
+          if (busy.current) event.preventDefault();
         }}
-        onInteractOutside={(event) => {
-          if (busy) event.preventDefault();
-        }}
+        onInteractOutside={(event) => event.preventDefault()}
       >
-        <DialogHeader className="shrink-0 flex-row items-start gap-3 space-y-0 border-b border-border px-5 py-4 text-left">
-          <RotateCcw
-            size={20}
-            aria-hidden
-            className="mt-0.5 shrink-0 text-primary"
-          />
+        <DialogHeader className="shrink-0 flex-row items-start gap-3 space-y-0 px-6 pb-4 pt-6 text-left">
           <div className="min-w-0 flex-1">
-            <DialogTitle className="text-[15px] font-semibold leading-5 text-fg">
-              {t("Recover Your Work")}
+            <DialogTitle className="text-lg font-semibold leading-6 text-fg">
+              {t("We saved your work")}
             </DialogTitle>
-            <DialogDescription className="mt-1 text-xs leading-4 text-fg-muted">
-              {t("We found an unsaved project")}
+            <DialogDescription className="mt-1 text-[13px] leading-5 text-fg-muted">
+              {t("TutorCut closed before you were done. Everything up to the last save is here.")}
             </DialogDescription>
           </div>
           <Button
@@ -168,179 +122,72 @@ export function RecoveryDialog({
             size="icon-sm"
             type="button"
             aria-label={t("Close dialog")}
-            disabled={busy}
+            disabled={opening !== null}
             onClick={dismiss}
-            className="h-7 w-7 shrink-0 max-sm:h-11 max-sm:w-11"
+            className="-mr-2 -mt-1 h-7 w-7 shrink-0 max-sm:h-11 max-sm:w-11"
           >
             <X size={16} aria-hidden />
           </Button>
         </DialogHeader>
-        <div className="min-h-0 space-y-4 overflow-y-auto p-4">
+        <div className="min-h-0 space-y-4 overflow-y-auto px-6 pb-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <FileVideo size={22} aria-hidden className="shrink-0 text-fg-3" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-fg">{latest.projectName}</p>
+              <p className="text-xs text-fg-3">
+                {t("Last saved")} {formatTimeAgo(latest.timestamp, now)}, {formatDate(latest.timestamp)}
+              </p>
+            </div>
+          </div>
           {error && (
             <p role="alert" className="text-xs text-status-error">
               {error}
             </p>
           )}
           <Button
-            variant="ghost"
             type="button"
-            aria-label={t("Recover {name}", { name: latest.projectName })}
-            disabled={busy}
-            onClick={() => void recover(latest.id)}
-            className="group block h-auto w-full min-w-0 whitespace-normal rounded-xl border border-border bg-bg-2 p-4 text-left hover:border-primary/50 hover:bg-bg-3 disabled:opacity-70"
+            autoFocus
+            disabled={opening !== null}
+            onClick={() => void open(latest.id)}
+            className="h-10 w-full gap-2 text-sm font-medium max-sm:min-h-11"
           >
-            <span className="mb-3 flex items-center gap-3">
-              <FileVideo size={20} aria-hidden className="shrink-0 text-fg-3" />
-              <span className="truncate text-xs font-medium leading-5 text-fg">
-                {latest.projectName}
-              </span>
-            </span>
-            <span className="flex flex-wrap items-center gap-2 text-sm text-fg-3">
-              <Clock size={16} aria-hidden className="shrink-0" />
-              <span>{t("Last saved")} {formatTimeAgo(latest.timestamp, now)}</span>
-              <span aria-hidden className="opacity-50">
-                •
-              </span>
-              <span className="truncate text-xs opacity-70">
-                {formatDate(latest.timestamp)}
-              </span>
-            </span>
+            {opening === latest.id && <Loader2 size={16} aria-hidden className="animate-spin" />}
+            {opening === latest.id ? t("Opening…") : t("Open my project")}
           </Button>
-          {!!previous.length && (
-            <Collapsible
-              open={older}
-              onOpenChange={setOlder}
-              className="border-t border-border pt-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <CollapsibleTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    type="button"
-                    disabled={busy}
-                    className="h-8 min-w-0 gap-1.5 px-0 text-sm text-fg-3"
-                  >
-                    <ChevronDown
-                      size={16}
-                      aria-hidden
-                      className={older ? "rotate-180" : ""}
-                    />
-                    <span className="truncate">
-                      {t(
-                        previous.length === 1
-                          ? "{count} older save available"
-                          : "{count} older saves available",
-                        { count: previous.length },
-                      )}
-                    </span>
-                  </Button>
-                </CollapsibleTrigger>
-                {onClearAll && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    type="button"
-                    aria-label={t("Clear all saved projects")}
-                    title={t("Clear all saved projects")}
-                    disabled={busy}
-                    onClick={() => void clear()}
-                    className="shrink-0 text-fg-3 hover:bg-red-500/10 hover:text-red-400"
-                  >
-                    {clearing ? (
-                      <Loader2 size={16} aria-hidden className="animate-spin" />
-                    ) : (
-                      <Trash2 size={16} aria-hidden />
-                    )}
-                  </Button>
-                )}
-              </div>
-              <CollapsibleContent className="mt-3 space-y-2">
-                <ScrollArea
-                  className={
-                    visible.length > 2
-                      ? "h-48"
-                      : visible.length > 1
-                        ? "h-32"
-                        : "h-16"
-                  }
+          {previous.length > 0 && (
+            <Collapsible open={older} onOpenChange={setOlder}>
+              <CollapsibleTrigger asChild>
+                <Button
+                  variant="ghost"
+                  type="button"
+                  disabled={opening !== null}
+                  className="h-7 gap-1 px-0 text-xs text-fg-3 hover:bg-transparent hover:text-fg"
                 >
-                  <div className="space-y-2 pr-3">
-                    {visible.map((save) => (
-                      <Button
-                        variant="ghost"
-                        key={save.id}
-                        type="button"
-                        aria-label={t("Recover {name}", { name: save.projectName })}
-                        disabled={busy}
-                        onClick={() => void recover(save.id)}
-                        className="group block h-auto w-full min-w-0 whitespace-normal rounded-lg border border-border bg-bg-2 p-3 text-left hover:bg-bg-3 disabled:opacity-70"
-                      >
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium text-fg">
-                              {save.projectName}
-                            </span>
-                            <span className="mt-1 block text-xs text-fg-3">
-                              {formatDate(save.timestamp)}
-                            </span>
-                          </span>
-                          <span className="shrink-0 text-xs text-fg-3">
-                            {formatTimeAgo(save.timestamp, now)}
-                          </span>
-                        </span>
-                      </Button>
-                    ))}
-                  </div>
-                </ScrollArea>
-                {pages > 1 && (
-                  <div className="flex items-center justify-between gap-2 text-xs text-fg-3">
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      disabled={busy || activePage === 0}
-                      onClick={() => setPage(activePage - 1)}
-                    >
-                      {t("Previous saves")}
-                    </Button>
-                    <span>
-                      {activePage + 1} / {pages}
+                  {t("Choose an older copy")}
+                  <ChevronDown size={14} aria-hidden className={older ? "rotate-180" : ""} />
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="mt-2 max-h-52 divide-y divide-border overflow-y-auto border-y border-border">
+                {previous.map((save) => (
+                  <Button
+                    variant="ghost"
+                    key={save.id}
+                    type="button"
+                    aria-label={t("Open {name}", { name: save.projectName })}
+                    disabled={opening !== null}
+                    onClick={() => void open(save.id)}
+                    className="flex h-auto w-full min-w-0 items-center justify-between gap-3 rounded-none px-1 py-2 text-left disabled:opacity-70"
+                  >
+                    <span className="truncate text-[13px] font-medium text-fg">{save.projectName}</span>
+                    <span className="shrink-0 text-xs font-normal text-fg-3" title={formatDate(save.timestamp)}>
+                      {opening === save.id ? t("Opening…") : formatTimeAgo(save.timestamp, now)}
                     </span>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      disabled={busy || activePage + 1 >= pages}
-                      onClick={() => setPage(activePage + 1)}
-                    >
-                      {t("Next saves")}
-                    </Button>
-                  </div>
-                )}
+                  </Button>
+                ))}
               </CollapsibleContent>
             </Collapsible>
           )}
         </div>
-        <DialogFooter className="shrink-0 flex-row gap-2 border-t border-border px-5 py-4 sm:space-x-0">
-          <Button
-            variant="outline"
-            type="button"
-            disabled={busy}
-            onClick={dismiss}
-            className="h-8 flex-1 px-3 text-xs max-sm:min-h-11"
-          >
-            {t("Start Fresh")}
-          </Button>
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => void recover(latest.id)}
-            className="h-8 flex-1 gap-1.5 px-3 text-xs max-sm:min-h-11"
-          >
-            {selected === latest.id && (
-              <Loader2 size={14} aria-hidden className="animate-spin" />
-            )}
-            {selected === latest.id ? t("Recovering...") : t("Recover Project")}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

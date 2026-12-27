@@ -1,5 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { autoSaveManager, type AutoSaveMetadata } from "../services/auto-save";
+import { backupCopies, backupsBeyond } from "../services/backup-copies";
+import { markSavesSeen, shouldOfferRecovery, trackOrderlyClose } from "../services/recovery-seen";
+import { translateNow } from "@openreel/i18n/translate";
+import { toast } from "../stores/notification-store";
 import { useProjectStore } from "../stores/project-store";
 
 interface RecoveryState {
@@ -8,73 +12,66 @@ interface RecoveryState {
   showDialog: boolean;
 }
 
-export function useProjectRecovery() {
-  const [state, setState] = useState<RecoveryState>({
-    isChecking: true,
-    availableSaves: [],
-    showDialog: false,
-  });
+const NOTHING: RecoveryState = { isChecking: false, availableSaves: [], showDialog: false };
 
+export function useProjectRecovery() {
+  const [state, setState] = useState<RecoveryState>({ ...NOTHING, isChecking: true });
   const recoverFromAutoSave = useProjectStore((s) => s.recoverFromAutoSave);
 
   useEffect(() => {
-    const checkForRecovery = async () => {
+    const check = async () => {
       try {
         await autoSaveManager.initialize();
-        const saves = await autoSaveManager.checkForRecovery();
-
-        if (saves.length > 0) {
-          setState({
-            isChecking: false,
-            availableSaves: saves,
-            showDialog: true,
-          });
-        } else {
-          setState({
-            isChecking: false,
-            availableSaves: [],
-            showDialog: false,
-          });
-        }
+        const own = await autoSaveManager.checkForRecovery();
+        const saves = [...own, ...(await backupsBeyond(own))].sort((a, b) => b.timestamp - a.timestamp);
+        // Nothing of its own but copies in the folder: the app's storage was lost, or this is a new computer.
+        const storageLost = own.length === 0;
+        setState(saves.length ? { isChecking: false, availableSaves: saves, showDialog: storageLost || shouldOfferRecovery(saves[0].timestamp) } : NOTHING);
       } catch (error) {
         console.warn("[Recovery] Failed to check for saves:", error);
-        setState({
-          isChecking: false,
-          availableSaves: [],
-          showDialog: false,
-        });
+        setState(NOTHING);
       }
     };
-
-    checkForRecovery();
+    void check();
   }, []);
 
+  useEffect(() => {
+    const stopBackups = backupCopies.start(autoSaveManager);
+    const stopWarning = backupCopies.onProblem((problem) => {
+      if (problem) toast.warning(translateNow("The second copy could not be written"), translateNow("Your project itself is saved. Check the backup folder in Settings."));
+    });
+    const stopTracking = trackOrderlyClose(autoSaveManager, () => {
+      const store = useProjectStore.getState();
+      return !store.hasOpenProject || !autoSaveManager.hasUnsavedChanges(store.getFullProject());
+    });
+    return () => {
+      stopBackups();
+      stopWarning();
+      stopTracking();
+    };
+  }, []);
+
+  /** Open a save. If it turns out to be damaged, go back through the other saves of the same project, newest first. */
   const recover = useCallback(
     async (saveId: string) => {
-      const success = await recoverFromAutoSave(saveId);
-      if (success) {
-        setState((prev) => ({ ...prev, showDialog: false }));
+      const chosen = state.availableSaves.find((save) => save.id === saveId);
+      const older = state.availableSaves.filter((save) => chosen && save.id !== saveId && save.projectId === chosen.projectId && save.timestamp <= chosen.timestamp);
+      for (const id of [saveId, ...older.map((save) => save.id)]) {
+        if (await recoverFromAutoSave(id)) {
+          setState((prev) => ({ ...prev, showDialog: false }));
+          return true;
+        }
       }
-      return success;
+      return false;
     },
-    [recoverFromAutoSave],
+    [recoverFromAutoSave, state.availableSaves],
   );
 
+  // Closing the offer is an answer. The saves stay, and the project stays in the recent list.
   const dismiss = useCallback(() => {
+    if (state.availableSaves[0]) markSavesSeen(state.availableSaves[0].timestamp);
     setState((prev) => ({ ...prev, showDialog: false }));
-  }, []);
+  }, [state.availableSaves]);
 
-  const clearAll = useCallback(async () => {
-    await autoSaveManager.clearAllSaves();
-    setState((prev) => ({ ...prev, availableSaves: [], showDialog: false }));
-  }, []);
-
-  return {
-    isChecking: state.isChecking,
-    availableSaves: state.availableSaves,
-    showDialog: state.showDialog,
-    recover,
-    dismiss,
-    clearAll,
-  };
+  return { ...state, recover, dismiss };
 }

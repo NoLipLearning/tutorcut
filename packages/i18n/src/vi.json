@@ -7303,5 +7303,19 @@
   "Voice-over takes appear here.": "Các bản thu lồng tiếng sẽ xuất hiện ở đây.",
   "Checking the finished video...": "Đang kiểm tra video đã hoàn tất...",
   "Your export was cut off": "Quá trình xuất đã bị gián đoạn",
-  "Press Continue in the export queue to finish it.": "Nhấn Tiếp tục trong hàng đợi xuất để hoàn tất."
+  "Press Continue in the export queue to finish it.": "Nhấn Tiếp tục trong hàng đợi xuất để hoàn tất.",
+  "We saved your work": "Chúng tôi đã lưu công việc của bạn",
+  "TutorCut closed before you were done. Everything up to the last save is here.": "TutorCut đã đóng trước khi bạn làm xong. Mọi thứ đến lần lưu cuối cùng đều ở đây.",
+  "Open my project": "Mở dự án của tôi",
+  "Choose an older copy": "Chọn bản sao cũ hơn",
+  "This copy could not be opened. Try again, or choose an older copy below.": "Không thể mở bản sao này. Hãy thử lại hoặc chọn bản sao cũ hơn bên dưới.",
+  "Keep a second copy": "Giữ bản sao thứ hai",
+  "Every project is also saved to a folder you can open yourself": "Mỗi dự án cũng được lưu vào một thư mục bạn có thể tự mở",
+  "Choose a folder for the second copy of your projects": "Chọn thư mục cho bản sao thứ hai của các dự án",
+  "Change folder": "Đổi thư mục",
+  "The last copy could not be written there. Check that the drive is connected, or choose another folder.": "Không thể ghi bản sao gần nhất vào đó. Hãy kiểm tra ổ đĩa đã kết nối hoặc chọn thư mục khác.",
+  "The second copy could not be written": "Không thể ghi bản sao thứ hai",
+  "Your project itself is saved. Check the backup folder in Settings.": "Bản thân dự án đã được lưu. Hãy kiểm tra thư mục sao lưu trong Cài đặt.",
+  "Opening…": "Đang mở…",
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Không thể đọc các tệp này: {files}. Hãy kết nối ổ đĩa chứa chúng hoặc đặt chúng lại chỗ cũ, rồi xuất lại."
 }

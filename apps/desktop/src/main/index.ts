@@ -47,6 +47,7 @@ import {
 import { probeGopTypes, probeSource } from "./sidecar/probe-source";
 import { discardUnfinished, sweepUnfinished } from "./sidecar/unfinished-exports";
 import { discardOutput, finishOutput, prepareOutput } from "./ipc/export-output";
+import { listBackupCopies, readBackupSettings, saveBackupCopy, trackBackup, writeBackupSettings } from "./ipc/backup-copies";
 import { checkFinishedFile } from "./sidecar/check-finished-file";
 import { freeBytesFor } from "./project-manager/runner";
 import { probeAudioSource } from "./sidecar/smart-audio";
@@ -106,7 +107,7 @@ import { fetchUrl } from "./ipc/fetch-url";
 import { registerIngestIpc, startIngestQueue, stopIngestQueue } from "./ingest/ipc";
 import { cancelProjectManagerJobs, registerProjectManagerIpc } from "./project-manager/ipc";
 import { registerMediaBrowserIpc } from "./media-browser/ipc";
-import { registerWatchFoldersIpc, startWatchFolders, stopWatchFolders } from "./watch/ipc";
+import { pickFolder, registerWatchFoldersIpc, startWatchFolders, stopWatchFolders } from "./watch/ipc";
 import { registerRenderCacheIpc, restoreBundledRenderCache } from "./render-cache/ipc";
 import { disposePlughost, registerPlughostIpc } from "./ipc/plughost";
 import { probeRiggingBackend, rigHumanoidModel } from "./sidecar/rigging-backend";
@@ -486,6 +487,24 @@ app.whenReady().then(async () => {
   );
   handle(CHANNELS.exportSegmentsAudioFinish, z.object({ sessionId: z.string() }), segmentAudioFinish);
   handle(CHANNELS.exportSegmentsFail, z.object({ sessionId: z.string(), message: z.string() }), segmentWorkerFail);
+  const backupSettingsFile = path.join(app.getPath("userData"), "backup-copies.json");
+  const backupSettings = () => readBackupSettings(backupSettingsFile, path.join(app.getPath("documents"), "TutorCut Backups"));
+  handle(CHANNELS.backupsGet, z.undefined(), backupSettings);
+  handle(CHANNELS.backupsSetEnabled, z.object({ enabled: z.boolean() }), async ({ enabled }) =>
+    writeBackupSettings(backupSettingsFile, { ...(await backupSettings()), enabled }),
+  );
+  // Like watch folders: the folder only ever comes from the native dialog, never from the page.
+  handle(CHANNELS.backupsPickFolder, z.object({ title: z.string() }), async ({ title }, event) => {
+    const current = await backupSettings();
+    const folder = await pickFolder(event, title);
+    return folder ? writeBackupSettings(backupSettingsFile, { enabled: true, folder }) : current;
+  });
+  handle(
+    CHANNELS.backupsSave,
+    z.object({ projectId: z.string().min(1), projectName: z.string(), timestamp: z.number().positive(), data: z.string().min(2) }),
+    (copy) => trackBackup(backupSettings().then((settings) => (settings.enabled ? saveBackupCopy(settings.folder, copy) : null))),
+  );
+  handle(CHANNELS.backupsList, z.undefined(), async () => listBackupCopies((await backupSettings()).folder));
   handle(CHANNELS.exportPrepareOutput, z.object({ destination: z.string().min(1).optional(), fileName: z.string().min(1) }), (args) =>
     prepareOutput(args, app.getPath("videos")),
   );

@@ -1,4 +1,5 @@
 import type { Project } from "@openreel/core";
+import { isBackupId, readBackupProject } from "./backup-copies";
 import { getProjectPreview, type ProjectPreview } from "./project-preview-cache";
 
 interface AutoSaveConfig {
@@ -6,6 +7,8 @@ interface AutoSaveConfig {
   maxSlots: number;
   enabled: boolean;
   debounceTime: number;
+  /** Edits that keep coming (a long drag, fast typing) are saved at least this often. */
+  maxWait: number;
 }
 
 export interface AutoSaveMetadata {
@@ -33,6 +36,7 @@ const DEFAULT_CONFIG: AutoSaveConfig = {
   maxSlots: 3,
   enabled: true,
   debounceTime: 2000, // 2 seconds
+  maxWait: 5000,
 };
 
 const AUTO_SAVE_DB_NAME = "openreel-autosave";
@@ -77,6 +81,8 @@ export class AutoSaveManager {
 
   private pendingProject: Project | null = null;
   private isDirty: boolean = false;
+  /** When the oldest edit still waiting for its save was made. */
+  private waitingSince = 0;
   private dirtyRevision = 0;
   private getProject: (() => Project) | null = null;
 
@@ -230,12 +236,15 @@ export class AutoSaveManager {
     // Debounce the save
     if (this.debounceTimeoutId) {
       clearTimeout(this.debounceTimeoutId);
+    } else {
+      this.waitingSince = Date.now();
     }
 
+    const latest = this.waitingSince + this.config.maxWait - Date.now();
     this.debounceTimeoutId = setTimeout(() => {
       this.debounceTimeoutId = null;
       this.requestSave();
-    }, this.config.debounceTime);
+    }, Math.max(0, Math.min(this.config.debounceTime, latest)));
   }
 
   private requestSave(): void {
@@ -315,6 +324,8 @@ export class AutoSaveManager {
       projectId: project.id,
       timestamp: record.timestamp,
       slot: record.slot,
+      projectName: record.projectName,
+      data,
     });
   }
 
@@ -406,6 +417,7 @@ export class AutoSaveManager {
   }
 
   async recover(saveId: string): Promise<Project | null> {
+    if (isBackupId(saveId)) return readBackupProject(saveId);
     if (!this.db) {
       await this.initialize();
     }

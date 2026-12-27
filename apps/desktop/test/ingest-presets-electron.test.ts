@@ -75,7 +75,7 @@ async function launch(options: { dir?: string; args?: string[]; confirm?: boolea
   });
   const page = await app.firstWindow();
   // A profile reused after the app was killed offers to recover the last session: close it.
-  await page.addLocatorHandler(page.getByRole("dialog").filter({ hasText: "Recover Your Work" }), async (dialog: any) => {
+  await page.addLocatorHandler(page.getByRole("dialog").filter({ hasText: "We saved your work" }), async (dialog: any) => {
     await dialog.getByRole("button", { name: "Close dialog" }).click();
   });
   if (options.confirm !== undefined) page.on("dialog", (dialog: any) => void (options.confirm ? dialog.accept() : dialog.dismiss()));

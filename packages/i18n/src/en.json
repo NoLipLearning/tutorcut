@@ -7303,5 +7303,19 @@
   "Voice-over takes appear here.": "Voice-over takes appear here.",
   "Checking the finished video...": "Checking the finished video...",
   "Your export was cut off": "Your export was cut off",
-  "Press Continue in the export queue to finish it.": "Press Continue in the export queue to finish it."
+  "Press Continue in the export queue to finish it.": "Press Continue in the export queue to finish it.",
+  "We saved your work": "We saved your work",
+  "TutorCut closed before you were done. Everything up to the last save is here.": "TutorCut closed before you were done. Everything up to the last save is here.",
+  "Open my project": "Open my project",
+  "Choose an older copy": "Choose an older copy",
+  "This copy could not be opened. Try again, or choose an older copy below.": "This copy could not be opened. Try again, or choose an older copy below.",
+  "Keep a second copy": "Keep a second copy",
+  "Every project is also saved to a folder you can open yourself": "Every project is also saved to a folder you can open yourself",
+  "Choose a folder for the second copy of your projects": "Choose a folder for the second copy of your projects",
+  "Change folder": "Change folder",
+  "The last copy could not be written there. Check that the drive is connected, or choose another folder.": "The last copy could not be written there. Check that the drive is connected, or choose another folder.",
+  "The second copy could not be written": "The second copy could not be written",
+  "Your project itself is saved. Check the backup folder in Settings.": "Your project itself is saved. Check the backup folder in Settings.",
+  "Opening…": "Opening…",
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again."
 }

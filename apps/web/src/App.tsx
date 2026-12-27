@@ -74,7 +74,7 @@ function App() {
   const [isRecovering, setIsRecovering] = useState(false);
   const createNewProject = useProjectStore((state) => state.createNewProject);
   const hasOpenProject = useProjectStore((state) => state.hasOpenProject);
-  const { isChecking, showDialog, availableSaves, recover, dismiss, clearAll } =
+  const { isChecking, showDialog, availableSaves, recover, dismiss } =
     useProjectRecovery();
 
   const { route, params, navigate, parsedDimensions, fps } = useRouter();
@@ -325,7 +325,6 @@ function App() {
               }
             }}
             onDismiss={dismiss}
-            onClearAll={clearAll}
           />
         </Suspense>
       )}

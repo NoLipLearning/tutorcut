@@ -85,6 +85,13 @@ contextBridge.exposeInMainWorld("openreel", {
       }
     },
   },
+  backups: {
+    get: () => ipcRenderer.invoke(CHANNELS.backupsGet, undefined),
+    setEnabled: (enabled: boolean) => ipcRenderer.invoke(CHANNELS.backupsSetEnabled, { enabled }),
+    pickFolder: (title: string) => ipcRenderer.invoke(CHANNELS.backupsPickFolder, { title }),
+    save: (copy: unknown) => ipcRenderer.invoke(CHANNELS.backupsSave, copy),
+    list: () => ipcRenderer.invoke(CHANNELS.backupsList, undefined),
+  },
   ingest: {
     resolveFolders: (args: unknown) => ipcRenderer.invoke(CHANNELS.ingestResolveFolders, args),
     enqueueProxies: (args: unknown) => ipcRenderer.invoke(CHANNELS.ingestProxyEnqueue, args),

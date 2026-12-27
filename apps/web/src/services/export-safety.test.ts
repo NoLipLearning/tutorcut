@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_VIDEO_SETTINGS, type Project } from "@openreel/core";
-import { assertRoomForExport, checkFinishedBlob, checkFinishedPath } from "./export-safety";
+import { assertReadyToExport, checkFinishedBlob, checkFinishedPath } from "./export-safety";
 
 const project = { timeline: { duration: 600, tracks: [{ id: "t", clips: [{ id: "c", mediaId: "m", trackId: "t", startTime: 0, duration: 600, effects: [] }] }] }, mediaLibrary: { items: [] } } as unknown as Project;
 const settings = { ...DEFAULT_VIDEO_SETTINGS, codec: "h264" as const, bitrate: 20_000, range: undefined };
@@ -13,14 +13,27 @@ describe("room for an export on the desktop", () => {
   const withSpace = (destination: number | null, scratch: number | null) => { w.openreel = { export: { freeSpace: async () => ({ destination, scratch }) } }; };
   it("refuses a destination or a working folder that is too full", async () => {
     withSpace(1e8, 1e12);
-    await expect(assertRoomForExport(project, settings, { path: "/x/a.mp4" })).rejects.toThrow("Not enough disk space");
+    await expect(assertReadyToExport(project, settings, { path: "/x/a.mp4" })).rejects.toThrow("Not enough disk space");
     withSpace(1e12, 3e9);
-    await expect(assertRoomForExport(project, settings, { scratchCopies: 3 })).rejects.toThrow("Not enough disk space");
-    await expect(assertRoomForExport(project, settings, { scratchCopies: 1 })).resolves.toBeUndefined();
+    await expect(assertReadyToExport(project, settings, { scratchCopies: 3 })).rejects.toThrow("Not enough disk space");
+    await expect(assertReadyToExport(project, settings, { scratchCopies: 1 })).resolves.toBeUndefined();
   });
   it("lets the export try when the free space is unknown", async () => {
     withSpace(null, null);
-    await expect(assertRoomForExport(project, settings, { path: "/x/a.mp4", scratchCopies: 3 })).resolves.toBeUndefined();
+    await expect(assertReadyToExport(project, settings, { path: "/x/a.mp4", scratchCopies: 3 })).resolves.toBeUndefined();
+  });
+});
+
+describe("media that cannot be read", () => {
+  it("names the files on the timeline, and only those", async () => {
+    const file = (id: string, readable: boolean) => {
+      const blob = new Blob(["x"]);
+      blob.slice = () => ({ arrayBuffer: async () => { if (!readable) throw new DOMException("gone", "NotReadableError"); return new ArrayBuffer(1); } }) as Blob;
+      return { id, name: `${id}.mp4`, type: "video", metadata: {}, blob };
+    };
+    const withMedia = (readable: boolean) => ({ ...project, mediaLibrary: { items: [file("m", readable), file("unused", false)] } }) as unknown as Project;
+    await expect(assertReadyToExport(withMedia(false), settings, {})).rejects.toThrow(/cannot be read: m\.mp4\. Connect the drive/);
+    await expect(assertReadyToExport(withMedia(true), settings, {})).resolves.toBeUndefined();
   });
 });
 

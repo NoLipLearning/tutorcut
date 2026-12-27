@@ -49,7 +49,8 @@ vi.mock("@openreel/core", async (importOriginal) => {
   };
 });
 const safety = vi.hoisted(() => ({
-  assertRoomForExport: vi.fn(async () => undefined),
+  assertReadyToExport: vi.fn(async () => undefined),
+  missingMediaError: vi.fn(async (): Promise<Error | null> => null),
   checkFinishedBlob: vi.fn(async () => undefined),
   checkFinishedPath: vi.fn(async () => undefined),
 }));
