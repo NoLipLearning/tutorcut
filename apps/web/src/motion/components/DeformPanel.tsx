@@ -39,6 +39,7 @@ import {
   Section,
   TextInput,
 } from "./primitives";
+import { useT } from "@openreel/i18n/react";
 
 interface DeformPanelProps {
   composition: MotionComposition;
@@ -61,6 +62,7 @@ export function DeformPanel({
   composition,
   embedded = false,
 }: DeformPanelProps): JSX.Element | null {
+  const t = useT();
   const selectedLayerId = useMotionStore((state) => state.selectedLayerId);
   const playhead = useMotionStore((state) => state.playhead);
   const autoKeyframe = useMotionStore((state) => state.autoKeyframe);
@@ -166,9 +168,9 @@ export function DeformPanel({
     if (embedded) return null;
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PanelHeader title="Deform" icon={Crosshair} />
+        <PanelHeader title={t("Deform")} icon={Crosshair} />
         <div className="flex flex-1 items-center justify-center p-4">
-          <EmptyState icon={Crosshair} title="Select a shape layer" />
+          <EmptyState icon={Crosshair} title={t("Select a shape layer")} />
         </div>
       </div>
     );
@@ -178,9 +180,9 @@ export function DeformPanel({
     if (embedded) return null;
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PanelHeader title="Deform" icon={Crosshair} />
+        <PanelHeader title={t("Deform")} icon={Crosshair} />
         <div className="flex flex-1 items-center justify-center p-4">
-          <EmptyState icon={Crosshair} title="Shape layer required" />
+          <EmptyState icon={Crosshair} title={t("Shape layer required")} />
         </div>
       </div>
     );
@@ -202,7 +204,7 @@ export function DeformPanel({
     <div className={embedded ? "" : "flex h-full min-h-0 flex-col"}>
       {embedded ? null : (
         <PanelHeader
-          title="Deform"
+          title={t("Deform")}
           icon={Crosshair}
           actions={
             <>
@@ -227,7 +229,7 @@ export function DeformPanel({
         />
       )}
       <div className={embedded ? "" : "min-h-0 flex-1 overflow-auto"}>
-        <Section title="Layer" icon={SlidersHorizontal}>
+        <Section title={t("Layer")} icon={SlidersHorizontal}>
           <div className="rounded-md border border-border bg-bg-2 p-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="min-w-0 truncate text-[13px] font-semibold text-fg-2">
@@ -270,7 +272,7 @@ export function DeformPanel({
 
         <Section title={`Pins (${pins.length})`} icon={Crosshair}>
           {pins.length === 0 ? (
-            <EmptyState icon={Crosshair} title="No pins" />
+            <EmptyState icon={Crosshair} title={t("No pins")} />
           ) : (
             <div className="space-y-2.5">
               {pins.map((pin, index) => (

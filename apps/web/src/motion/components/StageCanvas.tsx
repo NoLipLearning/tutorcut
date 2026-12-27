@@ -180,6 +180,7 @@ import {
 } from "../motion-layer-factory";
 import { startNativeAuroraStagePreviewSession } from "../native-aurora-preview-session";
 import { ColorInput, IconButton, NumberInput } from "./primitives";
+import { useT } from "@openreel/i18n/react";
 
 interface StageCanvasProps {
   composition: MotionComposition;
@@ -199,6 +200,7 @@ function supportsMaskPathEditing(layer: MotionLayer): boolean {
 }
 
 export function StageCanvas({ composition }: StageCanvasProps): JSX.Element {
+  const t = useT();
   const fontProject = useMemo(() => motionFontProject(composition), [composition]);
   const fontRevision = useProjectFonts(fontProject);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -2675,7 +2677,7 @@ export function StageCanvas({ composition }: StageCanvasProps): JSX.Element {
       <div
         ref={containerRef}
         tabIndex={0}
-        aria-label="Motion stage keyboard surface"
+        aria-label={t("Motion stage keyboard surface")}
         onKeyDown={handleStageKeyDown}
         onPointerDown={handleContainerPointerDown}
         className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-12 focus:outline-none"
@@ -3038,20 +3040,20 @@ export function StageCanvas({ composition }: StageCanvasProps): JSX.Element {
                   transformOrigin: flipBelow ? "left top" : "left bottom",
                 }}
               >
-                <div className="w-28" title="Fill color">
+                <div className="w-28" title={t("Fill color")}>
                   <ColorInput
                     value={hex(fillColor)}
                     onChange={(value) => updateShapeFill(shape.id, value)}
                   />
                 </div>
                 <span className="h-3 w-px bg-border" />
-                <div className="w-28" title="Stroke color">
+                <div className="w-28" title={t("Stroke color")}>
                   <ColorInput
                     value={hex(strokeColor)}
                     onChange={(color) => updateShapeStroke(shape.id, { color })}
                   />
                 </div>
-                <div className="w-16" title="Stroke width">
+                <div className="w-16" title={t("Stroke width")}>
                   <NumberInput
                     value={Math.round(shape.style.stroke.width)}
                     onChange={(width) => updateShapeStroke(shape.id, { width })}
@@ -3290,6 +3292,7 @@ function PreviewTopBar({
   onToggleSnap: () => void;
   onFit: () => void;
 }): JSX.Element {
+  const t = useT();
   return (
     <div className="flex h-[42px] shrink-0 items-center gap-3 border-b border-border bg-bg-1 px-3.5 text-fg-3">
       <PreviewToolButton icon={Maximize} label="Fit to view" onClick={onFit} />
@@ -3305,7 +3308,7 @@ function PreviewTopBar({
         }`}
       >
         <Magnet size={15} strokeWidth={1.7} aria-hidden />
-        <span>Snapping</span>
+        <span>{t("Snapping")}</span>
       </button>
       <div className="ml-auto flex items-center gap-3">
         <span className="h-[18px] w-px shrink-0 bg-border" />
@@ -3742,6 +3745,7 @@ function StageShapePathEditor({
   ) => void;
   selectedPointIndex: number | null;
 }): JSX.Element | null {
+  const t = useT();
   if (points.length === 0) return null;
   const stageHandledPoints = points.map((point) => {
     const anchor = getShapePathStagePoint(layer, transform, point);
@@ -3819,7 +3823,7 @@ function StageShapePathEditor({
             onInsertPoint(layer, point.index, localTime);
           }}
         >
-          <title>Insert path point</title>
+          <title>{t("Insert path point")}</title>
           <circle
             cx={point.x}
             cy={point.y}
@@ -4200,6 +4204,7 @@ function StageSelectionBox({
   onRotateMove: (event: ReactPointerEvent<HTMLElement>) => void;
   onRotateEnd: (event: ReactPointerEvent<HTMLElement>) => void;
 }): JSX.Element {
+  const t = useT();
   const handleSize = Math.max(6, 12 / Math.max(0.1, stageScale));
   const rotationOffset = Math.max(24, 30 / Math.max(0.1, stageScale));
   const rotationHandleSize = Math.max(9, 14 / Math.max(0.1, stageScale));
@@ -4241,8 +4246,8 @@ function StageSelectionBox({
           <div
             role="button"
             tabIndex={0}
-            title="Rotate layer"
-            aria-label="Rotate layer"
+            title={t("Rotate layer")}
+            aria-label={t("Rotate layer")}
             onPointerDown={onRotateStart}
             onPointerMove={onRotateMove}
             onPointerUp={onRotateEnd}
@@ -4259,7 +4264,7 @@ function StageSelectionBox({
               key={handle.id}
               role="button"
               tabIndex={0}
-              title="Resize layer"
+              title={t("Resize layer")}
               aria-label={`Resize layer ${handle.id}`}
               onPointerDown={(event) => onResizeStart(handle.id, event)}
               onPointerMove={onResizeMove}
@@ -4414,11 +4419,12 @@ function AuthoredGuideLine({
   onDragMove: (event: ReactPointerEvent<HTMLElement>) => void;
   onDragEnd: (event: ReactPointerEvent<HTMLElement>) => void;
 }): JSX.Element {
+  const t = useT();
   const isVertical = guide.orientation === "vertical";
   const color = guide.color ?? "var(--accent)";
   return (
     <span
-      title={guide.locked ? "Locked guide" : "Drag guide"}
+      title={guide.locked ? t("Locked guide") : t("Drag guide")}
       className={`absolute z-40 opacity-70 transition-opacity hover:opacity-100 ${
         guide.locked
           ? "pointer-events-none"
@@ -4521,6 +4527,7 @@ function StageLayerTree({
   onDragMove: (event: ReactPointerEvent<HTMLElement>) => void;
   onDragEnd: (event: ReactPointerEvent<HTMLElement>) => void;
 }): JSX.Element | null {
+  const t = useT();
   const layer = resolveMotionLayerVariableBindings(composition, sourceLayer);
   if (
     !layer.visible ||
@@ -4784,7 +4791,7 @@ function StageLayerTree({
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center border border-dashed border-border bg-bg-2 text-[12px] font-medium text-fg-muted">
-            Missing precomp
+            {t("Missing precomp")}
           </div>
         )}
       </div>
@@ -4969,6 +4976,7 @@ function RendererBackedStagePreview({
   getInteractionActive: () => boolean;
   fontRevision?: number;
 }): JSX.Element {
+  const t = useT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderer = useMemo(() => new MotionRenderer(), []);
   useEffect(() => () => renderer.dispose(), [renderer]);
@@ -5345,7 +5353,7 @@ function RendererBackedStagePreview({
       />
       {renderError ? (
         <div className="pointer-events-none absolute right-3 top-3 z-[2] max-w-[260px] rounded-md border border-status-warning/40 bg-bg-elev/95 px-2.5 py-2 text-[11px] font-medium leading-snug text-status-warning shadow-lg">
-          Preview render failed: {renderError}
+          {t("Preview render failed:")}{" "}{renderError}
         </div>
       ) : null}
     </>
@@ -5478,6 +5486,7 @@ function StageImageLayerVisual({
   pointerHandlers: Partial<HTMLAttributes<HTMLDivElement>>;
   contentStyle: CSSProperties;
 }): JSX.Element {
+  const t = useT();
   const sourceUrl = useMotionAssetPreviewUrl(asset, mediaItems);
   const mediaItem = asset?.mediaId
     ? mediaItems.find((item) => item.id === asset.mediaId)
@@ -5501,7 +5510,7 @@ function StageImageLayerVisual({
         />
       ) : (
         <span className="px-3 text-center text-[12px] font-semibold text-white/50">
-          Missing image
+          {t("Missing image")}
         </span>
       )}
     </div>

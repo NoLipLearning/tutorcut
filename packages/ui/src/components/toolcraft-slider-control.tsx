@@ -2,6 +2,7 @@ import * as React from "react"
 
 import { cn } from "../lib/utils"
 import { Slider } from "./slider"
+import { useT } from "@openreel/i18n/react";
 
 export interface ToolcraftSliderControlProps {
   ariaLabel?: string
@@ -98,6 +99,7 @@ export const ToolcraftSliderControl = React.forwardRef<
     },
     ref,
   ) => {
+  const t = useT();
     const [editing, setEditing] = React.useState(false)
     const [draft, setDraft] = React.useState("")
     const inputRef = React.useRef<HTMLInputElement>(null)
@@ -191,7 +193,7 @@ export const ToolcraftSliderControl = React.forwardRef<
                 {editing ? (
                   <input
                     ref={inputRef}
-                    aria-label={accessibleLabel ? `${accessibleLabel} value` : "Slider value"}
+                    aria-label={accessibleLabel ? `${accessibleLabel} value` : t("Slider value")}
                     value={draft}
                     onBlur={commitDraft}
                     onChange={(event) => setDraft(event.target.value)}
@@ -214,12 +216,12 @@ export const ToolcraftSliderControl = React.forwardRef<
                 ) : (
                   <button
                     type="button"
-                    aria-label={accessibleLabel ? `Edit ${accessibleLabel} value` : "Edit slider value"}
+                    aria-label={accessibleLabel ? `Edit ${accessibleLabel} value` : t("Edit slider value")}
                     disabled={resolvedDisabled}
                     title={
                       canReset
-                        ? "Click to edit, double-click to reset"
-                        : "Click to edit"
+                        ? t("Click to edit, double-click to reset")
+                        : t("Click to edit")
                     }
                     onClick={beginEditing}
                     onDoubleClick={resetToDefault}

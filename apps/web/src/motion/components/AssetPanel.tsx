@@ -26,6 +26,7 @@ import {
 import { useProjectStore } from "../../stores/project-store";
 import { toast } from "../../stores/notification-store";
 import { useMotionStore } from "../stores/motion-store";
+import { useT } from "@openreel/i18n/react";
 
 interface AssetPanelProps {
   composition: MotionComposition;
@@ -62,6 +63,7 @@ const SOLID_ASSET_TYPES: ReadonlyArray<MotionAsset["type"]> = [
 ];
 
 export function AssetPanel({ composition }: AssetPanelProps): JSX.Element {
+  const t = useT();
   const mediaItems = useProjectStore((state) => state.project.mediaLibrary.items);
   const motionCompositions = useProjectStore(
     (state) => state.project.motionCompositions,
@@ -452,7 +454,7 @@ export function AssetPanel({ composition }: AssetPanelProps): JSX.Element {
   return (
     <div className="flex h-full min-h-0 flex-col p-3">
       <div className="mb-[14px] flex items-center justify-between">
-        <span className="text-[13px] font-semibold text-fg">Import</span>
+        <span className="text-[13px] font-semibold text-fg">{t("Import")}</span>
         <div className="flex items-center gap-1">
           <ToolcraftFileDropControl
             accept="image/*,video/*"
@@ -483,7 +485,7 @@ export function AssetPanel({ composition }: AssetPanelProps): JSX.Element {
         <ToolcraftTextInputControl
           value={query}
           onChange={setQuery}
-          placeholder="Search assets..."
+          placeholder={t("Search assets...")}
           ariaLabel="Search assets"
           leading={<Search size={15} aria-hidden />}
           className="flex-1"
@@ -491,9 +493,9 @@ export function AssetPanel({ composition }: AssetPanelProps): JSX.Element {
         />
         <button
           type="button"
-          aria-label="Show scene assets only"
+          aria-label={t("Show scene assets only")}
           aria-pressed={sceneAssetsOnly}
-          title="Show scene assets only"
+          title={t("Show scene assets only")}
           onClick={() => setSceneAssetsOnly((value) => !value)}
           className={`flex w-[42px] items-center justify-center rounded-[9px] border transition-colors ${
             sceneAssetsOnly
@@ -527,7 +529,7 @@ export function AssetPanel({ composition }: AssetPanelProps): JSX.Element {
 
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mb-2.5 flex items-center justify-between text-[12px] font-semibold text-fg-3">
-          <span>{sceneAssetsOnly ? "Scene Assets" : "Available Assets"}</span>
+          <span>{sceneAssetsOnly ? t("Scene Assets") : t("Available Assets")}</span>
           <span className="font-mono text-[10px] font-medium text-fg-muted">
             {gridEntries.length}
           </span>
@@ -541,18 +543,18 @@ export function AssetPanel({ composition }: AssetPanelProps): JSX.Element {
         ) : (
           <div className="rounded-lg border border-dashed border-border bg-bg-1 px-3 py-6 text-center text-[11px] text-fg-muted">
             {sceneAssetsOnly
-              ? "No reusable assets in this scene yet."
-              : "No assets match this search or category."}
+              ? t("No reusable assets in this scene yet.")
+              : t("No assets match this search or category.")}
           </div>
         )}
 
         <div className="mb-2.5 mt-4 flex items-center justify-between">
           <span className="text-[12px] font-semibold text-fg-3">
-            Compositions
+            {t("Compositions")}
           </span>
           <button
             type="button"
-            aria-label="Create motion scene"
+            aria-label={t("Create motion scene")}
             onClick={() => void createMotionComposition("Motion Scene")}
             className="flex h-6 w-6 items-center justify-center rounded-md text-[#a0a0a5] transition-colors hover:bg-bg hover:text-accent"
           >

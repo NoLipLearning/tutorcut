@@ -30,6 +30,7 @@ import {
   PanelHeader,
   Section,
 } from "./primitives";
+import { useT } from "@openreel/i18n/react";
 
 interface AnimationPresetsPanelProps {
   composition: MotionComposition;
@@ -62,6 +63,7 @@ export function AnimationPresetsPanel({
   composition,
   embedded = false,
 }: AnimationPresetsPanelProps): JSX.Element | null {
+  const t = useT();
   const [duration, setDuration] = useState(0.6);
   const [distance, setDistance] = useState(120);
   const [intensity, setIntensity] = useState(1);
@@ -120,11 +122,11 @@ export function AnimationPresetsPanel({
     }
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PanelHeader title="Animation Presets" icon={Sparkles} />
+        <PanelHeader title={t("Animation Presets")} icon={Sparkles} />
         <div className="flex flex-1 items-center justify-center p-4">
           <EmptyState
             icon={Sparkles}
-            title="Select a layer"
+            title={t("Select a layer")}
             description="Apply entrance, exit, emphasis, and loop presets as editable keyframes."
           />
         </div>
@@ -134,9 +136,9 @@ export function AnimationPresetsPanel({
 
   return (
     <div className={embedded ? "" : "flex h-full min-h-0 flex-col"}>
-      {embedded ? null : <PanelHeader title="Animation Presets" icon={Sparkles} />}
+      {embedded ? null : <PanelHeader title={t("Animation Presets")} icon={Sparkles} />}
       <div className={embedded ? "" : "min-h-0 flex-1 overflow-auto"}>
-        <Section title="Timing" icon={MoveUp}>
+        <Section title={t("Timing")} icon={MoveUp}>
           <ToolcraftSliderControl
             ariaLabel="Motion preset duration"
             label="Duration"
@@ -171,15 +173,15 @@ export function AnimationPresetsPanel({
           <div className="rounded-md border border-border bg-bg-2 px-2.5 py-2 text-[11px] text-fg-muted">
             {selectedLayers.length > 1 ? (
               <>
-                Applies at each layer’s local playhead time across{" "}
+                {t("Applies at each layer’s local playhead time across")}{" "}
                 <span className="font-medium text-fg-2">
-                  {selectedLayers.length} selected layers
+                  {selectedLayers.length}{" "}{t("selected layers")}
                 </span>
                 . Locked or incompatible layers are skipped.
               </>
             ) : (
               <>
-                Applies at local {formatSeconds(playhead - selectedLayer.startTime)} on{" "}
+                {t("Applies at local")}{" "}{formatSeconds(playhead - selectedLayer.startTime)}{" "}{t("on")}{" "}
                 <span className="font-medium text-fg-2">{selectedLayer.name}</span>.
               </>
             )}
@@ -319,6 +321,7 @@ function AnimationPresetPreview({
   progress: number;
   className?: string;
 }): JSX.Element {
+  const t = useT();
   const eased = 1 - Math.pow(1 - progress, 3);
   const pulse = Math.sin(progress * Math.PI * 2);
   const style = previewStyle(preset, eased, pulse);
@@ -340,10 +343,10 @@ function AnimationPresetPreview({
         }`}
         style={style}
       >
-        {isShapePreset ? null : "Aa"}
+        {isShapePreset ? null : t("Aa")}
       </span>
       <span className="absolute bottom-1 right-1.5 text-[7px] font-bold uppercase tracking-[0.12em] text-white/45">
-        Preview
+        {t("Preview")}
       </span>
     </span>
   );

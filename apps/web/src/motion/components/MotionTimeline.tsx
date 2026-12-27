@@ -137,6 +137,7 @@ import {
 } from "../frame-cache-state";
 import type { CachedRange } from "../frame-cache";
 import { Button, ColorInput, IconButton, NumberInput } from "./primitives";
+import { useT } from "@openreel/i18n/react";
 
 interface MotionTimelineProps {
   composition: MotionComposition;
@@ -360,6 +361,7 @@ const tickStep = (duration: number) => {
 };
 
 export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Element {
+  const t = useT();
   const [timingMenuOpen, setTimingMenuOpen] = useState(false);
   const [sequenceGap, setSequenceGap] = useState(0.1);
   const [staggerOffset, setStaggerOffset] = useState(0.12);
@@ -2017,7 +2019,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
         <div className="flex h-7 items-center border-r border-border pr-2">
           <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-fg-muted">
-            Timeline
+            {t("Timeline")}
           </span>
         </div>
         <div className="flex flex-col justify-center leading-none">
@@ -2035,28 +2037,28 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
               selectedLayer
                 ? activePropertyDescriptor?.label ?? activeProperty
                 : selectedAudioClip
-                  ? selectedAudioClip.name?.trim() || "Audio clip"
+                  ? selectedAudioClip.name?.trim() || t("Audio clip")
                 : selectedLight
                   ? `${selectedLight.name}: ${formatLightProperty(activeLightProperty)}`
                 : selectedCamera
                   ? formatCameraProperty(activeCameraProperty)
-                : "Select a layer"
+                : t("Select a layer")
             }
           >
             {selectedLayer
               ? activePropertyDescriptor?.label ?? activeProperty
               : selectedAudioClip
-                ? selectedAudioClip.name?.trim() || "Audio clip"
+                ? selectedAudioClip.name?.trim() || t("Audio clip")
               : selectedLight
                 ? formatLightProperty(activeLightProperty)
               : selectedCamera
                 ? formatCameraProperty(activeCameraProperty)
-              : "No layer"}
+              : t("No layer")}
           </span>
           {selectedKeyframeIds.length > 0 ? (
             <span
               className="rounded bg-accent/15 px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-accent"
-              title="Alt+Left/Right nudges selected keyframes; add Shift for 10 frames"
+              title={t("Alt+Left/Right nudges selected keyframes; add Shift for 10 frames")}
             >
               {selectedKeyframeIds.length} KF
             </span>
@@ -2237,7 +2239,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
             />
             <input
               type="range"
-              aria-label="Motion timeline zoom"
+              aria-label={t("Motion timeline zoom")}
               aria-valuetext={`${timelineZoom.toFixed(2).replace(/\.00$/, "")}×`}
               min={TIMELINE_ZOOM_MIN}
               max={TIMELINE_ZOOM_MAX}
@@ -2313,10 +2315,10 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                 <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-72 rounded-lg border border-border bg-bg-elev p-2.5 shadow-lg">
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-3">
-                      Timing Assistant
+                      {t("Timing Assistant")}
                     </span>
                     <span className="rounded bg-bg-2 px-1.5 py-0.5 text-[10px] tabular-nums text-fg-muted">
-                      {selectedTimingLayerIds.length} selected
+                      {selectedTimingLayerIds.length}{" "}{t("selected")}
                     </span>
                   </div>
                   <div className="mb-2 grid grid-cols-2 gap-2">
@@ -2373,7 +2375,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
             {displayedLayers.length}
             {displayedLayers.length !== composition.layers.length
               ? ` / ${composition.layers.length}`
-              : ""} layers
+              : ""}{" "}{t("layers")}
             {(composition.audioClips ?? []).length > 0
               ? ` · ${(composition.audioClips ?? []).length} audio`
               : ""}
@@ -2390,8 +2392,8 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
           />
           <input
             type="search"
-            aria-label="Search timeline layers"
-            placeholder="Search layers, effects…"
+            aria-label={t("Search timeline layers")}
+            placeholder={t("Search layers, effects…")}
             value={layerQuery}
             onChange={(event) => setLayerQuery(event.target.value)}
             className="h-7 w-full rounded-md border border-border bg-bg-2 pl-7 pr-7 text-[11px] text-fg outline-none placeholder:text-fg-muted focus:border-accent"
@@ -2399,7 +2401,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
           {layerQuery ? (
             <button
               type="button"
-              aria-label="Clear timeline search"
+              aria-label={t("Clear timeline search")}
               onClick={() => setLayerQuery("")}
               className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-fg-muted hover:bg-hover hover:text-fg"
             >
@@ -2426,7 +2428,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
           className="ml-1 text-[10px] tabular-nums text-fg-muted"
           aria-live="polite"
         >
-          {displayedLayers.length} of {composition.layers.length}
+          {displayedLayers.length}{" "}{t("of")}{" "}{composition.layers.length}
         </span>
         {timelineIsFiltered ? (
           <button
@@ -2437,7 +2439,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
             }}
             className="ml-auto h-7 rounded-md px-2 text-[10.5px] font-medium text-fg-muted hover:bg-hover hover:text-fg-2"
           >
-            Reset filters
+            {t("Reset filters")}
           </button>
         ) : null}
       </div>
@@ -2464,7 +2466,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                       : "font-medium text-fg-muted"
                   }`}
                 >
-                  Layers
+                  {t("Layers")}
                 </button>
                 <button
                   type="button"
@@ -2475,12 +2477,12 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                       : "font-medium text-fg-muted"
                   }`}
                 >
-                  Composition
+                  {t("Composition")}
                 </button>
                 <button
                   type="button"
-                  aria-label={composition.hideShyLayers ? "Show shy layers" : "Hide shy layers"}
-                  title={composition.hideShyLayers ? "Show shy layers" : "Hide shy layers"}
+                  aria-label={composition.hideShyLayers ? t("Show shy layers") : t("Hide shy layers")}
+                  title={composition.hideShyLayers ? t("Show shy layers") : t("Hide shy layers")}
                   onClick={() =>
                     updateComposition({
                       ...composition,
@@ -2502,12 +2504,12 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                 style={{ gridTemplateColumns: TIMELINE_RAIL_COLUMNS }}
               >
                 <div className="px-2 text-center">#</div>
-                <div className="px-2">Layer Name</div>
+                <div className="px-2">{t("Layer Name")}</div>
                 <div className="px-2">
-                  {timelineColumnMode === "modes" ? "Modes" : "Switches"}
+                  {timelineColumnMode === "modes" ? t("Modes") : t("Switches")}
                 </div>
-                <div className="px-2">Parent</div>
-                <div className="px-2 text-right">Timing</div>
+                <div className="px-2">{t("Parent")}</div>
+                <div className="px-2 text-right">{t("Timing")}</div>
               </div>
             </div>
             <div
@@ -2613,7 +2615,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                 </div>
                 <button
                   type="button"
-                  aria-label="Select Camera"
+                  aria-label={t("Select Camera")}
                   onClick={() =>
                     selectCameraProperty(activeCameraProperty ?? "camera.zoom")
                   }
@@ -2629,11 +2631,11 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                       selectedCamera ? "font-semibold text-accent" : "font-medium text-fg-2"
                     }`}
                   >
-                    Camera
+                    {t("Camera")}
                   </span>
                 </button>
                 <div className="flex items-center px-2 text-[10.5px] text-fg-muted">
-                  View
+                  {t("View")}
                 </div>
                 <div className="flex items-center px-2 text-[11px] text-fg-muted">
                   -
@@ -2663,7 +2665,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                   className="pointer-events-none absolute left-0 right-0 top-1/2 flex h-[18px] -translate-y-1/2 items-center rounded-[5px] pl-2 text-[10px] font-semibold leading-none"
                   style={{ backgroundColor: "#6a9bd8", color: "#2a4a7a" }}
                 >
-                  Camera
+                  {t("Camera")}
                 </div>
                 {cameraKeyframes.map((keyframe) => {
                   const propertyIsCamera = isMotionCameraProperty(keyframe.property);
@@ -2818,7 +2820,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                       </span>
                     </button>
                     <div className="flex items-center px-2 text-[10.5px] text-fg-muted">
-                      Light
+                      {t("Light")}
                     </div>
                     <div className="flex items-center px-2 text-[11px] text-fg-muted">
                       -
@@ -3033,7 +3035,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                       />
                     </div>
                     <div className="flex min-w-0 items-center px-2 text-[10.5px] text-fg-muted">
-                      Audio
+                      {t("Audio")}
                     </div>
                     <div className="flex items-center justify-end px-2 font-mono text-[10.5px] tabular-nums text-fg-3">
                       {formatTime(audioClip.startTime)}
@@ -3102,7 +3104,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                       <span
                         role="button"
                         tabIndex={-1}
-                        title="Trim audio in"
+                        title={t("Trim audio in")}
                         aria-label={`Trim ${clipName} in point`}
                         onPointerDown={(event) =>
                           beginAudioTimingDrag(audioClip, "trim-start", event)
@@ -3126,7 +3128,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                       <span
                         role="button"
                         tabIndex={-1}
-                        title="Trim audio out"
+                        title={t("Trim audio out")}
                         aria-label={`Trim ${clipName} out point`}
                         onPointerDown={(event) =>
                           beginAudioTimingDrag(audioClip, "trim-end", event)
@@ -3150,10 +3152,10 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
             (composition.audioClips ?? []).length === 0 ? (
               <div className="col-span-2 flex h-24 items-center justify-center text-[12px] text-fg-muted">
                 {timelineIsFiltered
-                  ? "No layers match the current timeline filters."
+                  ? t("No layers match the current timeline filters.")
                   : composition.layers.length > 0
-                    ? "All layers are hidden by the shy switch."
-                  : "Layers you add will appear here as tracks."}
+                    ? t("All layers are hidden by the shy switch.")
+                  : t("Layers you add will appear here as tracks.")}
               </div>
             ) : (
               displayedLayers.map((layer, index) => {
@@ -3254,7 +3256,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                           onClick={(event) => event.stopPropagation()}
                         >
                           <select
-                            aria-label="Layer blend mode"
+                            aria-label={t("Layer blend mode")}
                             value={layer.blendMode ?? "normal"}
                             onChange={(event) =>
                               patchTimelineLayer(layer.id, {
@@ -3398,7 +3400,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                         <span
                           role="button"
                           tabIndex={-1}
-                          title="Trim layer in"
+                          title={t("Trim layer in")}
                           aria-label={`Trim ${layer.name} in point`}
                           onPointerDown={(event) =>
                             beginTimingDrag(layer, "trim-start", event)
@@ -3419,7 +3421,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
                         <span
                           role="button"
                           tabIndex={-1}
-                          title="Trim layer out"
+                          title={t("Trim layer out")}
                           aria-label={`Trim ${layer.name} out point`}
                           onPointerDown={(event) =>
                             beginTimingDrag(layer, "trim-end", event)
@@ -3812,15 +3814,16 @@ function MarkerManager({
   ) => void;
   onDelete: (markerId: string) => void;
 }): JSX.Element {
+  const t = useT();
   return (
     <div className="max-h-[360px] w-[320px] overflow-y-auto p-2.5">
       <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
-        <span className="text-[11px] font-semibold text-fg">Composition markers</span>
+        <span className="text-[11px] font-semibold text-fg">{t("Composition markers")}</span>
         <span className="text-[10px] tabular-nums text-fg-muted">{markers.length}</span>
       </div>
       {markers.length === 0 ? (
         <div className="rounded-md border border-dashed border-border px-3 py-6 text-center text-[11px] text-fg-muted">
-          Add a marker at the playhead with M.
+          {t("Add a marker at the playhead with M.")}
         </div>
       ) : (
         <div className="space-y-2">

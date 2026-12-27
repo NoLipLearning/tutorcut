@@ -2,6 +2,7 @@ import * as React from "react"
 import { ChevronDown, X } from "lucide-react"
 
 import { cn } from "../lib/utils"
+import { useT } from "@openreel/i18n/react";
 
 interface ToolcraftOption<T extends string = string> {
   disabled?: boolean
@@ -133,6 +134,7 @@ export const ToolcraftTextInputControl = React.forwardRef<
     },
     ref,
   ): React.JSX.Element => {
+  const t = useT();
   const generatedId = React.useId()
   const inputId = id ?? generatedId
   const fieldLabel = isLabelHidden ? undefined : label
@@ -183,7 +185,7 @@ export const ToolcraftTextInputControl = React.forwardRef<
         {clearable && value !== "" ? (
           <button
             type="button"
-            aria-label="Clear text"
+            aria-label={t("Clear text")}
             disabled={resolvedDisabled}
             onClick={() => onChange?.("")}
             className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-fg-muted transition-colors hover:bg-bg-3 hover:text-fg disabled:pointer-events-none"

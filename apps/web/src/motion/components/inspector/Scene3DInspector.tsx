@@ -17,6 +17,7 @@ import {
   Slider,
   TextInput,
 } from "../primitives";
+import { useT } from "@openreel/i18n/react";
 
 interface Scene3DInspectorProps {
   readonly layer: MotionScene3DLayer;
@@ -63,6 +64,7 @@ export function Scene3DInspector({
   layer,
   replaceLayer,
 }: Scene3DInspectorProps): JSX.Element {
+  const t = useT();
   const objects = layer.objects ?? [];
   const [activeId, setActiveId] = useState<string>(objects[0]?.id ?? "");
 
@@ -125,7 +127,7 @@ export function Scene3DInspector({
 
   return (
     <>
-      <Section title="Objects" keepOpenInAccordion>
+      <Section title={t("Objects")} keepOpenInAccordion>
         <div className="space-y-1">
           {objects.map((object) => (
             <div
@@ -158,22 +160,22 @@ export function Scene3DInspector({
         </div>
         <button
           type="button"
-          aria-label="Add object"
+          aria-label={t("Add object")}
           onClick={addObject}
           className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-[7px] border border-dashed border-border-strong py-2 text-[12px] font-medium text-fg-2 hover:text-accent hover:border-accent"
         >
-          <Plus size={13} aria-hidden /> Add object
+          <Plus size={13} aria-hidden />{" "}{t("Add object")}
         </button>
       </Section>
 
       {active ? (
         <>
-        <Section title="Geometry" keepOpenInAccordion>
+        <Section title={t("Geometry")} keepOpenInAccordion>
           <Field label="Kind">
             <SelectInput
               value={active.object.kind}
               options={KIND_OPTIONS}
-              placeholder="Geometry kind"
+              placeholder={t("Geometry kind")}
               onChange={(value) =>
                 value
                   ? patchActiveObject({ kind: value as MotionObject3DKind })
@@ -210,9 +212,9 @@ export function Scene3DInspector({
           ) : null}
         </Section>
 
-        <Section title="Material">
+        <Section title={t("Material")}>
           <Field label="Color">
-            <div role="group" aria-label="Material color">
+            <div role="group" aria-label={t("Material color")}>
               <ColorInput
                 value={active.material?.color ?? "#10b981"}
                 onChange={(value) =>
@@ -264,7 +266,7 @@ export function Scene3DInspector({
           </Field>
         </Section>
 
-        <Section title="Transform">
+        <Section title={t("Transform")}>
           <Vector3Row
             label="Position"
             value={active.transform3d?.position}
@@ -298,9 +300,9 @@ export function Scene3DInspector({
         </>
       ) : null}
 
-      <Section title="Camera">
+      <Section title={t("Camera")}>
         <Field label="FOV">
-          <div role="group" aria-label="Camera FOV">
+          <div role="group" aria-label={t("Camera FOV")}>
             <NumberInput
               value={layer.camera?.fov ?? 35}
               min={10}

@@ -42,6 +42,7 @@ import {
   SwitchInput,
   TextInput,
 } from "./primitives";
+import { useT } from "@openreel/i18n/react";
 
 interface MotionTrackingPanelProps {
   composition: MotionComposition;
@@ -55,6 +56,7 @@ export function MotionTrackingPanel({
   composition,
   embedded = false,
 }: MotionTrackingPanelProps): JSX.Element {
+  const t = useT();
   const tracks = normalizeMotionTracks(composition);
   const [activeTrackId, setActiveTrackId] = useState<string | null>(
     tracks[0]?.id ?? null,
@@ -242,7 +244,7 @@ export function MotionTrackingPanel({
     <div className={embedded ? "" : "flex h-full min-h-0 flex-col"}>
       {embedded ? null : (
         <PanelHeader
-          title="Tracker"
+          title={t("Tracker")}
           icon={Route}
           actions={
             <IconButton
@@ -255,11 +257,11 @@ export function MotionTrackingPanel({
         />
       )}
       <div className={embedded ? "" : "min-h-0 flex-1 overflow-auto"}>
-        <Section title="Tracks" icon={Route}>
+        <Section title={t("Tracks")} icon={Route}>
           {tracks.length === 0 ? (
             <EmptyState
               icon={Route}
-              title="No motion tracks"
+              title={t("No motion tracks")}
               description="Create a point track, sample positions over time, then apply it to a selected layer."
             />
           ) : (
@@ -292,11 +294,11 @@ export function MotionTrackingPanel({
                       color="secondary"
                       className="shrink-0 tabular-nums"
                     >
-                      {countTrackFrames(track)} frames
+                      {countTrackFrames(track)}{" "}{t("frames")}
                     </ToolcraftText>
                   </span>
                   <ToolcraftText type="supporting" color="secondary" maxLines={1} className="mt-1">
-                    {track.points.length} point{track.points.length === 1 ? "" : "s"}
+                    {track.points.length}{" "}{t("point")}{track.points.length === 1 ? "" : "s"}
                   </ToolcraftText>
                 </ToolcraftClickableCard>
               ))}
@@ -307,7 +309,7 @@ export function MotionTrackingPanel({
 
         {activeTrack ? (
           <>
-            <Section title="Active Track" icon={SlidersHorizontal}>
+            <Section title={t("Active Track")} icon={SlidersHorizontal}>
               <Field label="Name">
                 <TextInput
                   value={activeTrack.name}
@@ -345,7 +347,7 @@ export function MotionTrackingPanel({
               </div>
             </Section>
 
-            <Section title="Sample Frame" icon={LocateFixed}>
+            <Section title={t("Sample Frame")} icon={LocateFixed}>
               <div className="grid grid-cols-3 gap-2.5">
                 <Field label="Time" hint="s">
                   <NumberInput
@@ -385,7 +387,7 @@ export function MotionTrackingPanel({
               {activePoint ? <TrackPointFrames point={activePoint} setPlayhead={setPlayhead} /> : null}
             </Section>
 
-            <Section title="Apply" icon={Route}>
+            <Section title={t("Apply")} icon={Route}>
               <Field label="Mode">
                 <SelectInput
                   value={applyMode}
@@ -454,10 +456,11 @@ function TrackPointFrames({
   point: MotionTrackPoint;
   setPlayhead: (time: number) => void;
 }): JSX.Element {
+  const t = useT();
   if (point.frames.length === 0) {
     return (
       <ToolcraftText type="supporting" color="secondary" className="block rounded-md border border-dashed border-border bg-bg-2 px-3 py-3 text-[12px] leading-relaxed text-fg-muted">
-        Add at least two samples to generate useful tracking keyframes.
+        {t("Add at least two samples to generate useful tracking keyframes.")}
       </ToolcraftText>
     );
   }
