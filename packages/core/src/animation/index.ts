@@ -1,4 +1,4 @@
-export { EASING_FUNCTIONS, EASING_CATEGORIES } from "./easing-functions";
+export { EASING_FUNCTIONS, EASING_CATEGORIES, cubicBezier } from "./easing-functions";
 
 export type { EasingName } from "./easing-functions";
 

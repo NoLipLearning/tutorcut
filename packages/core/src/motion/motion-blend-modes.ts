@@ -1,7 +1,7 @@
 import { BLEND_MODES, type BlendMode } from "../video/types";
 import { getNativeCanvasBlendOperation, needsCpuBlend } from "../video/blend-reference";
 
-interface MotionBlendModeOption {
+export interface MotionBlendModeOption {
   readonly id: BlendMode;
   readonly name: string;
 }

@@ -5,7 +5,7 @@ import { getMotionGuideSnapPosition } from "./motion-guides";
 type MotionSnapAxis = "x" | "y";
 type MotionSnapGuideKind = "composition" | "guide" | "layer" | "grid";
 
-interface MotionSnapGuide {
+export interface MotionSnapGuide {
   readonly axis: MotionSnapAxis;
   readonly position: number;
   readonly kind: MotionSnapGuideKind;

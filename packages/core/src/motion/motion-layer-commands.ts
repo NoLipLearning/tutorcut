@@ -23,7 +23,7 @@ interface DuplicateMotionLayersResult {
   readonly duplicatedLayerIds: string[];
 }
 
-interface MotionLayerClipboard {
+export interface MotionLayerClipboard {
   readonly layers: MotionLayer[];
   readonly rootLayerIds: string[];
   readonly sourceStartTime: number;

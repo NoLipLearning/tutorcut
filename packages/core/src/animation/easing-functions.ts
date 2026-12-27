@@ -206,7 +206,7 @@ export const EASING_FUNCTIONS: Record<EasingName, EasingFn> = {
  * @param x2 Second control point X (0-1)
  * @param y2 Second control point Y
  */
-function cubicBezier(
+export function cubicBezier(
   x1: number,
   y1: number,
   x2: number,

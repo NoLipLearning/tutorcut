@@ -6,7 +6,7 @@ import {
   type MotionRenderQueueItem,
 } from "./stores/motion-store";
 
-interface RenderQueueRunOutcome {
+export interface RenderQueueRunOutcome {
   readonly itemId: string;
   readonly status: MotionRenderQueueItem["status"];
   readonly encodedFormat?: MotionRenderQueueItem["format"];
@@ -14,19 +14,23 @@ interface RenderQueueRunOutcome {
   readonly error?: string;
 }
 
-interface RenderQueueRunResult {
+export interface RenderQueueRunResult {
   readonly outcomes: RenderQueueRunOutcome[];
   readonly alreadyRunning: boolean;
 }
 
-interface RunRenderQueueDeps {
+export interface RunRenderQueueDeps {
   readonly project: Project;
   readonly compositions: readonly MotionComposition[];
 }
 
 let queueRunning = false;
 
-function isRunnableRenderQueueItem(item: MotionRenderQueueItem): boolean {
+export function isRenderQueueRunning(): boolean {
+  return queueRunning;
+}
+
+export function isRunnableRenderQueueItem(item: MotionRenderQueueItem): boolean {
   return item.status === "queued" || item.status === "failed";
 }
 

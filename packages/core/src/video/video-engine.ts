@@ -1888,7 +1888,9 @@ export class VideoEngine {
     if (!composition) return Promise.resolve(null);
     const task = this.sceneQueue.then(() => {
       this.sceneRenderer ??= new MotionRenderer();
-      return this.sceneRenderer.renderComposition(composition, Math.max(0, localTime), {
+      // A clip made longer than its layers holds their last frame. A ready-made 3D scene keeps going by itself.
+      const end = composition.layers.some((layer) => layer.type === "scene3d" && layer.stage) ? Infinity : composition.duration - 0.5 / composition.frameRate;
+      return this.sceneRenderer.renderComposition(composition, Math.max(0, Math.min(localTime, end)), {
         compositionLibrary: project.motionCompositions,
         assetResolver: this.createMotionAssetResolver(project),
         scale: Math.min(width / composition.width, height / composition.height),
@@ -1902,8 +1904,8 @@ export class VideoEngine {
   private async resolveMotionVideoFrame(project: Project, asset: MotionAsset, localTime: number): Promise<ImageBitmap | null> {
     const media = project.mediaLibrary.items.find((item) => item.id === asset.mediaId);
     if (media?.type !== "video" || !media.blob) return null;
-    const { duration, width, height } = media.metadata, time = duration > 0 ? localTime % duration : 0;
-    const scale = Math.min(1, 1600 / Math.max(1, width, height)), w = Math.max(2, Math.round(width * scale)), h = Math.max(2, Math.round(height * scale));
+    const { duration, width, height } = media.metadata, time = duration > 0 ? (localTime > duration + 1e-3 ? localTime % duration : Math.min(localTime, duration - 1e-3)) : 0;
+    const scale = Math.min(1, (this.exportMode ? 4096 : 1920) / Math.max(1, width, height)), w = Math.max(2, Math.round(width * scale)), h = Math.max(2, Math.round(height * scale));
     // No media id: a clip of the same footage may be reading its own place in the file during an export.
     return (await this.decodeFrameWithMediaBunny(media.blob, time, w, h)) ?? this.decodeFrameWithVideoElement(`scene:${media.id}`, media.blob, time, w, h);
   }

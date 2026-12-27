@@ -1,4 +1,4 @@
-import { collectClipFonts, type Project } from "@openreel/core";
+import { collectClipFonts, type MotionComposition, type Project } from "@openreel/core";
 import { GOOGLE_FONT_SPECS } from "./font-catalog";
 
 const initialFamilies = new Set(["Geist", "Geist Mono", "Inter"]);
@@ -89,6 +89,10 @@ export async function ensureProjectFonts(project: Pick<Project, "textClips" | "t
 // ---------------------------------------------------------------------------
 
 type FontScanProject = Pick<Project, "textClips" | "timeline" | "motionCompositions">;
+
+export function motionFontProject(composition: MotionComposition): Pick<Project, "textClips" | "timeline" | "motionCompositions"> {
+  return { textClips: [], timeline: { tracks: [], subtitles: [], markers: [], duration: composition.duration }, motionCompositions: [composition] };
+}
 
 export interface MissingFont {
   readonly family: string;

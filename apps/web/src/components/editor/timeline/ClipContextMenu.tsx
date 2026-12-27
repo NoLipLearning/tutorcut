@@ -53,6 +53,7 @@ import { LabelPickerItems } from "../project-panel/ProjectPanelMenus";
 import { AUDIO_TYPES, AUDIO_TYPE_LABELS, resolveClipLabel } from "@openreel/core";
 import { clearEssentialSound, tagAudioType } from "../../../services/essential-sound";
 import { runEnhanceSpeechCommand } from "../../../services/enhance-speech";
+import { hasLayers, openClipLayers } from "../OpenLayers";
 import { groupSelectedClips, makeSubsequenceCommand, nestSelectedClips, openNestClip, ungroupSelectedClips } from "../../../services/sequence-commands";
 import { synchronizeSelectedClips } from "../../../services/sync-clips-commands";
 import { copyProperties, extendFrameAtPlayhead, pasteProperties, stitchClips, useCopiedProperties } from "../../../services/clip-commands";
@@ -298,6 +299,7 @@ export function ClipContextMenu({
         {(isVideo || isAudio) && <ContextMenuItem disabled={editingDisabled} onSelect={run(command("editing.speedDuration"))}>{t("Clip Speed…")}</ContextMenuItem>}
         <ContextMenuSeparator />
         {item(t("Group"), "editing.group", command("editing.group"), editingDisabled || (selectedCount < 2 && nested))}
+        {hasLayers(useProjectStore.getState().project, clip) && <ContextMenuItem data-testid="open-layers" disabled={editingDisabled} onSelect={() => { void openClipLayers(clip.id); onClose?.(); }}>{scene ? t("Open Layers") : t("Open as Layers")}</ContextMenuItem>}
         {nested && !scene && <ContextMenuItem data-testid="open-group" onSelect={() => { void openNestClip(clip.id); onClose?.(); }}>{t("Open Group")}</ContextMenuItem>}
         {item(t("Ungroup"), "editing.ungroup", command("editing.ungroup"), editingDisabled || !((nested && !scene) || clip.groupId))}
         <ContextMenuSeparator />
@@ -317,6 +319,7 @@ export function ClipContextMenu({
       <ContextMenuItem disabled={editingDisabled} onSelect={() => void handleDuplicate()}><Layers size={14} aria-hidden />{t("Duplicate")}</ContextMenuItem>
       <ContextMenuItem onSelect={handleSelectTrackClips}><ListChecks size={14} aria-hidden />{t("Select All Clips on Track")}</ContextMenuItem>
       <ContextMenuSeparator />
+      {hasLayers(useProjectStore.getState().project, clip) && <ContextMenuItem data-testid="open-layers" disabled={editingDisabled} onSelect={() => { void openClipLayers(clip.id); onClose?.(); }}><Layers size={14} aria-hidden />{t("Open as Layers")}</ContextMenuItem>}
       {!getCompoundClipId(clip)?.startsWith("scene") && (clip.metadata?.compoundClipId !== undefined || clip.mediaId.startsWith("compound:")) && (
         <ContextMenuItem data-testid="open-nested-sequence" onSelect={() => { void openNestClip(clip.id); onClose?.(); }}><Layers size={14} aria-hidden />{t("Open Nested Sequence")}</ContextMenuItem>
       )}

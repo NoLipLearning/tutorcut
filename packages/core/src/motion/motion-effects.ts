@@ -192,7 +192,7 @@ const EFFECT_PARAMETER_DESCRIPTORS: Record<
   ],
 };
 
-const MOTION_EFFECT_PRESETS: readonly MotionEffectPreset[] = [
+export const MOTION_EFFECT_PRESETS: readonly MotionEffectPreset[] = [
   {
     type: "blur",
     name: "Gaussian Blur",
@@ -1312,4 +1312,38 @@ function toRgba(color: string, alpha: number): string {
     return normalized.replace(/^rgb\((.*)\)$/i, `rgba($1, ${opacity})`);
   }
   return normalized;
+}
+
+export function getPrimaryMotionShadow(
+  effects: readonly MotionEffect[] | undefined,
+):
+  | {
+      readonly color: string;
+      readonly blur: number;
+      readonly offsetX: number;
+      readonly offsetY: number;
+    }
+  | undefined {
+  const shadow = [...(effects ?? [])].reverse().find(
+    (effect) =>
+      effect.enabled && (effect.type === "drop-shadow" || effect.type === "glow"),
+  );
+  if (!shadow) return undefined;
+  if (shadow.type === "drop-shadow") {
+    return {
+      color: toRgba(shadow.color, shadow.opacity),
+      blur: shadow.blur,
+      offsetX: shadow.offsetX,
+      offsetY: shadow.offsetY,
+    };
+  }
+  if (shadow.type !== "glow") {
+    return undefined;
+  }
+  return {
+    color: toRgba(shadow.color, shadow.intensity),
+    blur: shadow.radius,
+    offsetX: 0,
+    offsetY: 0,
+  };
 }

@@ -11,7 +11,7 @@ export type MotionLayerAlignment =
 
 export type MotionLayerDistributionAxis = "horizontal" | "vertical";
 type MotionLayerLayoutReference = "selection" | "composition";
-type MotionLayerResizeHandle =
+export type MotionLayerResizeHandle =
   | "n"
   | "s"
   | "e"

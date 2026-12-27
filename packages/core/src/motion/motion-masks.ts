@@ -26,7 +26,7 @@ import { getMotionParticleEmitterBounds } from "./motion-particles";
 
 const MASK_PATH_SNAP_TOLERANCE = 1 / 1000;
 
-type MotionMaskPresetShape = Exclude<MotionMaskShape, "path">;
+export type MotionMaskPresetShape = Exclude<MotionMaskShape, "path">;
 
 interface MotionMaskPreset {
   readonly shape: MotionMaskPresetShape;
@@ -42,10 +42,10 @@ interface MotionLayerVisualBounds {
   readonly height: number;
 }
 
-const createMaskId = (): string =>
+export const createMaskId = (): string =>
   `motion-mask-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-const MOTION_MASK_PRESETS: readonly MotionMaskPreset[] = [
+export const MOTION_MASK_PRESETS: readonly MotionMaskPreset[] = [
   {
     shape: "rectangle",
     name: "Rectangle Mask",

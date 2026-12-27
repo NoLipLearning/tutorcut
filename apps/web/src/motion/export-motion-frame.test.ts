@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MotionComposition, Project } from "@openreel/core";
 import {
-  exportMotionCompositionScene,
+  exportMotionCompositionSceneMp4,
+  motionFrameExportFilename,
+  motionSceneExportFilename,
 } from "./export-motion-frame";
 
 const {
@@ -275,6 +277,12 @@ describe("motion frame export helpers", () => {
     delete (window as { __openreelExportPath?: string }).__openreelExportPath;
   });
 
+  it("builds stable filenames", () => {
+    expect(motionFrameExportFilename(composition, 1.25)).toBe(
+      "launch-scene-frame-00038.png",
+    );
+    expect(motionSceneExportFilename(composition)).toBe("launch-scene.mp4");
+  });
 
   it("exports a temporary motion-instance project through the core export engine", async () => {
     let exportedProject: unknown = null;
@@ -304,7 +312,7 @@ describe("motion frame export helpers", () => {
     });
     const onProgress = vi.fn();
 
-    const result = await exportMotionCompositionScene({
+    const result = await exportMotionCompositionSceneMp4({
       project: makeProject(),
       composition,
       onProgress,
@@ -445,7 +453,7 @@ describe("motion frame export helpers", () => {
     });
 
     const onProgress = vi.fn();
-    const result = await exportMotionCompositionScene({
+    const result = await exportMotionCompositionSceneMp4({
       project: makeProject(),
       composition: nativeComposition,
       onProgress,

@@ -75,7 +75,7 @@ const CURVE_SAMPLES = 16;
 const DEFAULT_MORPH_POINT_COUNT = 96;
 const DEFAULT_SNAP_TOLERANCE = 1 / 1000;
 
-const MOTION_SHAPE_PATH_DATA_PROPERTY = "shape.pathData";
+export const MOTION_SHAPE_PATH_DATA_PROPERTY = "shape.pathData";
 
 interface MotionShapePathKeyframeOptions {
   readonly pathData?: string;
@@ -418,7 +418,7 @@ function segmentHasCurve(
   );
 }
 
-function getMotionShapePathKeyframes(
+export function getMotionShapePathKeyframes(
   layer: MotionShapeLayer,
 ): Keyframe[] {
   return layer.keyframes
@@ -431,7 +431,7 @@ function getMotionShapePathKeyframes(
     .sort((a, b) => a.time - b.time);
 }
 
-function findMotionShapePathKeyframeAtTime(
+export function findMotionShapePathKeyframeAtTime(
   layer: MotionShapeLayer,
   time: number,
   snapTolerance = DEFAULT_SNAP_TOLERANCE,

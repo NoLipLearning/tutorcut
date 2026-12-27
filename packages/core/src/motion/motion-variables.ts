@@ -1,6 +1,6 @@
 import type { MotionComposition, MotionVariable } from "./types";
 
-type MotionVariableType = MotionVariable["type"];
+export type MotionVariableType = MotionVariable["type"];
 
 interface CreateMotionVariableOptions {
   readonly id?: string;

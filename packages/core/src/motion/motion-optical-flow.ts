@@ -4,7 +4,7 @@ export interface OpticalFlowFrame {
   readonly data: Uint8ClampedArray | Uint8Array | readonly number[];
 }
 
-interface OpticalFlowPoint {
+export interface OpticalFlowPoint {
   readonly x: number;
   readonly y: number;
 }
