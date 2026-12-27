@@ -77,13 +77,15 @@ export function planRippleDelete(
   project: Project,
   clipIds: readonly string[],
   _operationId: string,
+  /** Close the gap on the clips' own tracks only, as Camtasia does. Off: every sync-locked track follows, or blocks it. */
+  ownTracksOnly = false,
 ): TimelineToolPlan {
-  return diffPlan(project, rippleDeleteWork(project, clipIds), "Ripple delete");
+  return diffPlan(project, rippleDeleteWork(project, clipIds, ownTracksOnly), "Ripple delete");
 }
 
 /** The scratch-project form of {@link planRippleDelete}, so composite edits
  * (silence cut) can chain several ripples and diff once. */
-function rippleDeleteWork(project: Project, clipIds: readonly string[]): Project {
+function rippleDeleteWork(project: Project, clipIds: readonly string[], ownTracksOnly = false): Project {
   if (!clipIds.length) throw new Error("There is nothing to delete.");
   const owners = new Map<string, Clip>();
   const trackOf = new Map<string, string>();
@@ -100,7 +102,7 @@ function rippleDeleteWork(project: Project, clipIds: readonly string[]): Project
     return clip;
   });
   const editTracks = new Set(clips.map((clip) => trackOf.get(clip.id)!));
-  const followers = syncFollowerTrackIds(project, editTracks);
+  const followers = ownTracksOnly ? [] : syncFollowerTrackIds(project, editTracks);
   const end = (clip: Clip) => clip.startTime + clip.duration;
 
   // Everything is evaluated right to left so earlier ranges are unaffected by

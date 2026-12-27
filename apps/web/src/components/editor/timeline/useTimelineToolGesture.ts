@@ -200,7 +200,7 @@ export function useTimelineToolGesture(
         edge ?? "right",
         altSplit,
         !(mode === "stretch" && event.altKey),
-        rippleEdge && magnetic && !event.shiftKey,
+        rippleEdge && (magnetic || useScreenStore.getState().mode === "simple"),
       );
     } catch (error) {
       toast.warning(

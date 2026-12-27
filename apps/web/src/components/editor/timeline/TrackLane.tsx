@@ -1,3 +1,4 @@
+import { useSimpleScreen } from "../../../stores/screen-store";
 import { useTimelineToolGesture } from "./useTimelineToolGesture";
 import { TimelineToolGhost } from "./TimelineToolGhost";
 import React, { useRef, useCallback, useEffect, useState, useMemo } from "react";
@@ -137,6 +138,7 @@ export const TrackLane: React.FC<TrackLaneProps> = React.memo(function TrackLane
   const isExpanded = useTimelineStore((state) => state.expandedTracks.has(track.id));
   const viewportWidth = useTimelineStore((state) => state.viewportWidth);
   const snapSettings = useUIStore((state) => state.snapSettings);
+  const simple = useSimpleScreen();
   const [isDragOver, setIsDragOver] = useState(false);
   const [dropHint, setDropHint] = useState("Drop to add clip");
   const [isResizing, setIsResizing] = useState(false);
@@ -561,7 +563,8 @@ export const TrackLane: React.FC<TrackLaneProps> = React.memo(function TrackLane
             />
           );
         })}
-        {visibleHandles.map((handle) => (
+        {/* The simple screen adds transitions from its Transitions tab: a button on every cut is in the way of trimming. */}
+        {visibleHandles.filter((handle) => !simple || handle.transition).map((handle) => (
             <TransitionHandle
               key={
                 handle.clipB
