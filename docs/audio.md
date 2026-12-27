@@ -26,10 +26,12 @@ An audio effect can be clicked (it goes on the selected clip) or dragged onto a 
 - A visualizer is a shape with `visualizer` set (`packages/core/src/audio/visualizer.ts`). It reads the finished mix, so
   the preview and the export draw the same picture.
 - Sound files are written in pieces (`packages/core/src/export/audio-file-writer.ts`), so a long export does not need
-  the whole mix in memory. MP3 uses LAME through `@mediabunny/mp3-encoder` (MPL-2.0).
+  the whole mix in memory. Long sound is also read in pieces, each decoded from a little earlier than needed, because a
+  decoder that starts cold dips at the join; sound at another sample rate is converted as one piece. MP3 uses LAME through `@mediabunny/mp3-encoder` (MPL-2.0).
 
 ## Limits
 
 - Changing pitch or speed on a clip longer than 10 minutes: the preview plays it without the pitch correction. The export is right.
+- An MP3 starts about 25 ms late. Every MP3 has this lead-in; it does not grow. Use M4A or WAV when the sound must line up to the frame.
 - A WAV file stops at 4 GB, about 4 hours of 24-bit stereo.
 - Removing noise downloads its model from the internet the first time.

@@ -7409,5 +7409,9 @@
   "Remove noise": "Supprimer le bruit",
   "Silence the marked section, or the selected clip": "Rend muet la section marquée ou le clip sélectionné",
   "Takes noise and echo out of a voice.": "Retire le bruit et l'écho d'une voix.",
-  "Turns the other tracks down while this clip plays.": "Baisse les autres pistes pendant la lecture de ce clip."
+  "Turns the other tracks down while this clip plays.": "Baisse les autres pistes pendant la lecture de ce clip.",
+  "Audio Only (MP3)": "Audio seulement (MP3)",
+  "Audio Only (M4A)": "Audio seulement (M4A)",
+  "Small file · plays everywhere · 192 kbps": "Fichier léger · lisible partout · 192 kbit/s",
+  "Small file · clearer than MP3 · 192 kbps AAC": "Fichier léger · plus net que le MP3 · AAC 192 kbit/s"
 }

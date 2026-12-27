@@ -7409,5 +7409,9 @@
   "Remove noise": "Xóa tiếng ồn",
   "Silence the marked section, or the selected clip": "Tắt tiếng đoạn đã đánh dấu hoặc clip đã chọn",
   "Takes noise and echo out of a voice.": "Loại bỏ tiếng ồn và tiếng vang khỏi giọng nói.",
-  "Turns the other tracks down while this clip plays.": "Giảm âm lượng các rãnh khác khi clip này phát."
+  "Turns the other tracks down while this clip plays.": "Giảm âm lượng các rãnh khác khi clip này phát.",
+  "Audio Only (MP3)": "Chỉ âm thanh (MP3)",
+  "Audio Only (M4A)": "Chỉ âm thanh (M4A)",
+  "Small file · plays everywhere · 192 kbps": "Tệp nhỏ · phát được ở mọi nơi · 192 kbps",
+  "Small file · clearer than MP3 · 192 kbps AAC": "Tệp nhỏ · rõ hơn MP3 · AAC 192 kbps"
 }

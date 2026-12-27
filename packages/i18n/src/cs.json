@@ -7409,5 +7409,9 @@
   "Remove noise": "Odstranit šum",
   "Silence the marked section, or the selected clip": "Ztiší označený úsek nebo vybraný klip",
   "Takes noise and echo out of a voice.": "Odstraní z hlasu šum a ozvěnu.",
-  "Turns the other tracks down while this clip plays.": "Během přehrávání tohoto klipu ztlumí ostatní stopy."
+  "Turns the other tracks down while this clip plays.": "Během přehrávání tohoto klipu ztlumí ostatní stopy.",
+  "Audio Only (MP3)": "Pouze audio (MP3)",
+  "Audio Only (M4A)": "Pouze audio (M4A)",
+  "Small file · plays everywhere · 192 kbps": "Malý soubor · přehraje se všude · 192 kb/s",
+  "Small file · clearer than MP3 · 192 kbps AAC": "Malý soubor · čistší než MP3 · 192 kb/s AAC"
 }

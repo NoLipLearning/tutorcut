@@ -7409,5 +7409,9 @@
   "Remove noise": "移除噪声",
   "Silence the marked section, or the selected clip": "将标记部分或所选剪辑静音",
   "Takes noise and echo out of a voice.": "去除人声中的噪声和回声。",
-  "Turns the other tracks down while this clip plays.": "播放此剪辑时降低其他轨道的音量。"
+  "Turns the other tracks down while this clip plays.": "播放此剪辑时降低其他轨道的音量。",
+  "Audio Only (MP3)": "仅音频（MP3）",
+  "Audio Only (M4A)": "仅音频（M4A）",
+  "Small file · plays everywhere · 192 kbps": "文件小 · 随处可播放 · 192 kbps",
+  "Small file · clearer than MP3 · 192 kbps AAC": "文件小 · 比 MP3 更清晰 · 192 kbps AAC"
 }

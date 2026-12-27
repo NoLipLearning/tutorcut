@@ -7409,5 +7409,9 @@
   "Remove noise": "Gürültüyü kaldır",
   "Silence the marked section, or the selected clip": "İşaretli bölümü veya seçili klibi sessizleştirir",
   "Takes noise and echo out of a voice.": "Konuşmadaki gürültüyü ve yankıyı temizler.",
-  "Turns the other tracks down while this clip plays.": "Bu klip çalarken diğer parçaların sesini kısar."
+  "Turns the other tracks down while this clip plays.": "Bu klip çalarken diğer parçaların sesini kısar.",
+  "Audio Only (MP3)": "Sadece Ses (MP3)",
+  "Audio Only (M4A)": "Sadece Ses (M4A)",
+  "Small file · plays everywhere · 192 kbps": "Küçük dosya · her yerde çalar · 192 kbps",
+  "Small file · clearer than MP3 · 192 kbps AAC": "Küçük dosya · MP3'ten daha net · 192 kbps AAC"
 }

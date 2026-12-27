@@ -7409,5 +7409,9 @@
   "Remove noise": "Remove noise",
   "Silence the marked section, or the selected clip": "Silence the marked section, or the selected clip",
   "Takes noise and echo out of a voice.": "Takes noise and echo out of a voice.",
-  "Turns the other tracks down while this clip plays.": "Turns the other tracks down while this clip plays."
+  "Turns the other tracks down while this clip plays.": "Turns the other tracks down while this clip plays.",
+  "Audio Only (MP3)": "Audio Only (MP3)",
+  "Audio Only (M4A)": "Audio Only (M4A)",
+  "Small file · plays everywhere · 192 kbps": "Small file · plays everywhere · 192 kbps",
+  "Small file · clearer than MP3 · 192 kbps AAC": "Small file · clearer than MP3 · 192 kbps AAC"
 }
