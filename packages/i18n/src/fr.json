@@ -7413,5 +7413,6 @@
   "Audio Only (MP3)": "Audio seulement (MP3)",
   "Audio Only (M4A)": "Audio seulement (M4A)",
   "Small file · plays everywhere · 192 kbps": "Fichier léger · lisible partout · 192 kbit/s",
-  "Small file · clearer than MP3 · 192 kbps AAC": "Fichier léger · plus net que le MP3 · AAC 192 kbit/s"
+  "Small file · clearer than MP3 · 192 kbps AAC": "Fichier léger · plus net que le MP3 · AAC 192 kbit/s",
+  "There is not enough free space to save this file. Free some space, or export a smaller file.": "Il n'y a pas assez d'espace libre pour enregistrer ce fichier. Libérez de l'espace ou exportez un fichier plus petit."
 }

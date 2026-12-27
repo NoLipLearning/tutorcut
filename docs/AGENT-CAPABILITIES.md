@@ -619,6 +619,7 @@ The agent exposes **503 tools** spanning read/observe, project, track, clip, tra
     "spectralRepair",
     "enhanceSpeech",
     "reduceReverb",
+    "pitchShift",
     "fadeIn",
     "fadeOut",
     "chorus",

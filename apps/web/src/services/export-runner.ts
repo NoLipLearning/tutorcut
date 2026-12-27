@@ -532,7 +532,9 @@ export function useExportRunner(options: ExportRunnerOptions): UseExportRunner {
     setState((prev) => ({
       ...prev,
       isExporting: false,
-      error: error instanceof Error ? error.message : "Export failed",
+      error: error instanceof Error && error.name === "QuotaExceededError"
+        ? translateNow("There is not enough free space to save this file. Free some space, or export a smaller file.")
+        : error instanceof Error ? error.message : "Export failed",
     }));
   }, []);
 
