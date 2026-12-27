@@ -5531,8 +5531,8 @@ The agent exposes **503 tools** spanning read/observe, project, track, clip, tra
           "min": 0.5,
           "max": 12,
           "step": 0.1,
-          "default": 2.2,
-          "neutral": 2.2
+          "default": 1.8,
+          "neutral": 1.8
         },
         {
           "key": "speed",
@@ -5585,8 +5585,8 @@ The agent exposes **503 tools** spanning read/observe, project, track, clip, tra
           "min": 0,
           "max": 10,
           "step": 0.1,
-          "default": 2,
-          "neutral": 2
+          "default": 3,
+          "neutral": 3
         },
         {
           "key": "whites",

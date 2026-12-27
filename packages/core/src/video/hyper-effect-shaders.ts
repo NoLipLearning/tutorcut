@@ -72,7 +72,7 @@ const BODY: Record<HyperEffectType, string> = {
   float wy = noise(q + vec2(-f * 0.27, f * 0.35), u_seed + 2.0) + 0.5 * noise(q * 2.3 + vec2(0.0, f * 0.45), u_seed + 3.0) - 0.75;
   q = p + vec2(wx, wy) * u_warp * u_amount * 1.6;
   vec3 c = px(q);
-  float sharp = lum(c), l = u_smooth > 0.0 ? disc(q, h * u_smooth * 1.5, 0.0).x * 0.8 + sharp * 0.2 : sharp;
+  float sharp = softLum(q, h * 0.003), l = u_smooth > 0.0 ? discSoft(q, h * u_smooth * 1.5, 0.0, h * u_smooth * 0.25).x * 0.8 + sharp * 0.2 : sharp;
   float phase = l * u_bands - u_slide, six = phase * 6.0, held = (floor(six) + smoothT(0.2, 0.8, fract(six))) / 6.0;
   float v = mix(1.0, 0.3 + 0.8 * sqrt(clamp(l, 0.0, 1.0)), u_shade);
   vec3 col = clamp(vec3(u_pa0, u_pa1, u_pa2) + vec3(u_pb0, u_pb1, u_pb2) * cos(TAU * (held + vec3(u_pd0, u_pd1, u_pd2))), 0.0, 1.0);
@@ -126,9 +126,9 @@ const BODY: Record<HyperEffectType, string> = {
   float s = u_split * (0.3 + r2), inside = 1.0 - smoothT(0.985, 1.005, max(abs(d.x), abs(d.y)));
   float wobble = (noise(vec2(q.y / (h * 0.03), u_frame), u_seed) - 0.5) * u_noise * h * 0.006;
   vec3 c = vec3(px(vec2(q.x + s + wobble, q.y)).r, px(vec2(q.x + wobble, q.y)).g, px(vec2(q.x - s + wobble, q.y)).b);
-  float pitch = h / 270.0, a = 0.5 + 0.5 * sin(TAU * q.y / pitch), b = 0.5 + 0.5 * sin(TAU * (q.y * 1.035 + q.x * 0.012 + u_frame * 0.7) / pitch);
+  float pitch = h / 270.0, line = TAU * q.y / max(3.0, pitch), a = 0.5 + 0.5 * sin(line), b = 0.5 + 0.5 * sin(line + TAU * (q.y * 0.035 + q.x * 0.012 + u_frame * 0.7) / pitch), cell = max(1.0, h / 540.0);
   float gain = (1.0 - u_lines * 0.55 * a * (0.6 + 0.4 * b) + u_lines * 0.18) * u_gain * (1.0 - u_curve * 0.35 * smoothT(0.6, 2.0, r2));
-  float add = (hashF(floor(p.x / 2.0) + u_seed, floor(p.y / 2.0), int(u_frame)) - 0.5) * u_noise * 0.6;
+  float add = (hashF(floor(p.x / cell) + u_seed, floor(p.y / cell), int(u_frame)) - 0.5) * u_noise * 0.6 * min(1.0, h / 540.0);
   for (int i = 0; i < 3; i++) {
     float k = u_seed + float(i), slot = floor(u_frame / 2.0), at = hashF(k, slot, 21) * w;
     if (hashF(k, slot, 22) < u_noise * 1.2 && abs(p.x - at) < max(0.6, w * 0.0006)) add += 0.45 * noise(vec2(p.y / (h * 0.2), float(i)), u_frame);

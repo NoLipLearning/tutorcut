@@ -1,4 +1,3 @@
-import { motionEngine } from "./motion-engine";
 import { createMotionScene3DLayer } from "./motion-scene3d";
 import type { MotionAsset, MotionComposition } from "./types";
 
@@ -391,7 +390,12 @@ const STAGE_LENGTH = 3600;
 /** A whole scene ready for the timeline. */
 export function createStageComposition(preset: StagePresetId, given: StageIngredients & { readonly frameRate: number; readonly name?: string }): MotionComposition {
   const label = given.name ?? STAGE_PRESETS.find((one) => one.id === preset)?.label ?? "3D scene";
-  const composition = motionEngine.createComposition({ name: label, width: given.width, height: given.height, frameRate: given.frameRate, duration: given.duration, backgroundColor: "#000000" });
+  // Written out here, not made by motionEngine: that file brings every motion shader with it, and the timeline needs this one.
+  const now = Date.now();
+  const composition: MotionComposition = {
+    id: `motion-${crypto.randomUUID()}`, name: label, width: given.width, height: given.height, frameRate: given.frameRate, duration: given.duration,
+    backgroundColor: "#000000", layers: [], assets: [], variables: [], markers: [], guides: [], createdAt: now, modifiedAt: now,
+  };
   const layer = createMotionScene3DLayer({ id: `${composition.id}-stage`, name: label, duration: given.duration, compositionWidth: given.width, compositionHeight: given.height, object: { kind: "plane" } });
   return {
     ...composition,

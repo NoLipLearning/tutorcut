@@ -15,6 +15,7 @@
  * a pure hash of (seed, clip-local time, position) so preview == export.
  */
 
+import { registerPixelParams } from "./effect-pixel-scale";
 import {
   applyHslSecondary,
   isSecondaryCorrectionNeutral,
@@ -1832,3 +1833,5 @@ export function withProEffectTime<
     };
   });
 }
+
+registerPixelParams(PRO_EFFECT_SPECS);
