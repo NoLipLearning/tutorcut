@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { E2E_FFMPEG } from "./env";
-import { FRAME, clickClip, press, readState, redo, seek, settle, undo } from "./helpers";
+import { FRAME, clickClip, press, readState, redo, seek, settle, undo, reloadEditor } from "./helpers";
 import {
   CAMERAS,
   CLAPS,
@@ -350,7 +350,7 @@ export async function runMulticamPersistenceFlow(page: Page, testInfo: TestInfo)
   const before = JSON.stringify(await readCuts(page));
   const projectId = await page.evaluate(() => (window as unknown as { __openreelE2E: Hook }).__openreelE2E.project.getState().project.id as string);
   await page.evaluate(() => (window as unknown as { __openreelE2E: Hook }).__openreelE2E.project.getState().forceSave());
-  await page.reload();
+  await reloadEditor(page);
   await page.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 60_000 }).catch(() => undefined);
   const recovered = await page.evaluate(async (savedProjectId) => {
     const store = (window as unknown as { __openreelE2E: { project: { getState(): any; setState(v: unknown): void } } }).__openreelE2E.project;

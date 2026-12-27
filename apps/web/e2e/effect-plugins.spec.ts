@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { clickClip, openHookPage, readState, seek, settle, snapStable, clipsOf } from "./helpers";
+import { clickClip, openHookPage, readState, seek, settle, snapStable, clipsOf, reloadEditor } from "./helpers";
 import { bandMeans, ensureLumetriFixtures, openWithClips } from "./lumetri-basic-lib";
 import {
   EXAMPLES,
@@ -198,7 +198,7 @@ test("plugins persist across a reload (IndexedDB) and upgrades replace the insta
   await uploadPlugin(page, upgrade, "Updated Duotone Map from v1.0.0 to v1.1.0");
   await expect(page.getByTestId("plugin-row-duotone-map")).toHaveCount(1);
 
-  await page.reload();
+  await reloadEditor(page);
   await page.waitForFunction(() => Boolean((window as any).__openreelE2E));
   const listed = await page.evaluate(async () => {
     const hook = (window as any).__openreelE2E.plugins;
