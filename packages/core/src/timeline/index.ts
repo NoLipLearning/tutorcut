@@ -76,3 +76,4 @@ export {
   type AssemblyOrder,
   type AssemblyResult,
 } from "./assembly";
+export * from "./hyper-auto-edit";

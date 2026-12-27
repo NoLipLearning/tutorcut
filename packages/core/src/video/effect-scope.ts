@@ -13,7 +13,7 @@ export const canScopeEffect = (type: string): boolean =>
   !isTemporalEffectType(type) && !["chromaKey", "ultra-key", "crop", "corner-pin", "shadow"].includes(type) && !type.startsWith("vr-");
 
 export function effectScope(effect: { readonly type: string; readonly params: Record<string, unknown> }): EffectScope | null {
-  const scope = effect.params.onlyOn;
+  const scope = effect.params.onlyOn ?? (effect.type === "hyper-cutout" ? "background" : undefined);
   return (scope === "subject" || scope === "background") && canScopeEffect(effect.type) ? scope : null;
 }
 

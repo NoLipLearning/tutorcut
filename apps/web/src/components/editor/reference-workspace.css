@@ -3709,6 +3709,20 @@ button.workspace-track-badge:hover {
 }
 .workspace-recipe-save { padding: 10px; border-top: 1px solid var(--border); }
 .workspace-recipe-save button { width: 100%; height: 34px; border-style: dashed; font-size: 12px; }
+.hyper-edit-card {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-2);
+}
+.hyper-edit-card p {
+  color: var(--fg-3);
+  font-size: 11px;
+  line-height: 1.4;
+}
 .workspace-recipes-note {
   display: flex;
   flex-direction: column;

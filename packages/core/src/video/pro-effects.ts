@@ -125,6 +125,7 @@ export function isProEffectType(type: string): type is ProEffectType {
 export const PRO_EFFECTS_WRITING_ALPHA: readonly ProEffectType[] = [
   "crop",
   "skew",
+  "hyper-cutout",
   ...EXTRA_EFFECTS_WRITING_ALPHA,
   ...REPAIR_EFFECTS_WRITING_ALPHA,
   ...CREATIVE_EFFECTS_WRITING_ALPHA,

@@ -1,6 +1,6 @@
 /**
  * The graphics card version of the "Hyperjumper Style" effects: the same sums as SHADE in hyper-effects.ts, in the same
- * order. Every uniform comes from hyperEffectUniforms. Alpha is left alone.
+ * order. Every uniform comes from hyperEffectUniforms. Alpha is left alone, except by the cut-out.
  */
 import { HYPER_EFFECT_SPECS, HYPER_EFFECT_TYPES, hyperEffectUniforms, type HyperEffectType } from "./hyper-effects";
 import { PRELUDE } from "./pro-effect-prelude";
@@ -23,6 +23,9 @@ float noise(vec2 p, float salt) {
   vec2 i = floor(p), u = p - i, f = u * u * (3.0 - 2.0 * u);
   int x = int(i.x), y = int(i.y), s = int(salt);
   return mix(mix(hashU(x, y, s), hashU(x + 1, y, s), f.x), mix(hashU(x, y + 1, s), hashU(x + 1, y + 1, s), f.x), f.y);
+}
+vec3 lightOf(vec3 c, float level) {
+  return smoothT(level, level + 0.3, lum(c)) * mix(c / max(max(c.r, c.g), max(c.b, 0.001)), vec3(1.0), 0.12);
 }
 float softLum(vec2 p, float r) {
   return (lumAt(p) * 2.0 + lumAt(p + vec2(r, 0.0)) + lumAt(p - vec2(r, 0.0)) + lumAt(p + vec2(0.0, r)) + lumAt(p - vec2(0.0, r))) / 6.0;
@@ -149,6 +152,20 @@ const BODY: Record<HyperEffectType, string> = {
   return mix(own, clamp(v, 0.0, 1.0), u_amount);`,
   "hyper-invert": `
   return mix(own, 1.0 - own, u_amount);`,
+  "hyper-holy-glow": `
+  vec2 c = vec2(u_cx, u_cy) * (u_resolution - 1.0), d = p - c;
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 40; i++) {
+    float at = (float(i) + 0.5) / 40.0, r = h * (0.02 + 0.28 * u_size) * at, t = float(i) * 2.399963229728653;
+    sum += lightOf(px(p + r * vec2(cos(t), sin(t))), u_level) * (1.0 - at) * 0.075 * (0.4 + u_size);
+  }
+  for (int i = 0; i < 32; i++) {
+    float at = (float(i) + 0.5) / 32.0;
+    sum += lightOf(px(c + d * (1.0 - 0.85 * at)), u_level) * (1.0 - at) * 0.07 * u_rays;
+  }
+  return clamp(1.0 - (1.0 - own) * exp(-sum * u_amount * 1.3), 0.0, 1.0);`,
+  "hyper-cutout": `
+  return own;`,
 };
 
 /** The uniform names of one effect are the keys its mapping returns for the default settings. */
@@ -164,6 +181,6 @@ vec3 shade(vec2 p, vec3 own, float w, float h) {${BODY[type]}
 void main() {
   vec2 p = pxPos();
   vec4 own = fetchPx(p);
-  fragColor = emit(shade(p, own.rgb, u_resolution.x, u_resolution.y), own.a);
+  fragColor = emit(shade(p, own.rgb, u_resolution.x, u_resolution.y), own.a${type === "hyper-cutout" ? " * (1.0 - u_amount)" : ""});
 }
 `])) as Record<HyperEffectType, string>;

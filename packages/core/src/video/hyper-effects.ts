@@ -13,7 +13,7 @@ import type { ProEffectParamSpec, ProEffectSpec, ResolvedProParams } from "./pro
 
 export const HYPER_EFFECT_TYPES = [
   "hyper-melt", "hyper-burn", "hyper-one-color", "hyper-blocks", "hyper-tv", "hyper-drift", "hyper-lens", "hyper-light-burst",
-  "hyper-stretch", "hyper-relief", "hyper-band", "hyper-fractal", "hyper-rays", "hyper-projector", "hyper-invert",
+  "hyper-stretch", "hyper-relief", "hyper-band", "hyper-fractal", "hyper-rays", "hyper-projector", "hyper-invert", "hyper-holy-glow", "hyper-cutout",
 ] as const;
 export type HyperEffectType = (typeof HYPER_EFFECT_TYPES)[number];
 
@@ -88,6 +88,9 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
     strength(), num("size", "Size", 20, 160, 1, 82, "%"), num("warmth", "Warmth", 0, 100, 1, 60, "%"), num("flicker", "Flicker", 0, 100, 1, 35, "%"),
     num("dust", "Dust", 0, 100, 1, 50, "%"), rate(6, "Pictures per second"), ...seeded]),
   "hyper-invert": spec("hyper-invert", "Inverted Hit", "Turns the picture into its negative for a hit", [strength()]),
+  "hyper-holy-glow": spec("hyper-holy-glow", "Holy Glow", "Bright areas bloom and throw rays, keeping their color", [
+    strength(80), num("level", "Bright level", 0, 100, 1, 50, "%"), num("size", "Glow size", 0, 100, 1, 45, "%"), num("rays", "Rays", 0, 100, 1, 60, "%"), ...point(50, 40)]),
+  "hyper-cutout": spec("hyper-cutout", "Person Cut-Out", "Takes away everything but the person, so the track below shows behind them", [strength()]),
 };
 
 /** The ready-made versions in the "Hyperjumper Style" folder, next to the effects themselves. */
@@ -174,7 +177,10 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
       return { amount, size: pct("size"), warmth: pct("warmth"), dust: pct("dust"), frame: frameOf(p), seed: seedOf(p),
         gain: (1 + 1.6 * Math.exp(-Math.max(0, since) * 24)) * (1 + pct("flicker") * (hash(seedOf(p), frameOf(p), 6) - 0.7)) };
     }
+    case "hyper-holy-glow":
+      return { amount, level: pct("level"), size: pct("size"), rays: pct("rays"), cx: pct("centerX"), cy: pct("centerY") };
     case "hyper-invert":
+    case "hyper-cutout":
       return { amount };
   }
 }
@@ -355,6 +361,24 @@ const SHADE: Record<HyperEffectType, Shade> = {
     }) as Pixel;
   },
   "hyper-invert": (_x, _y, own, _f, _w, _h, u) => blend(own, [1 - own[0], 1 - own[1], 1 - own[2]], u.amount),
+  "hyper-holy-glow": (x, y, own, fetch, w, h, u) => {
+    const cx = u.cx * (w - 1), cy = u.cy * (h - 1), dx = x - cx, dy = y - cy, sum: Pixel = [0, 0, 0];
+    const take = (c: number[], weight: number) => {
+      const bright = smooth(u.level, u.level + 0.3, luma(c)) * weight, top = Math.max(c[0], c[1], c[2], 0.001);
+      for (let k = 0; k < 3; k++) sum[k] += bright * mix(c[k] / top, 1, 0.12);
+    };
+    for (let i = 0; i < 40; i++) {
+      const at = (i + 0.5) / 40, r = h * (0.02 + 0.28 * u.size) * at, t = i * GOLDEN;
+      take(fetch(x + r * Math.cos(t), y + r * Math.sin(t)), (1 - at) * 0.075 * (0.4 + u.size));
+    }
+    for (let i = 0; i < 32; i++) {
+      const at = (i + 0.5) / 32;
+      take(fetch(cx + dx * (1 - 0.85 * at), cy + dy * (1 - 0.85 * at)), (1 - at) * 0.07 * u.rays);
+    }
+    // Added like light, so white stays white and color stays color.
+    return [0, 1, 2].map((k) => clamp(1 - (1 - own[k]) * Math.exp(-sum[k] * u.amount * 1.3), 0, 1)) as Pixel;
+  },
+  "hyper-cutout": (_x, _y, own) => [own[0], own[1], own[2]],
 };
 
 export function applyHyperEffect(type: HyperEffectType, p: ResolvedProParams, data: Uint8ClampedArray, width: number, height: number): void {
@@ -370,5 +394,6 @@ export function applyHyperEffect(type: HyperEffectType, p: ResolvedProParams, da
     const o = (y * width + x) * 4;
     const c = shade(x, y, [src[o] / 255, src[o + 1] / 255, src[o + 2] / 255], fetch, width, height, u);
     data[o] = Math.round(c[0] * 255); data[o + 1] = Math.round(c[1] * 255); data[o + 2] = Math.round(c[2] * 255);
+    if (type === "hyper-cutout") data[o + 3] = Math.round(src[o + 3] * (1 - u.amount));
   }
 }

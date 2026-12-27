@@ -8,6 +8,7 @@ import React, {
   useRef,
 } from "react";
 import { hasExportSdrChoice, rememberExportSdrChoice } from "./export-hdr-choice";
+import { hyperFlashes } from "../../services/hyper-edit/recipe";
 import { useProjectStore } from "../../stores/project-store";
 import { useUIStore } from "../../stores/ui-store";
 import { useSimpleScreen } from "../../stores/screen-store";
@@ -465,6 +466,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
   onExportAudio,
 }) => {
   const t = useT();
+  const flashes = useProjectStore((state) => (isOpen ? hyperFlashes(state.project) : 0));
   const phone = usePhoneEditor();
   const [advanced, setAdvanced] = useState(!!initialSettings);
   useEffect(() => {
@@ -3193,6 +3195,11 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
               {checkingCapability
                 ? t("Checking this browser’s encoder support…")
                 : t("Choose another format to export in this browser.")}
+            </p>
+          )}
+          {flashes > 3 && (
+            <p role="note" className="rounded-md border border-status-warning/30 bg-status-warning/10 px-3 py-2 text-[11px] text-status-warning">
+              {t("This video has flashing lights: up to {flashes} flashes in a second. That can harm people with photosensitive epilepsy. Softer flashes, in Effects, Hyperjumper Style, keeps it to three.", { flashes: String(flashes) })}
             </p>
           )}
           {capabilityError && (

@@ -22,6 +22,7 @@ import { EditorRoute } from "./EditorRoute";
 import { keyboardShortcuts } from "./services/keyboard-shortcuts";
 import { createEditorProject } from "./services/project-creation";
 import { toast } from "./stores/notification-store";
+import { useHyperEditDialogStore } from "./stores/hyper-edit-dialog-store";
 import { useSceneDetectionDialogStore } from "./stores/scene-detection-dialog-store";
 import { translateNow } from "@openreel/i18n/translate";
 
@@ -36,6 +37,7 @@ const ScriptViewDialog = lazy(() =>
     default: m.ScriptViewDialog,
   })),
 );
+const HyperEditDialog = lazy(() => import("./components/editor/HyperEditDialog").then((m) => ({ default: m.HyperEditDialog })));
 const SceneDetectionDialog = lazy(() =>
   import("./components/editor/SceneDetectionDialog").then((m) => ({
     default: m.SceneDetectionDialog,
@@ -69,6 +71,7 @@ function App() {
   const closeModal = useUIStore((state) => state.closeModal);
   const skipWelcomeScreen = useUIStore((state) => state.skipWelcomeScreen);
   const openSearchModal = useUIStore((state) => state.openModal);
+  const hyperEditOpen = useHyperEditDialogStore((state) => state.isOpen);
   const sceneDetectionClipId = useSceneDetectionDialogStore((state) => state.clipId);
   const [hasOpenedScriptView, setHasOpenedScriptView] = useState(false);
   const [isRecovering, setIsRecovering] = useState(false);
@@ -296,6 +299,7 @@ function App() {
             onClose={closeModal}
           />
         )}
+        {hasOpenProject && hyperEditOpen && <HyperEditDialog />}
         {hasOpenProject && sceneDetectionClipId !== null && (
           <SceneDetectionDialog />
         )}
