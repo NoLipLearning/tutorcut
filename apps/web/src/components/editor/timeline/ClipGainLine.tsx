@@ -20,7 +20,7 @@ import { commitClipGainPoints, clipGainPoints } from "../../../services/clip-gai
 import { dbToFraction, formatGainDb, fractionToDb } from "./clip-gain-geometry";
 import { useProjectStore } from "../../../stores/project-store";
 import { useUIStore } from "../../../stores/ui-store";
-import { useScreenStore } from "../../../stores/screen-store";
+import { useScreenStore, useSimpleScreen } from "../../../stores/screen-store";
 import { useT } from "@openreel/i18n/react";
 
 /** Pixels of pointer travel before a press on the line becomes a drag instead of a click. */
@@ -92,6 +92,7 @@ function valueOnCurve(vertices: readonly AutomationPoint[], time: number): numbe
 
 function ClipGainLineImpl({ clip, width, height, locked, music = false, onCommit = defaultCommit }: ClipGainLineProps) {
   const t = useT();
+  const simple = useSimpleScreen();
   const stored = useMemo(() => clipGainPoints(clip), [clip]);
   const [draft, setDraftState] = useState<AutomationPoint[] | null>(null);
   // The latest preview, readable synchronously when the pointer is released.
@@ -358,7 +359,8 @@ function ClipGainLineImpl({ clip, width, height, locked, music = false, onCommit
         preserveAspectRatio="none"
         style={{ overflow: "visible", pointerEvents: "none" }}
       >
-        {GRID_DB.filter((db) => db <= GAIN_DB_MAX && db >= GAIN_DB_MIN).map((db) => (
+        {/* The simple screen shows the line on every sound clip, so the scale waits for the pointer. */}
+        {(tip !== null || !simple) && GRID_DB.filter((db) => db <= GAIN_DB_MAX && db >= GAIN_DB_MIN).map((db) => (
           <line
             key={db}
             data-gain-grid={db}
@@ -373,6 +375,7 @@ function ClipGainLineImpl({ clip, width, height, locked, music = false, onCommit
             vectorEffect="non-scaling-stroke"
           />
         ))}
+        <polyline points={line} fill="none" stroke="rgb(0 0 0 / .45)" strokeWidth={3.4} strokeLinejoin="round" />
         <polyline
           data-gain-curve
           points={line}
@@ -381,7 +384,6 @@ function ClipGainLineImpl({ clip, width, height, locked, music = false, onCommit
           strokeWidth={1.6}
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
-          style={{ filter: "drop-shadow(0 0 1px rgba(0,0,0,.6))" }}
         />
         {graph || handles ? (
           <polyline
