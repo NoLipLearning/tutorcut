@@ -553,7 +553,7 @@
   "Apply preset {name}": "Aplikovat šablonu {name}",
   "Apply speed to audio": "Aplikovat rychlost na audio",
   "Apply style {name}": "Aplikovat styl {name}",
-  "Apply to": "Aplikovat na",
+  "Apply to": "Použít na",
   "Apply to all cuts": "Aplikovat na všechny střihy",
   "Apply to clips already on the timeline": "Aplikovat na klipy již na časové ose",
   "Apply track as": "Aplikovat stopu jako...",
@@ -7417,5 +7417,9 @@
   "White hold": "Držení bílé",
   "Stretch": "Roztažení",
   "Hyperjumper Style": "Styl Hyperjumper",
-  "There is not enough free space to save this file. Free some space, or export a smaller file.": "Na uložení tohoto souboru není dost volného místa. Uvolněte místo nebo exportujte menší soubor."
+  "There is not enough free space to save this file. Free some space, or export a smaller file.": "Na uložení tohoto souboru není dost volného místa. Uvolněte místo nebo exportujte menší soubor.",
+  "Shuffle": "Zamíchat",
+  "Everything": "Vše",
+  "Person only": "Jen osoba",
+  "Background only": "Jen pozadí"
 }

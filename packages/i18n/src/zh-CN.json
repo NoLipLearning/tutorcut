@@ -553,7 +553,7 @@
   "Apply preset {name}": "应用预设 {name}",
   "Apply speed to audio": "将速度应用到音频",
   "Apply style {name}": "应用样式 {name}",
-  "Apply to": "应用到",
+  "Apply to": "应用于",
   "Apply to all cuts": "应用到所有切点",
   "Apply to clips already on the timeline": "应用到时间线上已有的片段",
   "Apply track as": "将轨道应用为",
@@ -7417,5 +7417,9 @@
   "White hold": "白场停留",
   "Stretch": "拉伸",
   "Hyperjumper Style": "Hyperjumper 风格",
-  "There is not enough free space to save this file. Free some space, or export a smaller file.": "可用空间不足，无法保存此文件。请释放一些空间，或导出更小的文件。"
+  "There is not enough free space to save this file. Free some space, or export a smaller file.": "可用空间不足，无法保存此文件。请释放一些空间，或导出更小的文件。",
+  "Shuffle": "随机变化",
+  "Everything": "全部",
+  "Person only": "仅人物",
+  "Background only": "仅背景"
 }

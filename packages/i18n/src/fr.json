@@ -7417,5 +7417,9 @@
   "White hold": "Maintien du blanc",
   "Stretch": "Étirement",
   "Hyperjumper Style": "Style Hyperjumper",
-  "There is not enough free space to save this file. Free some space, or export a smaller file.": "Il n'y a pas assez d'espace libre pour enregistrer ce fichier. Libérez de l'espace ou exportez un fichier plus petit."
+  "There is not enough free space to save this file. Free some space, or export a smaller file.": "Il n'y a pas assez d'espace libre pour enregistrer ce fichier. Libérez de l'espace ou exportez un fichier plus petit.",
+  "Shuffle": "Mélanger",
+  "Everything": "Tout",
+  "Person only": "Personne seulement",
+  "Background only": "Arrière-plan seulement"
 }

@@ -12,14 +12,9 @@ import type {
 // classic CJS bundle is loaded with importScripts and has its own top-level
 // declarations; isolating ours prevents collisions between the two scripts.
 (() => {
-const HIGH_QUALITY_MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite";
-const FAST_FALLBACK_MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
-const TASKS_VISION_BUNDLE_URL =
-  "https://unpkg.com/@mediapipe/tasks-vision@0.10.35/vision_bundle.cjs";
-const TASKS_VISION_WASM_URL =
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm";
+// All of it ships with the app (vite-plugins/person-finder.ts, public/models/person): this works without internet.
+const HIGH_QUALITY_MODEL = "models/person/selfie_multiclass_256x256.tflite";
+const FAST_FALLBACK_MODEL = "models/person/selfie_segmenter.tflite";
 const SEGMENTATION_LONG_EDGE = 384;
 const DISCONTINUITY_THRESHOLD_MS = 500;
 const MAX_STREAM_STATES = 4;
@@ -61,7 +56,7 @@ function post(message: SegmentationWorkerResponse, transfer?: Transferable[]): v
   workerScope.postMessage(message, transfer);
 }
 
-function loadVisionTasks(): {
+function loadVisionTasks(appUrl: string): {
   FilesetResolver: typeof FilesetResolverType;
   ImageSegmenter: typeof import("@mediapipe/tasks-vision").ImageSegmenter;
 } {
@@ -69,7 +64,7 @@ function loadVisionTasks(): {
   const cjsExports: Record<string, unknown> = {};
   workerScope.exports = cjsExports;
   try {
-    workerScope.importScripts(TASKS_VISION_BUNDLE_URL);
+    workerScope.importScripts(new URL("person-finder/vision_bundle.js", appUrl).href);
   } finally {
     workerScope.exports = previousExports;
   }
@@ -89,29 +84,29 @@ function loadVisionTasks(): {
   };
 }
 
-async function initialize(): Promise<void> {
+async function initialize(appUrl: string): Promise<void> {
   if (segmenter) return;
 
-  const { FilesetResolver, ImageSegmenter } = loadVisionTasks();
-  const vision = await FilesetResolver.forVisionTasks(TASKS_VISION_WASM_URL);
+  const { FilesetResolver, ImageSegmenter } = loadVisionTasks(appUrl);
+  const vision = await FilesetResolver.forVisionTasks(new URL("person-finder", appUrl).href);
   const createSegmenter = (
     modelAssetPath: string,
     delegate: "GPU" | "CPU",
   ) =>
     ImageSegmenter.createFromOptions(vision, {
-      baseOptions: { modelAssetPath, delegate },
+      baseOptions: { modelAssetPath: new URL(modelAssetPath, appUrl).href, delegate },
       runningMode: "VIDEO",
       outputCategoryMask: false,
       outputConfidenceMasks: true,
     });
 
   try {
-    segmenter = await createSegmenter(HIGH_QUALITY_MODEL_URL, "GPU");
+    segmenter = await createSegmenter(HIGH_QUALITY_MODEL, "GPU");
   } catch {
     try {
-      segmenter = await createSegmenter(FAST_FALLBACK_MODEL_URL, "GPU");
+      segmenter = await createSegmenter(FAST_FALLBACK_MODEL, "GPU");
     } catch {
-      segmenter = await createSegmenter(FAST_FALLBACK_MODEL_URL, "CPU");
+      segmenter = await createSegmenter(FAST_FALLBACK_MODEL, "CPU");
     }
   }
 
@@ -474,7 +469,7 @@ async function segmentFrame(
 workerScope.onmessage = (event): void => {
   const request = event.data;
   if (request.type === "init") {
-    void initialize()
+    void initialize(request.appUrl)
       .then(() => post({ type: "ready" }))
       .catch((error: unknown) =>
         post({

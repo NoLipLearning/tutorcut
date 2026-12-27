@@ -139,6 +139,7 @@ try {
     for (const frame of spec.frames ?? []) {
       await page.evaluate((time) => window.__openreelE2E.timeline.getState().seekTo(time), (frame + 0.01) / fps);
       await page.waitForTimeout(900);
+      await page.getByText("Updating preview").first().waitFor({ state: "hidden", timeout: 60_000 }).catch(() => undefined);
       await page.locator('canvas[aria-label^="Program frame"]').screenshot({ path: join(framesDir, `${String(frame).padStart(5, "0")}.png`) });
     }
   }

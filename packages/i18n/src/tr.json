@@ -553,7 +553,7 @@
   "Apply preset {name}": "{name} ön ayarını uygulayın",
   "Apply speed to audio": "Ses hızını ayarla",
   "Apply style {name}": "{name} stiline uygulayın",
-  "Apply to": "Uygula",
+  "Apply to": "Şuna uygula",
   "Apply to all cuts": "Tüm kesimlere uygula",
   "Apply to clips already on the timeline": "Zaman çizelgesinde zaten klipler uygulayın",
   "Apply track as": "İz'i olarak uygula",
@@ -7417,5 +7417,9 @@
   "White hold": "Beyaz bekleme",
   "Stretch": "Germe",
   "Hyperjumper Style": "Hyperjumper tarzı",
-  "There is not enough free space to save this file. Free some space, or export a smaller file.": "Bu dosyayı kaydetmek için yeterli boş alan yok. Yer açın veya daha küçük bir dosya dışa aktarın."
+  "There is not enough free space to save this file. Free some space, or export a smaller file.": "Bu dosyayı kaydetmek için yeterli boş alan yok. Yer açın veya daha küçük bir dosya dışa aktarın.",
+  "Shuffle": "Karıştır",
+  "Everything": "Her şey",
+  "Person only": "Yalnızca kişi",
+  "Background only": "Yalnızca arka plan"
 }

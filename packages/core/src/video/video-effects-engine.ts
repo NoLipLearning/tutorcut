@@ -18,6 +18,7 @@ import {
   proEffectGpuUniforms,
   type ProEffectType,
 } from "./pro-effects";
+import { applyScopedEffects, effectScope } from "./effect-scope";
 import { isTemporalEffectType } from "./temporal-effects";
 import { PRO_EFFECT_SHADER_DEFS } from "./pro-effect-shaders";
 import { isVrEffectType, isVrRuntimeLoaded, loadVrRuntime } from "./vr-runtime-loader";
@@ -685,6 +686,11 @@ export class VideoEffectsEngine {
         processingTime: performance.now() - startTime,
         gpuAccelerated: false,
       };
+    }
+
+    if (enabledEffects.some((effect) => effectScope(effect))) {
+      const scoped = await applyScopedEffects(image, enabledEffects, (input, group) => this.applyEffectsCPU(input, group));
+      return { image: scoped, processingTime: performance.now() - startTime, gpuAccelerated: false };
     }
 
     const [first, second] = enabledEffects;

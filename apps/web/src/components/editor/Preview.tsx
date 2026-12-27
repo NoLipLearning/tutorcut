@@ -101,6 +101,7 @@ import {
   planAdjustmentLayers,
   trackHasAdjustableContent,
   drawImageWithBlend,
+  effectScope,
   overlayBlendAlpha,
   type MediaItem,
   getTrackTransitionAudioFades,
@@ -318,6 +319,8 @@ const clipCssFilterOnly = (clipId: string, clip?: Partial<Pick<Clip, "keyframes"
   if (inputTransformForClip(clipId)) return null;
   // Effect masks need the processed picture as a bitmap next to the raw one, not a CSS filter on the draw.
   if (clipHasEffectMasks(clipId)) return null;
+  // Nor does an effect on the person or the background only.
+  if (getEffectsBridge().getEffects(clipId).some((effect) => effect.enabled && effectScope(effect))) return null;
   const bgEngine = getBackgroundRemovalEngine();
   if (bgEngine?.isInitialized() && bgEngine.getSettings(clipId).enabled) {
     return null;

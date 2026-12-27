@@ -7417,5 +7417,9 @@
   "White hold": "White hold",
   "Stretch": "Stretch",
   "Hyperjumper Style": "Hyperjumper Style",
-  "There is not enough free space to save this file. Free some space, or export a smaller file.": "There is not enough free space to save this file. Free some space, or export a smaller file."
+  "There is not enough free space to save this file. Free some space, or export a smaller file.": "There is not enough free space to save this file. Free some space, or export a smaller file.",
+  "Shuffle": "Shuffle",
+  "Everything": "Everything",
+  "Person only": "Person only",
+  "Background only": "Background only"
 }

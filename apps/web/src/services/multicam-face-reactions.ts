@@ -8,8 +8,8 @@ import type { ResolvedMulticamSource } from "../components/editor/inspector/mult
 
 const FACE_MODEL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
-const VISION_WASM =
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm";
+/** Shipped with the app: vite-plugins/person-finder.ts. */
+const visionWasm = () => new URL("person-finder", document.baseURI).href;
 
 function waitFor(video: HTMLVideoElement, event: "loadedmetadata" | "seeked"): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -38,7 +38,7 @@ export async function analyzeMulticamFaceReactions(
   options: { intervalMs?: number; onProgress?: (message: string) => void } = {},
 ): Promise<MulticamReactionCue[]> {
   const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
-  const fileset = await FilesetResolver.forVisionTasks(VISION_WASM);
+  const fileset = await FilesetResolver.forVisionTasks(visionWasm());
   const landmarker = await FaceLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: FACE_MODEL, delegate: "GPU" },
     runningMode: "VIDEO",

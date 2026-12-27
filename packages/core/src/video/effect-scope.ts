@@ -1,0 +1,88 @@
+/**
+ * "Apply to": an effect can cover the whole picture, only the person in it, or only what is behind them.
+ * It is stored in the effect's own settings as `onlyOn`, so copying, presets and undo carry it along.
+ */
+import type { Effect } from "../types/timeline";
+import { getPersonSegmentationEngine } from "../ai/person-segmentation-engine";
+import { isTemporalEffectType } from "./temporal-effects";
+
+export type EffectScope = "subject" | "background";
+
+/** Effects that pick other frames, remove a background or bend the whole frame have no "only on the subject" version. */
+export const canScopeEffect = (type: string): boolean =>
+  !isTemporalEffectType(type) && !["chromaKey", "ultra-key", "crop", "corner-pin", "shadow"].includes(type) && !type.startsWith("vr-");
+
+export function effectScope(effect: { readonly type: string; readonly params: Record<string, unknown> }): EffectScope | null {
+  const scope = effect.params.onlyOn;
+  return (scope === "subject" || scope === "background") && canScopeEffect(effect.type) ? scope : null;
+}
+
+type MaskSource = (image: ImageBitmap) => Promise<ImageData | null>;
+
+let clock = 0;
+/** Every frame is looked at on its own: an export that starts in the middle must cut out the same shape as a full one. */
+const findPerson: MaskSource = async (image) => {
+  const engine = getPersonSegmentationEngine();
+  if (!engine.isInitialized()) await engine.initialize();
+  clock += 60_000;
+  const result = await engine.getPersonMask(image, { streamId: "effect-scope", timestampMs: clock });
+  return result?.mask ?? null;
+};
+
+const canvasOf = (width: number, height: number) => {
+  const canvas = new OffscreenCanvas(width, height);
+  return { canvas, ctx: canvas.getContext("2d")! };
+};
+
+/** Runs `effects` in order with `apply`, keeping each scoped one inside its half of the picture. */
+export async function applyScopedEffects(
+  image: ImageBitmap,
+  effects: readonly Effect[],
+  apply: (image: ImageBitmap, effects: Effect[]) => Promise<ImageBitmap>,
+  person: MaskSource = findPerson,
+): Promise<ImageBitmap> {
+  const { width, height } = image;
+  const mask = await person(image);
+  let shape: OffscreenCanvas | null = null;
+  if (mask) {
+    const small = canvasOf(mask.width, mask.height);
+    small.ctx.putImageData(mask, 0, 0);
+    const full = canvasOf(width, height);
+    full.ctx.imageSmoothingQuality = "high";
+    full.ctx.drawImage(small.canvas, 0, 0, width, height);
+    shape = full.canvas;
+  }
+  let current = image;
+  const adopt = (next: ImageBitmap) => {
+    if (current !== image && current !== next) current.close();
+    current = next;
+  };
+  for (let i = 0; i < effects.length; ) {
+    const scope = effectScope(effects[i]);
+    let end = i + 1;
+    while (end < effects.length && effectScope(effects[end]) === scope) end++;
+    const group = effects.slice(i, end);
+    i = end;
+    if (!scope) {
+      adopt(await apply(current, group));
+      continue;
+    }
+    // Nobody in the picture: everything is background.
+    if (!shape && scope === "subject") continue;
+    const changed = await apply(current, group);
+    if (!shape) {
+      adopt(changed);
+      continue;
+    }
+    // The person is drawn over the other version of the picture, whichever of the two has the effect.
+    const { canvas, ctx } = canvasOf(width, height), cut = canvasOf(width, height);
+    ctx.drawImage(scope === "subject" ? current : changed, 0, 0);
+    cut.ctx.drawImage(scope === "subject" ? changed : current, 0, 0);
+    cut.ctx.globalCompositeOperation = "destination-in";
+    cut.ctx.drawImage(shape, 0, 0);
+    ctx.drawImage(cut.canvas, 0, 0);
+    if (changed !== current) changed.close();
+    adopt(canvas.transferToImageBitmap());
+  }
+  return current === image ? createImageBitmap(image) : current;
+}
