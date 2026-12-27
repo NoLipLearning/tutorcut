@@ -19,6 +19,8 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
   Checked: 100 mixed edits undone and redone five times over with nothing left behind, held frames that stay still
   in the preview, during playback and in the exported file, groups, chapters, and 500 clips scrolling, zooming and
   dragging smoothly (built app, no graphics card: usually 60 frames a second, slowest frames about 1/20 second).
+- The sound tools (`docs/audio.md`). Measured in finished MP3, M4A and WAV files: pitch, lowering other sound, overall
+  volume, silencing and restoring a section, each within 1 dB, with the voice starting on time in every format.
 - Every effect looks the same in the preview and in the export, while paused.
 
 ## Not checked yet

@@ -486,6 +486,8 @@ export function useKeyboardShortcuts() {
       ["editing.ungroup", () => void ungroupSelectedClips()],
       ["editing.stitch", () => stitchClips()],
       ["editing.extendFrame", () => extendFrameAtPlayhead()],
+      ["editing.silenceAudio", () => void import("../services/simple-audio").then((m) => m.silenceSelection(true))],
+      ["editing.restoreAudio", () => void import("../services/simple-audio").then((m) => m.silenceSelection(false))],
       ["editing.copyProperties", () => copyProperties()],
       ["editing.pasteProperties", () => pasteProperties()],
       ["editing.applyDefaultTransition", () => void runEdit("Apply default transition", async () => {

@@ -117,7 +117,7 @@ function audioSettings(format: string): Partial<AudioExportSettings> {
   const fmt = (AUDIO_FORMATS.has(format as AudioExportSettings["format"])
     ? format
     : "wav") as AudioExportSettings["format"];
-  return { format: fmt, sampleRate: 48000, bitDepth: 16, bitrate: 192000, channels: 2 };
+  return { format: fmt, sampleRate: 48000, bitDepth: 16, bitrate: 192, channels: 2 };
 }
 
 async function drainExport(
@@ -373,7 +373,7 @@ export function createExportJobRunner(): JobRunner {
         if (!result.success || !result.blob) {
           return { ok: false, error: result.error?.message ?? "Audio export failed" };
         }
-        const ext = (AUDIO_FORMATS.has(format as AudioExportSettings["format"]) ? format : "wav");
+        const ext = format === "aac" ? "m4a" : (AUDIO_FORMATS.has(format as AudioExportSettings["format"]) ? format : "wav");
         return await saveExportLocally(result.blob, project.name, ext, result.blob.type || AUDIO_MIME[ext]);
       }
 

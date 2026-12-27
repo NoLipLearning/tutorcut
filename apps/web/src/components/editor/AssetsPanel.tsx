@@ -70,6 +70,7 @@ import { Scissors } from "@/icons/lucide-compat";
 
 // Tab panels that most sessions never open: kept out of the editor chunk, fetched on first use.
 const WorkspaceGraphicsPanel = lazy(() => import("./WorkspaceGraphicsPanel").then((module) => ({ default: module.WorkspaceGraphicsPanel })));
+const AudioEffectTiles = lazy(() => import("./AudioEffectTiles").then((module) => ({ default: module.AudioEffectTiles })));
 const MusicLibraryPanel = lazy(() => import("./inspector/MusicLibraryPanel").then((module) => ({ default: module.MusicLibraryPanel })));
 
 const panelFallback = <div className="h-full" role="status" aria-label={translateNow("Loading panel")} />;
@@ -749,7 +750,7 @@ export const AssetsPanel: React.FC = () => {
   useEffect(() => { if (activeTab === "text" || mobileCaptionsOpen) setTextMounted(true); }, [activeTab, mobileCaptionsOpen]);
   const setActiveTabRaw = useEditorWorkspaceStore((s) => s.setSection);
   const [mediaSource, setMediaSource] = useState("project");
-  const audioSource = useEditorWorkspaceStore((s) => s.audioSource);
+  const audioSource = useEditorWorkspaceStore((s) => !simple && s.audioSource === "effects" ? "music" : s.audioSource);
   const setAudioSource = useEditorWorkspaceStore((s) => s.setAudioSource);
   const searchQuery = useProjectPanelStore((s) => s.query);
   const setSearchQuery = useProjectPanelStore((s) => s.setQuery);
@@ -1525,7 +1526,7 @@ export const AssetsPanel: React.FC = () => {
       case "settings":
         return <WorkspaceSettingsPanel />;
       case "audio":
-        return <div className="workspace-audio-panel flex flex-col h-full min-h-0"><WorkspaceTabs label="Audio sources" value={audioSource === "tts" ? "voiceover" : audioSource} onChange={setAudioSource} options={[{value:"music",label:"Music"},{value:"sfx",label:"Sound FX"},{value:"voiceover",label:"Voiceover"}]} /><div className="flex-1 min-h-0 overflow-auto" {...workspaceTabPanel("Audio sources",audioSource === "tts" ? "voiceover" : audioSource)}>{audioSource === "voiceover" ? <VoiceOverPanel /> : audioSource === "tts" ? <TextToSpeechPanel /> : <Suspense fallback={null}><MusicLibraryPanel source={audioSource === "sfx" ? "sfx" : "music"} /></Suspense>}</div><div className="workspace-audio-footer p-2.5 border-t border-border flex gap-2"><ShadcnButton variant="secondary" className="flex-1 h-8 text-xs" onClick={() => setAudioSource("voiceover")}><AudioLibraryIcon name="voiceover" className="workspace-audio-icon workspace-audio-voice-icon" />{t("Voiceover")}</ShadcnButton><ShadcnButton variant="secondary" className="flex-1 h-8 text-xs" onClick={() => setAudioSource("tts")}><AudioLibraryIcon name="speech" className="workspace-audio-icon workspace-audio-speech-icon" />{t("Text to speech")}</ShadcnButton></div></div>;
+        return <div className="workspace-audio-panel flex flex-col h-full min-h-0"><WorkspaceTabs label="Audio sources" value={audioSource === "tts" ? "voiceover" : audioSource} onChange={setAudioSource} options={[...(simple ? [{value:"effects",label:"Effects"}] : []),{value:"music",label:"Music"},{value:"sfx",label:"Sound FX"},{value:"voiceover",label:"Voiceover"}]} /><div className="flex-1 min-h-0 overflow-auto" {...workspaceTabPanel("Audio sources",audioSource === "tts" ? "voiceover" : audioSource)}>{simple && audioSource === "effects" ? <Suspense fallback={null}><AudioEffectTiles /></Suspense> : audioSource === "voiceover" ? <VoiceOverPanel /> : audioSource === "tts" ? <TextToSpeechPanel /> : <Suspense fallback={null}><MusicLibraryPanel source={audioSource === "sfx" ? "sfx" : "music"} /></Suspense>}</div><div className="workspace-audio-footer p-2.5 border-t border-border flex gap-2"><ShadcnButton variant="secondary" className="flex-1 h-8 text-xs" onClick={() => setAudioSource("voiceover")}><AudioLibraryIcon name="voiceover" className="workspace-audio-icon workspace-audio-voice-icon" />{t("Voiceover")}</ShadcnButton><ShadcnButton variant="secondary" className="flex-1 h-8 text-xs" onClick={() => setAudioSource("tts")}><AudioLibraryIcon name="speech" className="workspace-audio-icon workspace-audio-speech-icon" />{t("Text to speech")}</ShadcnButton></div></div>;
       case "graphics":
         return <Suspense fallback={null}><WorkspaceGraphicsPanel backgrounds={BACKGROUND_PRESETS} onImportBackground={handleImportBackground} generatingBackground={generatingBackground} /></Suspense>;
       case "text":

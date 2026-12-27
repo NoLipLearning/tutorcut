@@ -969,6 +969,8 @@ const InspectorPanelBody = React.memo(function InspectorPanelBody({ selectedItem
             (typeof selectedTimelineClip?.metadata?.compoundClipName === "string" ? selectedTimelineClip.metadata.compoundClipName : undefined) ??
             (clipType === "text"
               ? `Title · ${useProjectStore.getState().getTextClip(clipId)?.text ?? "Text"}`
+              : clipType === "shape" && useProjectStore.getState().getShapeClip(clipId)?.visualizer
+                ? t("Sound visualizer")
               : clipType
                 ? clipType.charAt(0).toUpperCase() + clipType.slice(1)
                 : "Clip")

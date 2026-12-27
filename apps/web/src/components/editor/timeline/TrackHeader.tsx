@@ -139,11 +139,12 @@ export const TrackHeader: React.FC<TrackHeaderProps> = React.memo(function Track
   // and Match Frame act on the targeted tracks.
   const isTargeted = useEditorWorkspaceStore((state) => state.targetedTrackIds.includes(track.id));
   const toggleTrackTargeted = useEditorWorkspaceStore((state) => state.toggleTrackTargeted);
-  const showGainLine = useTimelineStore((state) => state.gainLineTracks[track.id] === true);
+  const simpleScreen = useSimpleScreen();
+  const simple = simpleScreen && !compact;
+  const showGainLine = useTimelineStore((state) => state.gainLineTracks[track.id]) ?? simpleScreen;
   const setGainLineVisible = useTimelineStore((state) => state.setGainLineVisible);
   const showAutomationLanes = useTimelineStore((state) => state.automationLaneTracks[track.id] === true);
   const setAutomationLanesVisible = useTimelineStore((state) => state.setAutomationLanesVisible);
-  const simple = useSimpleScreen() && !compact;
   const syncLocked = isSyncLocked(track);
   const toggleSyncLock = () => void setTrackSyncLock(track.id, !syncLocked);
 

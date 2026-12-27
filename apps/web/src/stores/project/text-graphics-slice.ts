@@ -48,6 +48,7 @@ type TextGraphicsSlice = Pick<
   | "getAvailableAnimationPresets"
   | "createShapeClip"
   | "updateShapeStyle"
+  | "updateShapeVisualizer"
   | "updateShapeTransform"
   | "importSVG"
   | "getShapeClip"
@@ -407,6 +408,16 @@ export function createTextGraphicsSlice(
         recordOverlayUpdate("shape", "shapeClips", clipId, updatedClip, beforeSnapshot);
       }
       return updatedClip;
+    },
+
+    updateShapeVisualizer: (clipId, settings) => {
+      const graphicsEngine = useEngineStore.getState().getGraphicsEngine();
+      const shapeClip = graphicsEngine?.getShapeClip(clipId);
+      if (!graphicsEngine || !shapeClip?.visualizer) return null;
+      const before = cloneClipSnapshot(shapeClip);
+      const updated = graphicsEngine.updateShapeClip(clipId, { visualizer: { ...shapeClip.visualizer, ...settings } });
+      if (updated) recordOverlayUpdate("shape", "shapeClips", clipId, updated, before);
+      return updated ?? null;
     },
 
     updateShapeTransform: (clipId: string, transform: Partial<Transform>) => {

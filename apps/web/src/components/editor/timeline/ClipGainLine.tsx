@@ -18,6 +18,9 @@ import {
 import { editAudioGraph } from "../../../services/clip-audio-graph";
 import { commitClipGainPoints, clipGainPoints } from "../../../services/clip-gain-edit";
 import { dbToFraction, formatGainDb, fractionToDb } from "./clip-gain-geometry";
+import { useProjectStore } from "../../../stores/project-store";
+import { useUIStore } from "../../../stores/ui-store";
+import { useScreenStore } from "../../../stores/screen-store";
 import { useT } from "@openreel/i18n/react";
 
 /** Pixels of pointer travel before a press on the line becomes a drag instead of a click. */
@@ -67,6 +70,8 @@ interface ClipGainLineProps {
   /** Receives the finished gesture. Defaults to one undoable `audio/addAutomation`. */
   onCommit?: Commit;
 }
+
+const isSimple = () => useScreenStore.getState().mode === "simple";
 
 const defaultCommit: Commit = (clipId, points) => commitClipGainPoints(clipId, points);
 
@@ -141,6 +146,12 @@ function ClipGainLineImpl({ clip, width, height, locked, music = false, onCommit
 
   const begin = (g: Gesture, event: React.PointerEvent) => {
     gesture.current = g;
+    // The simple screen always shows the line, so pressing it also picks the clip under it.
+    if (isSimple()) {
+      const ui = useUIStore.getState();
+      const add = event.shiftKey || event.metaKey || event.ctrlKey;
+      if (!ui.getSelectedClipIds().includes(clip.id)) ui.select({ type: "clip", id: clip.id, trackId: clip.trackId }, add);
+    }
     const rect = rectOf();
     const onMove = (e: PointerEvent) => {
       const active = gesture.current;
@@ -192,11 +203,18 @@ function ClipGainLineImpl({ clip, width, height, locked, music = false, onCommit
         return;
       }
       if (active.moved) {
-        finish(draftRef.current ?? active.start);
+        const next = draftRef.current ?? active.start;
+        // On the simple screen a line without points is the clip's volume.
+        if (!latest.current.stored.length && isSimple()) {
+          void useProjectStore.getState().executeAction({ id: crypto.randomUUID(), timestamp: Date.now(), type: "audio/setVolume",
+            params: { clipId: latest.current.clip.id, volume: next[0].value } }).finally(() => setDraft(null));
+          return;
+        }
+        finish(next);
         return;
       }
-      // A plain click on the line adds a point where it was pressed.
-      if (!box) return;
+      // A plain click on the line adds a point where it was pressed; on the simple screen, a double-click does.
+      if (!box || isSimple()) return;
       const t = timeAt(e.clientX, box);
       finish(insertAutomationPoint(latest.current.stored, t, valueOnCurve(vertices, t)));
     };
@@ -219,6 +237,14 @@ function ClipGainLineImpl({ clip, width, height, locked, music = false, onCommit
 
   const swallow = (event: React.SyntheticEvent) => {
     event.stopPropagation();
+  };
+
+  const addPoint = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    const box = rectOf();
+    if (!box || locked || !isSimple()) return;
+    const t = timeAt(event.clientX, box);
+    finish(insertAutomationPoint(latest.current.stored, t, valueOnCurve(vertices, t)));
   };
 
   /** A press on a locked track goes through the same action so the user sees the engine's own refusal. */
@@ -371,7 +397,7 @@ function ClipGainLineImpl({ clip, width, height, locked, music = false, onCommit
             onPointerLeave={() => !gesture.current && setTip(null)}
             onMouseDown={swallow}
             onClick={swallow}
-            onDoubleClick={swallow}
+            onDoubleClick={addPoint}
           />
         ) : vertices.slice(0, -1).map((a, segment) => {
           const b = vertices[segment + 1];
@@ -392,7 +418,7 @@ function ClipGainLineImpl({ clip, width, height, locked, music = false, onCommit
               onPointerLeave={() => !gesture.current && setTip(null)}
               onMouseDown={swallow}
               onClick={swallow}
-              onDoubleClick={swallow}
+              onDoubleClick={addPoint}
             />
           );
         })}

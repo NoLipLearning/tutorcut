@@ -81,6 +81,7 @@ import { exportRenderTime, frameStartTime } from "../video/frame-time";
 import { addStageTime, resetStageProfile, stageProfileSnapshot } from "../video/frame-stage-profile";
 import { isolateStem, planStems } from "./stem-export";
 import { prepareVisualizers } from "../audio/visualizer";
+import { createAudioFileWriter } from "./audio-file-writer";
 import { resolveWebCodecsExportLimits } from "./webcodecs-limits";
 import { checkBrowserExportCapability, getVideoExportValidationError, getMissingExportMedia } from "./browser-capabilities";
 import {
@@ -907,6 +908,11 @@ export class ExportEngine {
 
     try {
       yield this.createProgress("preparing", 0, 1, 0, 0);
+      if (!isDolbyFormat(fullSettings.format) && fullSettings.channels <= 2) {
+        const blob = yield* this.writeAudioFile(project, fullSettings, timelineDuration, this.abortController.signal);
+        yield this.createProgress("complete", 1, 1, 1, blob.size);
+        return this.audioResult(project, blob, timelineDuration);
+      }
       let audioBuffer = await this.renderTimelineAudio(project, 0, undefined, fullSettings);
       if (this.abortController?.signal.aborted) throw this.createError("CANCELLED", "Export cancelled by user", "rendering");
 
@@ -935,26 +941,12 @@ export class ExportEngine {
       } else if (isDolbyFormat(fullSettings.format)) {
         blob = await this.encodeDolbyAudioBlob(audioBuffer, fullSettings, this.abortController?.signal);
       } else {
-        // Use MediaBunny for other formats
-        blob = await this.encodeAudioWithMediaBunny(audioBuffer, fullSettings);
+        throw this.createError("INVALID_SETTINGS", `${fullSettings.format.toUpperCase()} is stereo. Choose a stereo layout.`, "encoding");
       }
 
       if (this.abortController?.signal.aborted) throw this.createError("CANCELLED", "Export cancelled by user", "encoding");
       yield this.createProgress("complete", 1, 1, 1, blob.size);
-
-      return {
-        success: true,
-        blob,
-        stats: {
-          duration: Date.now() - this.currentExport!.startTime,
-          framesRendered: 1,
-          averageSpeed: 1,
-          fileSize: blob.size,
-          averageBitrate: (blob.size * 8) / timelineDuration,
-          ...(this.loudnessReport ? { loudness: this.loudnessReport } : {}),
-          sourceMedia: proxyExportReport(project),
-        },
-      };
+      return this.audioResult(project, blob, timelineDuration);
     } catch (error) {
       if (error && typeof error === "object" && "code" in error) {
         return { success: false, error: error as ExportError };
@@ -1561,7 +1553,7 @@ export class ExportEngine {
 
   private async encodeTimelineAudioToBackend(
     project: Project,
-    backend: EncoderBackend,
+    backend: Pick<EncoderBackend, "addAudioBuffer">,
     audioSettings: AudioExportSettings,
     rangeStart = 0,
     rangeDuration = this.calculateTimelineDuration(project.timeline),
@@ -1696,61 +1688,52 @@ export class ExportEngine {
     }
   }
 
-  private async encodeAudioWithMediaBunny(
-    buffer: AudioBuffer,
-    settings: AudioExportSettings,
-  ): Promise<Blob> {
-    const {
-      Output,
-      BufferTarget,
-      Mp3OutputFormat,
-      AudioSampleSource,
-      AudioSample,
-      getFirstEncodableAudioCodec,
-    } = this.mediabunny!;
-    let outputFormat;
-    switch (settings.format) {
-      case "mp3":
-        outputFormat = new Mp3OutputFormat();
-        break;
-      case "aac":
-      case "flac":
-      case "ogg":
-      default:
-        return this.encodeWav(buffer, settings);
+  private audioResult(project: Project, blob: Blob, seconds: number): ExportResult {
+    return {
+      success: true,
+      blob,
+      stats: {
+        duration: Date.now() - this.currentExport!.startTime,
+        framesRendered: 1,
+        averageSpeed: 1,
+        fileSize: blob.size,
+        averageBitrate: (blob.size * 8) / seconds,
+        ...(this.loudnessReport ? { loudness: this.loudnessReport } : {}),
+        sourceMedia: proxyExportReport(project),
+      },
+    };
+  }
+
+  /** Mixes and writes the sound a piece at a time, with the same mix the video export uses. */
+  private async *writeAudioFile(project: Project, settings: AudioExportSettings, seconds: number, signal: AbortSignal): AsyncGenerator<ExportProgress, Blob> {
+    if (!project.timeline.tracks.some((track) => !track.muted && trackHasAudioItems(project, track.id))) {
+      throw this.createError("AUDIO_ENCODE_FAILED", "No audio to export", "rendering");
     }
-
-    const target = new BufferTarget();
-    const output = new Output({ format: outputFormat, target });
-
-    const audioCodec = await getFirstEncodableAudioCodec(
-      outputFormat.getSupportedAudioCodecs(),
-    );
-
-    const audioSource = new AudioSampleSource({
-      codec: audioCodec || "mp3",
-      bitrate: settings.bitrate * 1000,
-    });
-
-    output.addAudioTrack(audioSource);
-    await output.start();
-    const audioSamples = AudioSample.fromAudioBuffer(buffer, 0);
-    for (const sample of audioSamples) {
-      await audioSource.add(sample);
-      sample.close();
+    const writer = await createAudioFileWriter(this.mediabunny, settings);
+    let written = 0;
+    let finished = false;
+    try {
+      let settled = false;
+      const work = this.encodeTimelineAudioToBackend(project, {
+        addAudioBuffer: async (buffer) => {
+          await writer.addAudioBuffer(buffer);
+          written += buffer.duration;
+        },
+      }, settings, 0, seconds, signal).finally(() => { settled = true; });
+      work.catch(() => undefined);
+      while (!settled) {
+        await Promise.race([work, new Promise((resolve) => setTimeout(resolve, 250))]);
+        yield this.createProgress("encoding", Math.min(0.99, written / seconds), 1, 0, 0);
+      }
+      await work;
+      let blob = await writer.finish();
+      finished = true;
+      if (settings.format === "wav" && settings.bwf?.enabled) blob = await this.embedBwf(blob, project, settings, settings.channels);
+      if (signal.aborted) throw this.createError("CANCELLED", "Export cancelled by user", "encoding");
+      return blob;
+    } finally {
+      if (!finished) await writer.cancel();
     }
-
-    audioSource.close();
-    await output.finalize();
-
-    const resultBuffer = target.buffer;
-    if (!resultBuffer) {
-      throw new Error("Audio encoding failed");
-    }
-
-    return new Blob([resultBuffer], {
-      type: this.getAudioMimeType(settings.format),
-    });
   }
 
   /**
@@ -1869,26 +1852,6 @@ export class ExportEngine {
   private writeString(view: DataView, offset: number, str: string): void {
     for (let i = 0; i < str.length; i++) {
       view.setUint8(offset + i, str.charCodeAt(i));
-    }
-  }
-
-  private getAudioMimeType(format: AudioExportSettings["format"]): string {
-    switch (format) {
-      case "mp3":
-        return "audio/mpeg";
-      case "wav":
-        return "audio/wav";
-      case "aac":
-        return "audio/aac";
-      case "flac":
-        return "audio/flac";
-      case "ogg":
-        return "audio/ogg";
-      case "ac3":
-      case "eac3":
-        return dolbyMimeType(format);
-      default:
-        return "audio/mpeg";
     }
   }
 

@@ -24,7 +24,7 @@ export interface ExportRunnerState {
   complete: boolean;
 }
 
-type ExportContainer = "mp4" | "webm" | "mov" | "mxf" | "mkv" | "wav" | "ac3" | "ec3";
+type ExportContainer = "mp4" | "webm" | "mov" | "mxf" | "mkv" | "mp3" | "m4a" | "wav" | "ac3" | "ec3";
 export type ExportDeliveryMode = "download" | "file";
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -33,6 +33,8 @@ const MIME_BY_EXT: Record<string, string> = {
   mov: "video/quicktime",
   mxf: "application/mxf",
   mkv: "video/x-matroska",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
   wav: "audio/wav",
   ac3: "audio/ac3",
   ec3: "audio/eac3",
@@ -685,7 +687,7 @@ export function useExportRunner(options: ExportRunnerOptions): UseExportRunner {
         // The WAV path and any WebCodecs export (streamToFile) mux directly to
         // disk through the fs bridge. The native ffmpeg video path writes the
         // file itself via __openreelExportPath, so it gets the no-op stub below.
-        if (ext === "wav" || ext === "ac3" || ext === "ec3" || opts?.streamToFile === true) {
+        if (MIME_BY_EXT[ext]?.startsWith("audio/") || opts?.streamToFile === true) {
           const handleId = await window.openreel.fs.openWrite(chosen);
           let cursor = 0;
           return {

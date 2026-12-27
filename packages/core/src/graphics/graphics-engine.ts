@@ -286,6 +286,7 @@ export class GraphicsEngine {
       blendMode?: import("../video/types").BlendMode;
       blendOpacity?: number;
       emphasisAnimation?: EmphasisAnimation;
+      visualizer?: ShapeClip["visualizer"];
     },
   ): ShapeClip | undefined {
     const existing = this.shapeClips.get(id);
@@ -293,6 +294,7 @@ export class GraphicsEngine {
 
     const updatedClip: ShapeClip = {
       ...existing,
+      ...(updates.visualizer ? { visualizer: updates.visualizer } : {}),
       startTime: updates.startTime ?? existing.startTime,
       duration: updates.duration ?? existing.duration,
       transform: updates.transform

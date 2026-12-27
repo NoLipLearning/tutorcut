@@ -292,6 +292,8 @@ export function ClipContextMenu({
         {item(t("Stitch"), "editing.stitch", () => stitchClips(clip.id), editingDisabled || selectedCount < 2)}
         {item(t("Extend Frame"), "editing.extendFrame", () => extendFrameAtPlayhead(clip.id), editingDisabled || isAudio || !isPlayheadOnClip)}
         {isVideoWithAudio && <ContextMenuItem disabled={editingDisabled} onSelect={() => void handleSeparateAudio()}>{t("Separate Audio and Video")}</ContextMenuItem>}
+        {(isAudio || isVideoWithAudio) && item(t("Silence Audio"), "editing.silenceAudio", command("editing.silenceAudio"), editingDisabled)}
+        {(isAudio || isVideoWithAudio) && item(t("Restore Audio"), "editing.restoreAudio", command("editing.restoreAudio"), editingDisabled)}
         {(isVideo || isAudio) && <ContextMenuItem disabled={editingDisabled} onSelect={run(command("editing.speedDuration"))}>{t("Clip Speed…")}</ContextMenuItem>}
         <ContextMenuSeparator />
         {item(t("Group"), "editing.group", command("editing.group"), editingDisabled || (selectedCount < 2 && nested))}

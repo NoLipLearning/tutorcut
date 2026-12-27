@@ -717,6 +717,26 @@ const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
     enabled: true,
   },
   {
+    id: "editing.silenceAudio",
+    name: "Silence Audio",
+    description: "Silence the marked section, or the selected clip",
+    category: "editing",
+    defaultKey: "alt+shift+s",
+    currentKey: "alt+shift+s",
+    action: "editing.silenceAudio",
+    enabled: true,
+  },
+  {
+    id: "editing.restoreAudio",
+    name: "Restore Audio",
+    description: "Bring back the sound of a silenced section",
+    category: "editing",
+    defaultKey: "alt+shift+r",
+    currentKey: "alt+shift+r",
+    action: "editing.restoreAudio",
+    enabled: true,
+  },
+  {
     id: "editing.extendFrame",
     name: "Extend Frame",
     description: "Hold the frame at the playhead for a second",
@@ -1169,6 +1189,10 @@ const PRESETS: ShortcutPreset[] = [
       "editing.insert": "f9",
       "editing.overwrite": "f10",
       "editing.extendFrame": "shift+e",
+      "editing.silenceAudio": IS_MAC ? "alt+s" : "shift+s",
+      "editing.restoreAudio": IS_MAC ? "alt+r" : "shift+r",
+      "timeline.stretchTool": "alt+shift+r",
+      "view.toggleScopes": "alt+shift+s",
       "editing.rippleDelete": "cmd+delete",
       "editing.duplicate": "cmd+d",
       "editing.group": "cmd+g",
@@ -1448,7 +1472,7 @@ class KeyboardShortcutsManager {
 
   private findMatchingShortcut(e: KeyboardEvent): ShortcutDefinition | null {
     for (const shortcut of this.shortcuts.values()) {
-      if (!shortcut.enabled) continue;
+      if (!shortcut.enabled || !shortcut.currentKey) continue;
 
       if (eventMatchesCombo(e, shortcut.currentKey)) return shortcut;
     }

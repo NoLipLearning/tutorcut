@@ -536,6 +536,8 @@ export interface ProjectState {
     style?: Partial<ShapeStyle>,
     geometry?: ShapePathGeometry,
   ) => ShapeClip | null;
+  /** Changes how a sound visualizer draws and what it listens to. */
+  updateShapeVisualizer: (clipId: string, settings: Partial<NonNullable<ShapeClip["visualizer"]>>) => ShapeClip | null;
   updateShapeStyle: (
     clipId: string,
     style: Partial<ShapeStyle>,
