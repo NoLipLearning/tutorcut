@@ -7556,5 +7556,22 @@
   "Variables": "Proměnné",
   "You changed this scene by hand in its layers. Starting over brings back the ready-made one and these simple controls.": "Tuto scénu jste ručně změnili v jejích vrstvách. Začít znovu vrátí hotovou scénu i tyto jednoduché ovladače.",
   "Zoom angle": "Úhel záběru",
-  "{count} layers selected": "Vybrané vrstvy: {count}"
+  "{count} layers selected": "Vybrané vrstvy: {count}",
+  "Sound looks": "Vzhledy zvuku",
+  "Sped Up": "Zrychlené",
+  "Slowed": "Zpomalené",
+  "Blown Out": "Přebuzené",
+  "Far Away": "Z dálky",
+  "Faster, with the pitch rising": "Rychlejší, s vyšším tónem",
+  "Slower and lower, in a big room": "Pomalejší a hlubší, ve velké místnosti",
+  "Heavy bass pushed hard into the limit": "Silné basy dotlačené až na hranici",
+  "Low and muffled, for just before a drop": "Tiché a tlumené, těsně před dropem",
+  "Flick through these": "Rychle prolistovat",
+  "A new one every {count} frames": "Nový každých {count} snímků",
+  "Quick pictures": "Rychlé obrázky",
+  "Choose two or more pictures or clips first.": "Nejprve vyberte dva nebo více obrázků či klipů.",
+  "Type Streak": "Šmouha písma",
+  "Glow Type": "Zářící písmo",
+  "Word Swarm": "Roj slov",
+  "Blink Card": "Blikající karta"
 }

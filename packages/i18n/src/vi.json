@@ -7556,5 +7556,22 @@
   "Variables": "Biến",
   "You changed this scene by hand in its layers. Starting over brings back the ready-made one and these simple controls.": "Bạn đã tự chỉnh cảnh này trong các lớp của nó. Bắt đầu lại sẽ khôi phục cảnh có sẵn và các điều khiển đơn giản này.",
   "Zoom angle": "Góc thu phóng",
-  "{count} layers selected": "Đã chọn {count} lớp"
+  "{count} layers selected": "Đã chọn {count} lớp",
+  "Sound looks": "Kiểu âm thanh",
+  "Sped Up": "Tăng tốc",
+  "Slowed": "Làm chậm",
+  "Blown Out": "Vỡ tiếng",
+  "Far Away": "Xa xăm",
+  "Faster, with the pitch rising": "Nhanh hơn, cao độ tăng lên",
+  "Slower and lower, in a big room": "Chậm và trầm hơn, trong phòng lớn",
+  "Heavy bass pushed hard into the limit": "Âm trầm mạnh, đẩy tới giới hạn",
+  "Low and muffled, for just before a drop": "Nhỏ và đục, dùng ngay trước đoạn cao trào",
+  "Flick through these": "Lướt nhanh qua các mục này",
+  "A new one every {count} frames": "Đổi mới sau mỗi {count} khung hình",
+  "Quick pictures": "Ảnh lướt nhanh",
+  "Choose two or more pictures or clips first.": "Hãy chọn từ hai ảnh hoặc clip trở lên trước.",
+  "Type Streak": "Vệt chữ",
+  "Glow Type": "Chữ phát sáng",
+  "Word Swarm": "Bầy chữ",
+  "Blink Card": "Thẻ nhấp nháy"
 }

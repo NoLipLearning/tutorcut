@@ -7556,5 +7556,22 @@
   "Variables": "Değişkenler",
   "You changed this scene by hand in its layers. Starting over brings back the ready-made one and these simple controls.": "Bu sahneyi katmanlarında elle değiştirdiniz. Baştan başlamak hazır sahneyi ve bu basit denetimleri geri getirir.",
   "Zoom angle": "Görüş açısı",
-  "{count} layers selected": "{count} katman seçildi"
+  "{count} layers selected": "{count} katman seçildi",
+  "Sound looks": "Ses stilleri",
+  "Sped Up": "Hızlandırılmış",
+  "Slowed": "Yavaşlatılmış",
+  "Blown Out": "Patlamış",
+  "Far Away": "Uzaktan",
+  "Faster, with the pitch rising": "Daha hızlı, perdesi yükselir",
+  "Slower and lower, in a big room": "Daha yavaş ve pes, büyük bir odada",
+  "Heavy bass pushed hard into the limit": "Sınıra kadar zorlanan ağır bas",
+  "Low and muffled, for just before a drop": "Kısık ve boğuk, drop öncesi için",
+  "Flick through these": "Bunları hızla geçir",
+  "A new one every {count} frames": "Her {count} karede bir yenisi",
+  "Quick pictures": "Hızlı resimler",
+  "Choose two or more pictures or clips first.": "Önce iki veya daha fazla resim ya da klip seçin.",
+  "Type Streak": "Yazı izi",
+  "Glow Type": "Parlayan yazı",
+  "Word Swarm": "Kelime sürüsü",
+  "Blink Card": "Yanıp sönen kart"
 }

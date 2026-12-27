@@ -7556,5 +7556,22 @@
   "Variables": "Variables",
   "You changed this scene by hand in its layers. Starting over brings back the ready-made one and these simple controls.": "You changed this scene by hand in its layers. Starting over brings back the ready-made one and these simple controls.",
   "Zoom angle": "Zoom angle",
-  "{count} layers selected": "{count} layers selected"
+  "{count} layers selected": "{count} layers selected",
+  "Sound looks": "Sound looks",
+  "Sped Up": "Sped Up",
+  "Slowed": "Slowed",
+  "Blown Out": "Blown Out",
+  "Far Away": "Far Away",
+  "Faster, with the pitch rising": "Faster, with the pitch rising",
+  "Slower and lower, in a big room": "Slower and lower, in a big room",
+  "Heavy bass pushed hard into the limit": "Heavy bass pushed hard into the limit",
+  "Low and muffled, for just before a drop": "Low and muffled, for just before a drop",
+  "Flick through these": "Flick through these",
+  "A new one every {count} frames": "A new one every {count} frames",
+  "Quick pictures": "Quick pictures",
+  "Choose two or more pictures or clips first.": "Choose two or more pictures or clips first.",
+  "Type Streak": "Type Streak",
+  "Glow Type": "Glow Type",
+  "Word Swarm": "Word Swarm",
+  "Blink Card": "Blink Card"
 }

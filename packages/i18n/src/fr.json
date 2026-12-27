@@ -7556,5 +7556,22 @@
   "Variables": "Variables",
   "You changed this scene by hand in its layers. Starting over brings back the ready-made one and these simple controls.": "Vous avez modifié cette scène à la main dans ses calques. Recommencer rétablit la scène toute faite et ces réglages simples.",
   "Zoom angle": "Angle de vue",
-  "{count} layers selected": "{count} calques sélectionnés"
+  "{count} layers selected": "{count} calques sélectionnés",
+  "Sound looks": "Styles de son",
+  "Sped Up": "Accéléré",
+  "Slowed": "Ralenti",
+  "Blown Out": "Saturé",
+  "Far Away": "Lointain",
+  "Faster, with the pitch rising": "Plus rapide, avec un ton plus aigu",
+  "Slower and lower, in a big room": "Plus lent et plus grave, dans une grande salle",
+  "Heavy bass pushed hard into the limit": "Basses lourdes poussées à la limite",
+  "Low and muffled, for just before a drop": "Faible et étouffé, juste avant un drop",
+  "Flick through these": "Faire défiler rapidement",
+  "A new one every {count} frames": "Un nouveau toutes les {count} images",
+  "Quick pictures": "Images rapides",
+  "Choose two or more pictures or clips first.": "Choisissez d’abord au moins deux images ou clips.",
+  "Type Streak": "Traînée de texte",
+  "Glow Type": "Texte lumineux",
+  "Word Swarm": "Nuée de mots",
+  "Blink Card": "Carte clignotante"
 }

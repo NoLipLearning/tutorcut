@@ -33,6 +33,7 @@ import {
 } from "./pro-effects-extra";
 import {
   applyHyperEffect,
+  resolveQuickChanges,
   HYPER_EFFECT_SPECS,
   HYPER_EFFECT_TYPES,
   HYPER_TIME_DRIVEN,
@@ -1511,6 +1512,10 @@ export function applyProEffect(
   height: number,
 ): boolean {
   if (!isProEffectType(type)) return false;
+  if (type === "hyper-quick") {
+    const look = resolveQuickChanges({ type, params: { ...params } });
+    return look.type === type || applyProEffect(look.type, look.params, data, width, height);
+  }
   const p = resolveProEffectParams(type, params);
   if (isHyperEffectType(type)) {
     applyHyperEffect(type, p, data, width, height);
@@ -1824,13 +1829,13 @@ export function withProEffectTime<
   return effects.map((e) => {
     if (!TIME_DRIVEN_PRO_EFFECTS.includes(e.type)) return e;
     const offset = e.params.time;
-    return {
+    return resolveQuickChanges({
       ...e,
       params: {
         ...e.params,
         time: (typeof offset === "number" && Number.isFinite(offset) ? offset : 0) + t,
       },
-    };
+    });
   });
 }
 
