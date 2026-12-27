@@ -44,7 +44,7 @@ const STATUS_LABEL: Record<ExportJobStatus, string> = {
   completed: "Done",
   failed: "Failed",
   cancelled: "Cancelled",
-  interrupted: "Interrupted",
+  interrupted: "Stopped",
 };
 
 const STATUS_TONE: Record<ExportJobStatus, string> = {
@@ -191,7 +191,12 @@ function JobRow({ job, queuedIndex, queuedCount }: { job: ExportJob; queuedIndex
             <X size={13} />
           </IconButton>
         )}
-        {(job.status === "failed" || job.status === "cancelled" || job.status === "interrupted") && (
+        {(job.status === "interrupted" || (job.status === "failed" && job.resumable)) && (
+          <Button type="button" size="sm" className="h-6 px-2 text-[11px]" onClick={() => store.resume(job.id)}>
+            {t("Continue")}
+          </Button>
+        )}
+        {(job.status === "cancelled" || (job.status === "failed" && !job.resumable)) && (
           <IconButton label={t("Retry {outputName}", { outputName: job.outputName })} onClick={() => store.retry(job.id)}>
             <RotateCcw size={13} />
           </IconButton>

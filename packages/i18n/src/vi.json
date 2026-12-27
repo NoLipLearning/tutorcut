@@ -7300,5 +7300,8 @@
   "The clip changed. Scan it again before applying zooms.": "Đoạn phim đã thay đổi. Hãy quét lại trước khi áp dụng thu phóng.",
   "Built on OpenReel Video by Augustus Otu and contributors.": "Được xây dựng trên OpenReel Video của Augustus Otu và những người đóng góp.",
   "View OpenReel": "Xem OpenReel",
-  "Voice-over takes appear here.": "Các bản thu lồng tiếng sẽ xuất hiện ở đây."
+  "Voice-over takes appear here.": "Các bản thu lồng tiếng sẽ xuất hiện ở đây.",
+  "Checking the finished video...": "Đang kiểm tra video đã hoàn tất...",
+  "Your export was cut off": "Quá trình xuất đã bị gián đoạn",
+  "Press Continue in the export queue to finish it.": "Nhấn Tiếp tục trong hàng đợi xuất để hoàn tất."
 }

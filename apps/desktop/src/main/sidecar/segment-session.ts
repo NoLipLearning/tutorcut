@@ -19,6 +19,8 @@ export interface SegmentSessionOptions {
   segments: readonly SessionSegment[];
   /** Private scratch directory; the session removes it in `dispose`. */
   dir: string;
+  /** Segments an earlier, interrupted run of the same export already finished: they are kept, not rendered again. */
+  finished?: readonly number[];
 }
 
 /**
@@ -26,7 +28,8 @@ export interface SegmentSessionOptions {
  * proof that every segment holds exactly the frames it was given, and the final lossless join with the audio.
  */
 export class SegmentSession {
-  private nextIndex = 0;
+  /** Segments nobody works on yet, in timeline order. */
+  private pending: SessionSegment[];
   private readonly completed = new Map<number, number>();
   private readonly progress = new Map<number, number>();
   private joined = false;
@@ -44,6 +47,11 @@ export class SegmentSession {
     if (expected !== opts.args.totalFrames) {
       throw new Error(`The segments cover ${expected} of ${opts.args.totalFrames} frames.`);
     }
+    for (const index of opts.finished ?? []) {
+      const segment = opts.segments[index];
+      if (segment) this.completed.set(index, segment.endFrame - segment.startFrame);
+    }
+    this.pending = opts.segments.filter((segment) => !this.completed.has(segment.index));
   }
 
   get segments(): readonly SessionSegment[] {
@@ -75,7 +83,19 @@ export class SegmentSession {
   /** The next segment nobody has taken, in timeline order, or null when all are handed out. */
   take(): SessionSegment | null {
     if (this.cancelled) return null;
-    return this.opts.segments[this.nextIndex++] ?? null;
+    return this.pending.shift() ?? null;
+  }
+
+  /** Hand a segment out again after the worker that had it stopped. */
+  putBack(index: number): void {
+    const segment = this.opts.segments[index];
+    if (!segment || this.completed.has(index) || this.pending.includes(segment)) return;
+    this.progress.delete(index);
+    this.pending = [...this.pending, segment].sort((a, b) => a.index - b.index);
+  }
+
+  get remaining(): number {
+    return this.opts.segments.length - this.completed.size;
   }
 
   reportProgress(index: number, frames: number): void {

@@ -63,3 +63,14 @@ effect history). Visual-only edits (transform, colour, masks) do not invalidate.
 Hashes are never memoised by object identity because the project is edited in
 place. Used by exports (including the two-pass loudness target), "Analyze
 timeline" and clip loudness measurement.
+
+## Long exports that survive a crash (desktop)
+
+An export of two minutes or more is rendered in short pieces, kept in `unfinished-exports/<job>` inside the app's data
+folder until the video is finished. If the app closes or crashes, the queue opens with a **Continue** button that renders
+only what is missing. A render worker that dies is replaced (up to three times) without stopping the export. The video
+is built beside its destination as `<name>.unfinished.mp4` and gets its real name only once it is complete and checked.
+Cancelling deletes the pieces; pieces nobody continued are removed after 14 days.
+
+`apps/desktop/test/crash-electron.test.ts` force-closes the built app three times during one export and checks that the
+result matches an uninterrupted export frame for frame.

@@ -534,6 +534,7 @@ export async function startExport(wc: WebContents, args: ExportStartArgs): Promi
   // No audio to wait for: the segment's encoder starts at once.
   if (entry.segment) {
     segmentRun?.jobIds.add(jobId);
+    segmentRun?.segmentJobs.set(entry.segment.index, jobId);
     startNativeExportJob(jobId, entry);
   }
   return { jobId, ...(exportArgs.rawYuv420 ? { rawYuv420: true } : {}) };

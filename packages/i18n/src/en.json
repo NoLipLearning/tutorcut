@@ -7300,5 +7300,8 @@
   "The clip changed. Scan it again before applying zooms.": "The clip changed. Scan it again before applying zooms.",
   "Built on OpenReel Video by Augustus Otu and contributors.": "Built on OpenReel Video by Augustus Otu and contributors.",
   "View OpenReel": "View OpenReel",
-  "Voice-over takes appear here.": "Voice-over takes appear here."
+  "Voice-over takes appear here.": "Voice-over takes appear here.",
+  "Checking the finished video...": "Checking the finished video...",
+  "Your export was cut off": "Your export was cut off",
+  "Press Continue in the export queue to finish it.": "Press Continue in the export queue to finish it."
 }

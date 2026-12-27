@@ -2,12 +2,13 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
-import { BrowserWindow, type WebContents } from "electron";
+import { app, BrowserWindow, type WebContents } from "electron";
 import { CHANNELS } from "../../shared/ipc-contract";
 import { APP_INDEX } from "../protocol";
 import { installNavigationGuard } from "../nav-guard";
 import { getVerifiedEncoders, isHardwareEncoder } from "../sidecar/encoder-probe";
 import { SegmentSession, type SessionSegment } from "../sidecar/segment-session";
+import { UnfinishedExport, unfinishedKey } from "../sidecar/unfinished-exports";
 import { appTempDir, newTempPathReady, releaseTemp } from "../temp-dir";
 import { acquirePowerHold, releasePowerHold } from "../power";
 import { cancelExport, isChaptersMetadata, resolveExportArgs, type ExportStartArgs } from "./export";
@@ -34,7 +35,12 @@ export interface SegmentStartArgs {
   segments: Array<{ index: number; startFrame: number; endFrame: number }>;
   /** Segments rendered at once; the audio window is extra. */
   workers: number;
+  /** Keep finished segments on disk under the job id, and start from the ones an interrupted run left there. */
+  resumable?: boolean;
 }
+
+/** Where the finished pieces of resumable exports live. */
+export const unfinishedRoot = (): string => path.join(app.getPath("userData"), "unfinished-exports");
 
 export type SegmentEvent =
   | { sessionId: string; type: "progress"; framesDone: number; totalFrames: number; phase: string }
@@ -50,7 +56,15 @@ interface Live {
   settled: boolean;
   lastEmit: number;
   assembling: boolean;
+  kept: UnfinishedExport | null;
+  /** The segment each worker window is on, by webContents id. */
+  taken: Map<number, number>;
+  /** Worker windows replaced after a crash. */
+  replaced: number;
 }
+
+/** A worker that keeps crashing is a real problem, not bad luck: stop after this many replacements. */
+const MAX_REPLACED_WORKERS = 3;
 
 const live = new Map<string, Live>();
 
@@ -91,7 +105,8 @@ function closeWindows(entry: Live): void {
   entry.windows.clear();
 }
 
-async function teardown(sessionId: string, entry: Live): Promise<void> {
+/** `keep` leaves the finished pieces of a resumable export for the next try. */
+async function teardown(sessionId: string, entry: Live, keep: boolean): Promise<void> {
   segmentRuns.delete(sessionId);
   live.delete(sessionId);
   releasePowerHold(sessionId);
@@ -103,6 +118,8 @@ async function teardown(sessionId: string, entry: Live): Promise<void> {
   } catch {
     /* already closed */
   }
+  await entry.kept?.settled();
+  if (entry.kept && keep) return;
   await releaseTemp(entry.run.session.argsFor(entry.run.session.segments[0]).audioWavPath).catch(() => false);
   await entry.run.session.dispose();
 }
@@ -114,7 +131,43 @@ function fail(sessionId: string, message: string): void {
   entry.audio.rejectFinished(new Error(message));
   entry.audio.finished.catch(() => undefined);
   emit(entry, { sessionId, type: "error", message });
-  void cancelSegmentJobs(sessionId).finally(() => teardown(sessionId, entry));
+  void cancelSegmentJobs(sessionId).finally(() => teardown(sessionId, entry, true));
+}
+
+function addWorker(sessionId: string, entry: Live, role: "video" | "audio"): void {
+  const win = createWorkerWindow(sessionId, role);
+  entry.windows.add(win);
+  const id = win.webContents.id;
+  win.webContents.once("render-process-gone", () => void replaceWorker(sessionId, entry, win, id, role));
+}
+
+/** A worker window died (usually out of memory or a graphics driver reset): its piece goes to a new one. */
+async function replaceWorker(sessionId: string, entry: Live, win: BrowserWindow, id: number, role: "video" | "audio"): Promise<void> {
+  if (entry.settled) return;
+  if (++entry.replaced > MAX_REPLACED_WORKERS) {
+    fail(sessionId, "An export worker stopped unexpectedly.");
+    return;
+  }
+  console.warn(`[export] an export worker (${role}) stopped; starting another one`);
+  entry.windows.delete(win);
+  if (!win.isDestroyed()) win.destroy();
+  if (role === "audio") {
+    await entry.audio.queue.catch(() => undefined);
+    await entry.audio.handle?.close().catch(() => undefined);
+    entry.audio.handle = null;
+    entry.audio.queue = Promise.resolve();
+  } else {
+    const index = entry.taken.get(id);
+    entry.taken.delete(id);
+    if (index !== undefined) {
+      // The dead worker's encoder must be gone before another one writes the same file.
+      const jobId = entry.run.segmentJobs.get(index);
+      if (jobId) await cancelExport({ jobId }).catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      entry.run.session.putBack(index);
+    }
+  }
+  if (!entry.settled) addWorker(sessionId, entry, role);
 }
 
 /** Stop the encoders of every segment of the session that are still running. */
@@ -135,7 +188,7 @@ async function maybeAssemble(sessionId: string, entry: Live): Promise<void> {
     if (entry.settled) return;
     entry.settled = true;
     emit(entry, { sessionId, type: "done", encoder: entry.encoder, workers: entry.args.workers });
-    await teardown(sessionId, entry);
+    await teardown(sessionId, entry, false);
   } catch (error) {
     entry.assembling = false;
     fail(sessionId, error instanceof Error ? error.message : String(error));
@@ -147,8 +200,12 @@ export async function startSegmentExport(editor: WebContents, args: SegmentStart
   let workers = Math.max(1, Math.min(8, Math.floor(args.workers)));
   const sessionId = randomUUID();
   const encoders = await getVerifiedEncoders();
-  const audioWavPath = await newTempPathReady(`openreel-segaudio-${sessionId}`, "wav");
-  const dir = await fs.mkdtemp(path.join(appTempDir(), `openreel-segments-${sessionId}-`));
+  // Everything that decides what the pieces look like; only the place of the final file may differ between tries.
+  const kept = args.resumable
+    ? await UnfinishedExport.open(unfinishedRoot(), args.jobId, unfinishedKey({ app: app.getVersion(), settings: args.settings, start: { ...args.start, outputPath: "" }, segments: args.segments, encoders: [...encoders].sort() }))
+    : null;
+  const audioWavPath = kept?.audioPath ?? (await newTempPathReady(`openreel-segaudio-${sessionId}`, "wav"));
+  const dir = kept?.dir ?? (await fs.mkdtemp(path.join(appTempDir(), `openreel-segments-${sessionId}-`)));
   let session: SegmentSession;
   let encoder: string;
   try {
@@ -167,7 +224,7 @@ export async function startSegmentExport(editor: WebContents, args: SegmentStart
     // Hardware encoders share a few engines: more than two sessions at once stop helping.
     if (isHardwareEncoder(encoder)) workers = Math.min(workers, 2);
     const segments: SessionSegment[] = args.segments.map((segment) => ({ index: segment.index, startFrame: segment.startFrame, endFrame: segment.endFrame }));
-    session = new SegmentSession({ args: resolved, segments, dir });
+    session = new SegmentSession({ args: resolved, segments, dir, finished: kept?.finishedSegments });
   } catch (error) {
     await releaseTemp(audioWavPath).catch(() => false);
     await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
@@ -185,6 +242,7 @@ export async function startSegmentExport(editor: WebContents, args: SegmentStart
     editor,
     session,
     jobIds: new Set(),
+    segmentJobs: new Map(),
     progress: (index, frame) => {
       session.reportProgress(index, frame);
       const entry = live.get(sessionId);
@@ -197,6 +255,7 @@ export async function startSegmentExport(editor: WebContents, args: SegmentStart
     finished: (index, frames) => {
       session.complete(index, frames);
       const entry = live.get(sessionId);
+      void entry?.kept?.recordSegment(index, session.segmentPath(index));
       if (entry) void maybeAssemble(sessionId, entry);
     },
     fail: (message) => fail(sessionId, message),
@@ -210,6 +269,9 @@ export async function startSegmentExport(editor: WebContents, args: SegmentStart
     settled: false,
     lastEmit: 0,
     assembling: false,
+    kept,
+    taken: new Map(),
+    replaced: 0,
   };
   segmentRuns.set(sessionId, run);
   live.set(sessionId, entry);
@@ -218,29 +280,31 @@ export async function startSegmentExport(editor: WebContents, args: SegmentStart
     const current = live.get(sessionId);
     if (current && !current.settled) {
       current.settled = true;
-      void cancelSegmentJobs(sessionId).finally(() => teardown(sessionId, current));
+      void cancelSegmentJobs(sessionId).finally(() => teardown(sessionId, current, true));
     }
   });
-  for (let i = 0; i < Math.min(workers, args.segments.length); i++) entry.windows.add(createWorkerWindow(sessionId, "video"));
-  entry.windows.add(createWorkerWindow(sessionId, "audio"));
-  for (const win of entry.windows) {
-    win.webContents.once("render-process-gone", () => fail(sessionId, "An export worker stopped unexpectedly."));
-  }
+  for (let i = 0; i < Math.min(workers, session.remaining); i++) addWorker(sessionId, entry, "video");
+  if (kept?.audioFinished) entry.audio.resolveFinished();
+  else addWorker(sessionId, entry, "audio");
+  if (kept && session.framesDone > 0) emit(entry, { sessionId, type: "progress", framesDone: session.framesDone, totalFrames: session.totalFrames, phase: "Rendering segments" });
+  // Every piece was already there: only the join was missing.
+  void maybeAssemble(sessionId, entry);
   return { sessionId, encoder };
 }
 
-export async function cancelSegmentExport(args: { sessionId: string }): Promise<void> {
+export async function cancelSegmentExport(args: { sessionId: string; keep?: boolean }): Promise<void> {
   const entry = live.get(args.sessionId);
   if (!entry || entry.settled) return;
   entry.settled = true;
   entry.audio.rejectFinished(new Error("Export cancelled"));
   entry.audio.finished.catch(() => undefined);
   await cancelSegmentJobs(args.sessionId);
-  await teardown(args.sessionId, entry);
+  await teardown(args.sessionId, entry, args.keep ?? false);
 }
 
+/** The app is closing: stop, but keep what is finished so the export can continue next time. */
 export function cancelAllSegmentExports(): void {
-  for (const sessionId of [...live.keys()]) void cancelSegmentExport({ sessionId });
+  for (const sessionId of [...live.keys()]) void cancelSegmentExport({ sessionId, keep: true });
 }
 
 /** What a worker window needs to start: the job to load, the settings, and its role is in its URL. */
@@ -250,9 +314,13 @@ export function segmentWorkerInit(args: { sessionId: string }): { jobId: string;
   return { jobId: entry.args.jobId, settings: entry.args.settings, totalFrames: entry.run.session.totalFrames, frameRate: entry.args.start.frameRate };
 }
 
-export function segmentWorkerNext(args: { sessionId: string }): SessionSegment | null {
+export function segmentWorkerNext(args: { sessionId: string }, senderId: number): SessionSegment | null {
   const entry = live.get(args.sessionId);
-  return entry && !entry.settled ? entry.run.session.take() : null;
+  if (!entry || entry.settled) return null;
+  const segment = entry.run.session.take();
+  if (segment) entry.taken.set(senderId, segment.index);
+  else entry.taken.delete(senderId);
+  return segment;
 }
 
 export async function segmentAudioChunk(args: { sessionId: string; chunk: ArrayBuffer; position: number }): Promise<void> {
@@ -274,6 +342,7 @@ export async function segmentAudioFinish(args: { sessionId: string }): Promise<v
   await audio.queue;
   await audio.handle?.close();
   audio.handle = null;
+  await entry.kept?.recordAudio();
   audio.resolveFinished();
   // The audio window is done; drop it while the last segments finish.
   void maybeAssemble(args.sessionId, entry);

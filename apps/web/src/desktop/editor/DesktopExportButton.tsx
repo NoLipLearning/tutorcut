@@ -4,7 +4,7 @@ import type { VideoExportSettings } from "@openreel/core";
 import { desktopExportRequiresNativeEncoder, encoderChoiceForcesNative, setEncoderBackendFactory, WebCodecsBackend, webCodecsEncoderOptions } from "@openreel/core";
 import { useUIStore } from "../../stores/ui-store";
 import { useProjectStore } from "../../stores/project-store";
-import { addDialogExportToQueue, isExportQueueBusy } from "../../stores/export-queue-store";
+import { addDialogExportToQueue, canResumeExport, isExportQueueBusy, startResumableExport } from "../../stores/export-queue-store";
 import { getUseExportPreviews } from "../../services/export-queue/export-queue-activity";
 import { deriveSourceExportMatch } from "../../services/export-source-match";
 import {
@@ -104,6 +104,29 @@ export function DesktopExportButton({ compact = false }: { compact?: boolean } =
 
       try {
         const ext = extForFormat(settings.format, settings.codec);
+        const needsUpscaling =
+          settings.width > project.settings.width ||
+          settings.height > project.settings.height;
+
+        const exportSettings: VideoExportSettings = {
+          ...(settings as VideoExportSettings),
+          upscaling:
+            settings.upscaling?.enabled && needsUpscaling
+              ? settings.upscaling
+              : undefined,
+        };
+
+        // A long export is rendered in pieces that are kept on disk, so a crash or a power cut costs seconds, not hours.
+        const range = settings.range;
+        if (canResumeExport(exportSettings, range ? range.endTime - range.startTime : project.timeline.duration)) {
+          const destination = await window.openreel!.fs.showSaveDialog({
+            defaultPath: exportFilename(project.name, ext),
+            filters: [{ name: "Media file", extensions: [ext] }],
+          });
+          if (destination) startResumableExport(exportSettings, destination);
+          return;
+        }
+
         const useWebCodecs = shouldUseWebCodecs(settings);
         const writable = await showSavePicker(
           exportFilename(project.name, ext),
@@ -112,18 +135,6 @@ export function DesktopExportButton({ compact = false }: { compact?: boolean } =
         );
 
         beginExport();
-
-        const needsUpscaling =
-          settings.width > project.settings.width ||
-          settings.height > project.settings.height;
-
-        const exportSettings: Partial<VideoExportSettings> = {
-          ...settings,
-          upscaling:
-            settings.upscaling?.enabled && needsUpscaling
-              ? settings.upscaling
-              : undefined,
-        };
 
         if (useWebCodecs) {
           const videoCodec = settings.codec === "h265" ? "hevc" : "avc";

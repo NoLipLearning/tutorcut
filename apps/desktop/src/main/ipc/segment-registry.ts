@@ -12,6 +12,8 @@ export interface SegmentRun {
   readonly session: SegmentSession;
   /** Export jobs (one per segment) started for this session. */
   readonly jobIds: Set<string>;
+  /** The export job that encodes each segment, by segment index. */
+  readonly segmentJobs: Map<number, string>;
   /** Frames the segment's encoder has written so far. */
   progress(index: number, frame: number): void;
   /** The segment's encode ended; throws when it did not hold exactly its frames. */

@@ -7300,5 +7300,8 @@
   "The clip changed. Scan it again before applying zooms.": "Le plan a changé. Relancez l’analyse avant d’appliquer les zooms.",
   "Built on OpenReel Video by Augustus Otu and contributors.": "Basé sur OpenReel Video par Augustus Otu et ses contributeurs.",
   "View OpenReel": "Voir OpenReel",
-  "Voice-over takes appear here.": "Les prises de voix off apparaissent ici."
+  "Voice-over takes appear here.": "Les prises de voix off apparaissent ici.",
+  "Checking the finished video...": "Vérification de la vidéo terminée...",
+  "Your export was cut off": "Votre export a été interrompu",
+  "Press Continue in the export queue to finish it.": "Appuyez sur Continuer dans la file d'export pour le terminer."
 }

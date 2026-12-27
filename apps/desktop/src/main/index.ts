@@ -34,6 +34,7 @@ import {
   segmentWorkerInit,
   segmentWorkerNext,
   startSegmentExport,
+  unfinishedRoot,
 } from "./ipc/segment-export";
 import { encodeDolbyAudio } from "./ipc/dolby-audio";
 import {
@@ -44,6 +45,8 @@ import {
   startAuroraSequenceSession,
 } from "./ipc/aurora";
 import { probeGopTypes, probeSource } from "./sidecar/probe-source";
+import { discardUnfinished, sweepUnfinished } from "./sidecar/unfinished-exports";
+import { discardOutput, finishOutput, prepareOutput } from "./ipc/export-output";
 import { checkFinishedFile } from "./sidecar/check-finished-file";
 import { freeBytesFor } from "./project-manager/runner";
 import { probeAudioSource } from "./sidecar/smart-audio";
@@ -473,9 +476,9 @@ app.whenReady().then(async () => {
   handle(CHANNELS.exportEncodeDolbyAudio, encodeDolbyAudioArgsSchema, encodeDolbyAudio);
   handle(CHANNELS.exportCancel, z.object({ jobId: z.string() }), cancelExport);
   ipcMain.handle(CHANNELS.exportSegmentsStart, (e, raw) => startSegmentExport(e.sender, raw));
-  handle(CHANNELS.exportSegmentsCancel, z.object({ sessionId: z.string() }), cancelSegmentExport);
+  handle(CHANNELS.exportSegmentsCancel, z.object({ sessionId: z.string(), keep: z.boolean().optional() }), cancelSegmentExport);
   handle(CHANNELS.exportSegmentsInit, z.object({ sessionId: z.string() }), segmentWorkerInit);
-  handle(CHANNELS.exportSegmentsNext, z.object({ sessionId: z.string() }), segmentWorkerNext);
+  handle(CHANNELS.exportSegmentsNext, z.object({ sessionId: z.string() }), (args, event) => segmentWorkerNext(args, event.sender.id));
   handle(
     CHANNELS.exportSegmentsAudioChunk,
     z.object({ sessionId: z.string(), chunk: z.instanceof(ArrayBuffer), position: z.number().int().nonnegative() }),
@@ -483,6 +486,14 @@ app.whenReady().then(async () => {
   );
   handle(CHANNELS.exportSegmentsAudioFinish, z.object({ sessionId: z.string() }), segmentAudioFinish);
   handle(CHANNELS.exportSegmentsFail, z.object({ sessionId: z.string(), message: z.string() }), segmentWorkerFail);
+  handle(CHANNELS.exportPrepareOutput, z.object({ destination: z.string().min(1).optional(), fileName: z.string().min(1) }), (args) =>
+    prepareOutput(args, app.getPath("videos")),
+  );
+  handle(CHANNELS.exportFinishOutput, z.object({ destination: z.string().min(1) }), finishOutput);
+  handle(CHANNELS.exportDiscard, z.object({ jobId: z.string(), destination: z.string().optional() }), async ({ jobId, destination }) => {
+    await discardUnfinished(unfinishedRoot(), jobId);
+    if (destination) await discardOutput(destination);
+  });
   handle(
     CHANNELS.exportCheckFile,
     z.object({ path: z.string().min(1), durationSeconds: z.number().nonnegative(), audioSeconds: z.number().nonnegative(), frameRate: z.number().positive() }),
@@ -592,6 +603,7 @@ app.whenReady().then(async () => {
   setTimeout(() => startWatchFolders(), 1500);
   // Drop temp files left by crashed sessions; never blocks startup.
   void sweepStaleTemp().catch(() => undefined);
+  void sweepUnfinished(unfinishedRoot()).catch(() => undefined);
   startMcpServer().catch((error) =>
     reportError({
       type: "mcp-start-failed",

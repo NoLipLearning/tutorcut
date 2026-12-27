@@ -7300,5 +7300,8 @@
   "The clip changed. Scan it again before applying zooms.": "Klip değişti. Yakınlaştırmaları uygulamadan önce tekrar tarayın.",
   "Built on OpenReel Video by Augustus Otu and contributors.": "Augustus Otu ve katkıda bulunanların OpenReel Video projesi üzerine kuruludur.",
   "View OpenReel": "OpenReel'i görüntüle",
-  "Voice-over takes appear here.": "Seslendirme kayıtları burada görünür."
+  "Voice-over takes appear here.": "Seslendirme kayıtları burada görünür.",
+  "Checking the finished video...": "Tamamlanan video denetleniyor...",
+  "Your export was cut off": "Dışa aktarma yarıda kesildi",
+  "Press Continue in the export queue to finish it.": "Bitirmek için dışa aktarma kuyruğunda Devam'a basın."
 }

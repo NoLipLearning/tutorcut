@@ -104,20 +104,45 @@ const webCodecsFactoryFor = (settings: VideoExportSettings, clamp: boolean, enco
 const usesNativeEncoder = (settings: VideoExportSettings): boolean =>
   desktopExportRequiresNativeEncoder(settings) || settings.encodeMode === "smallest" || settings.codec === "av1" || encoderChoiceForcesNative(settings.encoderChoice, settings.codec);
 
-async function runParallelIfPossible(job: ExportJob, project: Project, settings: VideoExportSettings, ext: string, hooks: RunJobHooks): Promise<RunJobResult | null> {
-  const fs = window.openreel!.fs;
+/** Where a desktop job writes, and how the finished file gets its real name. */
+interface DesktopOutput {
+  readonly path: string;
+  finish(): Promise<ExportJobOutput>;
+  discard(): Promise<void>;
+}
+
+async function openDesktopOutput(job: ExportJob, ext: string, hooks: RunJobHooks): Promise<DesktopOutput> {
+  const { fs, export: bridge } = window.openreel!;
+  if ((job.destination || job.toVideosFolder) && bridge?.prepareOutput && bridge.finishOutput) {
+    const { destination, workPath } = await bridge.prepareOutput({ destination: job.destination, fileName: job.outputName });
+    hooks.onDestination?.(destination);
+    return {
+      path: workPath,
+      finish: async () => {
+        const done = await bridge.finishOutput!(destination);
+        return { filename: job.outputName, bytes: done.bytes, storage: "disk", path: done.path };
+      },
+      // The working file is overwritten by the next try, and removed with the job.
+      discard: async () => undefined,
+    };
+  }
   const path = await fs.tempFilePath(ext, true);
+  return {
+    path,
+    finish: async () => ({ filename: job.outputName, bytes: 0, storage: "disk", path }),
+    discard: async () => { await fs.releaseTemp?.(path).catch(() => undefined); },
+  };
+}
+
+async function runParallelIfPossible(job: ExportJob, project: Project, settings: VideoExportSettings, output: DesktopOutput, hooks: RunJobHooks): Promise<RunJobResult | null> {
   try {
-    const result = await tryParallelSegmentExport({ job, project, settings, outputPath: path, hooks });
-    if (!result) {
-      await fs.releaseTemp?.(path).catch(() => undefined);
-      return null;
-    }
+    const result = await tryParallelSegmentExport({ job, project, settings, outputPath: output.path, hooks });
+    if (!result) return null;
     hooks.onProgress(0.99, "Checking the finished video");
-    await checkFinishedPath(path, project, settings);
-    return { output: { filename: job.outputName, bytes: 0, storage: "disk", path }, framesFromCache: 0, cacheFramesAvailable: false };
+    await checkFinishedPath(output.path, project, settings);
+    return { output: await output.finish(), framesFromCache: 0, cacheFramesAvailable: false };
   } catch (error) {
-    await fs.releaseTemp?.(path).catch(() => undefined);
+    await output.discard();
     if (error instanceof ParallelExportCancelled) throw new ExportJobCancelled();
     throw error;
   }
@@ -134,6 +159,8 @@ const yieldToMain = (): Promise<void> => {
 export interface RunJobHooks {
   onProgress(progress01: number, phase: string): void;
   isCancelled(): boolean;
+  /** Desktop: the file this job writes, once it is known. */
+  onDestination?(path: string): void;
 }
 
 /**
@@ -164,7 +191,9 @@ async function runExportJobWith(engine: ExportEngine, job: ExportJob, project: P
   };
 
   // Room for the finished video, plus the pieces and their join when it is rendered in segments.
-  await assertRoomForExport(project, settings, { scratchCopies: desktop && usesNativeEncoder(settings) ? 3 : 1, inBrowserStorage: true });
+  const output = desktop ? await openDesktopOutput(job, ext, hooks) : null;
+  const inPieces = desktop && (usesNativeEncoder(settings) || job.resumable === true);
+  await assertRoomForExport(project, settings, { path: output?.path, scratchCopies: inPieces ? 2 : 0, inBrowserStorage: true });
   checkCancelled();
   await engine.initialize();
   checkCancelled();
@@ -181,13 +210,13 @@ async function runExportJobWith(engine: ExportEngine, job: ExportJob, project: P
   // preview. While they point at the snapshot, live playback and edits would
   // render and edit the wrong state, so the editor is locked until they are restored.
   let lockedPlayback = false;
-  const source = job.usePreviews ? renderCacheService.createExportFrameSource(project, settings) : null;
+  const source = job.usePreviews && !job.resumable ? renderCacheService.createExportFrameSource(project, settings) : null;
   const frameSource: ExportFrameSource | undefined = source ?? undefined;
 
   // Desktop: render the timeline in parallel segments in hidden worker windows when it is safe. Frames taken from the
   // preview cache, or an encode that is not the native one, keep the serial path (so parallel and serial agree).
-  if (desktop && !frameSource && usesNativeEncoder(settings)) {
-    const parallel = await runParallelIfPossible(job, project, settings, ext, hooks);
+  if (output && !frameSource && inPieces) {
+    const parallel = await runParallelIfPossible(job, project, settings, output, hooks);
     if (parallel) return parallel;
     checkCancelled();
   }
@@ -197,9 +226,8 @@ async function runExportJobWith(engine: ExportEngine, job: ExportJob, project: P
   let discard: () => Promise<void>;
   let restoreFactory: (() => void) | null = null;
 
-  if (desktop) {
-    const fs = window.openreel!.fs;
-    const path = await fs.tempFilePath(ext, true);
+  if (output) {
+    const { path } = output;
     const native = usesNativeEncoder(settings);
     (window as { __openreelExportPath?: string }).__openreelExportPath = path;
     if (native) {
@@ -212,11 +240,9 @@ async function runExportJobWith(engine: ExportEngine, job: ExportJob, project: P
     restoreFactory = () => setEncoderBackendFactory(() => new NativeFFmpegBackend(() => path));
     finish = async () => {
       await checkFinishedPath(path, project, settings);
-      return { filename: job.outputName, bytes: 0, storage: "disk", path };
+      return output.finish();
     };
-    discard = async () => {
-      await fs.releaseTemp?.(path).catch(() => undefined);
-    };
+    discard = () => output.discard();
   } else {
     const sink = await createBrowserOutputSink(job.id, ext, mimeForExt(ext));
     writable = sink.writable;
@@ -291,8 +317,8 @@ async function runExportJobWith(engine: ExportEngine, job: ExportJob, project: P
       await yieldToMain();
     }
     hooks.onProgress(0.99, "Checking the finished video");
-    const output = await finish();
-    return { output, framesFromCache, cacheFramesAvailable: Boolean(frameSource), ...(smartRender ? { smartRender } : {}), ...(sourceMedia ? { sourceMedia } : {}) };
+    const finished = await finish();
+    return { output: finished, framesFromCache, cacheFramesAvailable: Boolean(frameSource), ...(smartRender ? { smartRender } : {}), ...(sourceMedia ? { sourceMedia } : {}) };
   } catch (error) {
     await writable.abort().catch(() => undefined);
     await discard();

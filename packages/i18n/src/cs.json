@@ -7300,5 +7300,8 @@
   "The clip changed. Scan it again before applying zooms.": "Klip se změnil. Před použitím přiblížení ho znovu analyzujte.",
   "Built on OpenReel Video by Augustus Otu and contributors.": "Postaveno na OpenReel Video od Augustuse Otu a přispěvatelů.",
   "View OpenReel": "Zobrazit OpenReel",
-  "Voice-over takes appear here.": "Zde se zobrazí nahrávky komentáře."
+  "Voice-over takes appear here.": "Zde se zobrazí nahrávky komentáře.",
+  "Checking the finished video...": "Kontrola hotového videa...",
+  "Your export was cut off": "Export byl přerušen",
+  "Press Continue in the export queue to finish it.": "Dokončete ho tlačítkem Pokračovat ve frontě exportu."
 }
