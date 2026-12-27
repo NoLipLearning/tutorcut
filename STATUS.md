@@ -1,0 +1,29 @@
+# Status
+
+Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus the TutorCut changes.
+
+## Checked and working
+
+- The web app builds and opens in Chrome.
+- Importing an MP4 and an MP3, adding a title, and exporting: the exported MP4 has picture, title and sound.
+- The automatic tests for the editor, the engine, the desktop app and the smaller packages.
+
+## Not checked yet
+
+- The desktop app on Windows and on Mac.
+- A real phone video, long projects, and large 4K files.
+- The long browser test suite (about 3 hours). It is started by hand from Actions > CI.
+- Exports with a real graphics card. The export above used software graphics.
+
+## Known gaps
+
+- **Needs internet the first time:** the fallback video converter, face and background tools, noise removal
+  and speech-to-text download their parts from the web (unpkg, jsDelivr, Hugging Face).
+- **Share and Collaborate** still point at OpenReel's servers. Do not use them for private videos.
+  They will be hidden or replaced.
+- **Too busy:** the screen still shows every OpenReel panel. The simpler layout is a later step.
+- **Logo and icon** are still OpenReel's shape.
+- **After Effects-style engine:** present in the code, with no window to use it yet.
+- **Desktop FFmpeg** is downloaded from an OpenReel release and is a GPL build. This matters if
+  installers are ever shared.
+- There are no installers or automatic updates yet.

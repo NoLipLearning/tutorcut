@@ -4,7 +4,7 @@ type Poster = (message: JsonRpcMessage) => Promise<unknown>;
 const tools: McpToolDef[] = [
   {
     name: "search_editor_tools",
-    description: "Search all OpenReel tools by words. Returns ranked names, summaries and safety flags. Search an exact name for its full inputSchema. Use offset to page. Empty query browses all.",
+    description: "Search all TutorCut tools by words. Returns ranked names, summaries and safety flags. Search an exact name for its full inputSchema. Use offset to page. Empty query browses all.",
     inputSchema: {
       type: "object", properties: { query: { type: "string", maxLength: 200 }, offset: { type: "integer", minimum: 0 } },
       required: ["query"], additionalProperties: false,
@@ -13,7 +13,7 @@ const tools: McpToolDef[] = [
   },
   {
     name: "run_editor_tool",
-    description: "Call one OpenReel tool by exact name with argumentsJson containing a JSON object matching its inputSchema. This can edit, delete, import or export. Respect the user's scope and the tool's safety flags.",
+    description: "Call one TutorCut tool by exact name with argumentsJson containing a JSON object matching its inputSchema. This can edit, delete, import or export. Respect the user's scope and the tool's safety flags.",
     inputSchema: {
       type: "object", properties: { name: { type: "string" }, argumentsJson: { type: "string" } },
       required: ["name", "argumentsJson"], additionalProperties: false,

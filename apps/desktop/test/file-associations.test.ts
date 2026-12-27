@@ -34,7 +34,7 @@ describe("file associations in electron-builder.yml", () => {
   it("declares the .oreel type for macOS Launch Services", () => {
     const declarations = config.mac.extendInfo.UTExportedTypeDeclarations as Array<Record<string, unknown>>;
     expect(declarations).toHaveLength(1);
-    expect(declarations[0].UTTypeIdentifier).toBe("video.openreel.project");
+    expect(declarations[0].UTTypeIdentifier).toBe("com.noliplearning.tutorcut.project");
     expect((declarations[0].UTTypeTagSpecification as Record<string, string[]>)["public.filename-extension"]).toEqual(["oreel"]);
   });
 });

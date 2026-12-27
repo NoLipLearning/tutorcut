@@ -78,7 +78,7 @@ describe("ConnectModel", () => {
 
   it("has no hosted option and shows Anthropic's recommended default", async () => {
     renderModel();
-    expect(screen.queryByText(/OpenReel AI/)).toBeNull();
+    expect(screen.queryByText(/TutorCut AI/)).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /Anthropic/ }));
     const model = screen.getByRole("combobox", { name: "Model" });
     expect(model).toHaveValue("claude-sonnet-5-5");

@@ -1,5 +1,5 @@
 import { Button } from "@openreel/ui";
-import { Circle, Film, Mic, Plus } from "lucide-react";
+import { Film, Mic, Plus } from "lucide-react";
 import { isVoiceOverMediaName } from "../../services/voiceover/voiceover-logic";
 import type { MediaItem } from "@openreel/core";
 import { useT } from "@openreel/i18n/react";
@@ -32,13 +32,11 @@ function takeLabel(name: string): string {
 
 export function RecordingsPanel({
   items,
-  onRecord,
   onVoiceOver,
   onAddToTimeline,
   onOpenInSource,
 }: {
   items: readonly MediaItem[];
-  onRecord: () => void;
   onVoiceOver: () => void;
   onAddToTimeline: (item: MediaItem) => void;
   onOpenInSource: (item: MediaItem) => void;
@@ -50,10 +48,6 @@ export function RecordingsPanel({
       <div className="grid gap-1.5 p-2.5">
         <Button variant="secondary" className="h-[30px] w-full gap-1.5 text-[13px]" onClick={onVoiceOver}>
           <Mic size={14} aria-hidden /> {t("Record voice-over")}
-        </Button>
-        <Button variant="secondary" className="h-[30px] w-full gap-1.5 text-[13px]" onClick={onRecord}>
-          <Circle size={12} className="fill-red-500 text-red-500" aria-hidden />
-          {t("Record screen or camera")}
         </Button>
       </div>
       {takes.length ? (
@@ -90,7 +84,7 @@ export function RecordingsPanel({
         <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 pb-8 text-center text-[12px] text-fg-muted">
           <Film size={20} aria-hidden />
           <strong className="text-fg-2">{t("No recordings yet")}</strong>
-          <span>{t("Voice-over, screen and camera takes appear here.")}</span>
+          <span>{t("Voice-over takes appear here.")}</span>
         </div>
       )}
     </div>

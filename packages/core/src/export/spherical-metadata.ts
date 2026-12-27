@@ -96,7 +96,7 @@ export function buildSphericalBoxes(vr: VrProperties): { st3d: Uint8Array; sv3d:
   st3dPayload[4] = STEREO_MODE[vr.layout];
   const st3d = makeBox("st3d", st3dPayload);
 
-  const svhd = makeBox("svhd", new Uint8Array(4), encoder.encode("OpenReel\0"));
+  const svhd = makeBox("svhd", new Uint8Array(4), encoder.encode("TutorCut\0"));
   const prhdPayload = new Uint8Array(16); // version/flags + yaw, pitch, roll (signed 16.16 fixed point degrees)
   const pv = view(prhdPayload);
   const initial = vr.initialView;
@@ -131,7 +131,7 @@ export function buildSphericalV1Xml(vr: VrProperties, frame?: { readonly width: 
     '<rdf:SphericalVideo xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:GSpherical="http://ns.google.com/videos/1.0/spherical/">',
     "<GSpherical:Spherical>true</GSpherical:Spherical>",
     "<GSpherical:Stitched>true</GSpherical:Stitched>",
-    "<GSpherical:StitchingSoftware>OpenReel</GSpherical:StitchingSoftware>",
+    "<GSpherical:StitchingSoftware>TutorCut</GSpherical:StitchingSoftware>",
     "<GSpherical:ProjectionType>equirectangular</GSpherical:ProjectionType>",
   ];
   const stereo = V1_STEREO[vr.layout];

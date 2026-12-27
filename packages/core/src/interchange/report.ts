@@ -306,9 +306,9 @@ export function formatItems(
     for (const t of videoTracks) {
       for (const tr of t.transitions) {
         if (tr.type === "morphCut") {
-          out.push(item("approximated", "Transition", `Morph Cut at frame ${tr.startFrame} is written by name ("Morph Cut") ${format === "otio" ? "and as a cross dissolve for readers that do not know it" : "and imports into Premiere as its own Morph Cut"}; OpenReel's analysis is not exported, so the other editor analyses the cut itself (a cross dissolve until it has).`, { trackName: label(t) }));
+          out.push(item("approximated", "Transition", `Morph Cut at frame ${tr.startFrame} is written by name ("Morph Cut") ${format === "otio" ? "and as a cross dissolve for readers that do not know it" : "and imports into Premiere as its own Morph Cut"}; TutorCut's analysis is not exported, so the other editor analyses the cut itself (a cross dissolve until it has).`, { trackName: label(t) }));
         } else if (tr.type && tr.settingsLost) {
-          out.push(item("approximated", "Transition", `${transitionLabel(tr)} at frame ${tr.startFrame} is written by name; its settings (direction, border, feather, ...) ${format === "otio" ? "stay in OpenReel's own metadata and are restored when this file is imported back" : "are not carried, the other editor applies its own defaults"}.`, { trackName: label(t) }));
+          out.push(item("approximated", "Transition", `${transitionLabel(tr)} at frame ${tr.startFrame} is written by name; its settings (direction, border, feather, ...) ${format === "otio" ? "stay in TutorCut's own metadata and are restored when this file is imported back" : "are not carried, the other editor applies its own defaults"}.`, { trackName: label(t) }));
         }
       }
     }
@@ -393,7 +393,7 @@ export function formatItems(
       }
       perClip(t, (c) =>
         c.opacity !== 1 || c.volume !== 1
-          ? item("approximated", "Opacity / level", "Opacity and audio level are stored in OpenReel metadata; other tools ignore them.")
+          ? item("approximated", "Opacity / level", "Opacity and audio level are stored in TutorCut metadata; other tools ignore them.")
           : null,
       );
     }

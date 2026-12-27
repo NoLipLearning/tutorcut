@@ -7,7 +7,8 @@ import { DOCS_URL, ISSUES_URL } from "./about-links";
 import { useT } from "@openreel/i18n/react";
 
 export { DOCS_URL, ISSUES_URL };
-const LICENSE_URL = "https://github.com/Augani/openreel-video/blob/main/LICENSE";
+const OPENREEL_URL = "https://github.com/Augani/openreel-video";
+const LICENSE_URL = "https://github.com/NoLipLearning/tutorcut/blob/main/LICENSE";
 
 function runtimeLabel(): string {
   return typeof window !== "undefined" && window.openreel?.platform === "desktop" ? "Desktop app" : "Browser";
@@ -42,7 +43,7 @@ export function AboutDialog({ open, onOpenChange }: AboutDialogProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm" data-testid="about-dialog">
         <DialogHeader>
-          <DialogTitle>{t("About OpenReel")}</DialogTitle>
+          <DialogTitle>{t("About TutorCut")}</DialogTitle>
           <DialogDescription>{t("An open source video editor for the browser and desktop.")}</DialogDescription>
         </DialogHeader>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[12px]">
@@ -57,6 +58,12 @@ export function AboutDialog({ open, onOpenChange }: AboutDialogProps) {
             </a>
           </dd>
         </dl>
+        <p className="text-[12px] text-fg-muted">
+          {t("Built on OpenReel Video by Augustus Otu and contributors.")}{" "}
+          <a className="underline underline-offset-2 hover:text-accent" href={OPENREEL_URL} target="_blank" rel="noopener noreferrer">
+            {t("View OpenReel")}
+          </a>
+        </p>
         <div className="flex flex-wrap gap-2 pt-1">
           {link(DOCS_URL, "Documentation")}
           {link(ISSUES_URL, "Report an issue")}

@@ -4,7 +4,7 @@ import { AgentConnectCard } from "./AgentConnectCard";
 import { claudeCodeCommand, clientConfigJson, connectionLabel } from "./mcp-connect";
 import { useSettingsStore } from "../../../stores/settings-store";
 
-const SHIM = "/Applications/OpenReel.app/Contents/Resources/app.asar.unpacked/dist/mcp-shim/index.js";
+const SHIM = "/Applications/TutorCut.app/Contents/Resources/app.asar.unpacked/dist/mcp-shim/index.js";
 
 function installBridge(overrides: Record<string, unknown> = {}) {
   const writeText = vi.fn().mockResolvedValue(undefined);

@@ -1,2 +1,2 @@
-export const DOCS_URL = "https://github.com/Augani/openreel-video#readme";
-export const ISSUES_URL = "https://github.com/Augani/openreel-video/issues";
+export const DOCS_URL = "https://github.com/NoLipLearning/tutorcut#readme";
+export const ISSUES_URL = "https://github.com/NoLipLearning/tutorcut/issues";

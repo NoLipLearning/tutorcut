@@ -1,13 +1,13 @@
-# Connecting an agent to OpenReel (MCP)
+# Connecting an agent to TutorCut (MCP)
 
-The OpenReel desktop app runs a local [Model Context Protocol](https://modelcontextprotocol.io) server. Any MCP client can create projects, import media, edit, and export through the desktop tool catalog. The app does not need an editor window in front, or even visible.
+The TutorCut desktop app runs a local [Model Context Protocol](https://modelcontextprotocol.io) server. Any MCP client can create projects, import media, edit, and export through the desktop tool catalog. The app does not need an editor window in front, or even visible.
 
 Everything below is also in the app: **Settings → MCP** has live copy buttons, a live tool count and a connection indicator, and first-run onboarding offers the same steps as a "Connect an agent" card.
 
 ## How it works
 
 ```
-MCP client  --stdio-->  openreel-mcp shim  --HTTP (127.0.0.1 + bearer token)-->  OpenReel desktop app
+MCP client  --stdio-->  openreel-mcp shim  --HTTP (127.0.0.1 + bearer token)-->  TutorCut desktop app
 ```
 
 - The app listens on loopback only (`127.0.0.1`, a random port) and requires a bearer token on every request.
@@ -25,7 +25,7 @@ Open **Settings → MCP**. The snippets there already contain your real path. Fo
 
 | Install | Shim path |
 | --- | --- |
-| macOS app | `/Applications/OpenReel.app/Contents/Resources/app.asar.unpacked/dist/mcp-shim/index.js` |
+| macOS app | `/Applications/TutorCut.app/Contents/Resources/app.asar.unpacked/dist/mcp-shim/index.js` |
 | Windows / Linux app | `<install dir>/resources/app.asar.unpacked/dist/mcp-shim/index.js` |
 | Development build | `apps/desktop/dist/mcp-shim/index.js` |
 
@@ -55,7 +55,7 @@ To match titles, graphics and captions, pass the returned `sampleTimeSec` as `ti
 claude mcp add openreel -- node /path/to/mcp-shim/index.js
 ```
 
-Check with `claude mcp list`, then ask Claude Code to "list the tools OpenReel gives you".
+Check with `claude mcp list`, then ask Claude Code to "list the tools TutorCut gives you".
 
 ## Claude Desktop
 
@@ -121,7 +121,7 @@ Failures come back as ordinary tool results with `isError: true`, a `code`, and 
 | Code | Meaning |
 | --- | --- |
 | `NO_PROJECT` | No project is open. Call `create_project` or `open_project_file`. |
-| `NO_WINDOW` | The editor surface could not be created. Restart OpenReel. |
+| `NO_WINDOW` | The editor surface could not be created. Restart TutorCut. |
 | `NOT_FOUND` | The id or path does not exist. |
 | `OUTSIDE_ALLOWED_ROOTS` | The path is outside the allowed folders. |
 | `UNSUPPORTED_TYPE` | The file type is not supported. |
@@ -132,8 +132,8 @@ Failures come back as ordinary tool results with `isError: true`, a `code`, and 
 | `CONFIRMATION_REQUIRED` | The safety toggle is off. |
 | `TOOL_ERROR` | The tool ran and failed. Check the arguments and the project state. |
 | `RENDERER_ERROR` | The editor reported an error while running the tool. Retry once. |
-| `UNAVAILABLE` | OpenReel is shutting down or restarting. Wait a few seconds and retry. |
-| `INTERNAL_ERROR` | An unexpected failure. Retry once, then restart OpenReel. |
+| `UNAVAILABLE` | TutorCut is shutting down or restarting. Wait a few seconds and retry. |
+| `INTERNAL_ERROR` | An unexpected failure. Retry once, then restart TutorCut. |
 
 ## Troubleshooting
 
@@ -145,11 +145,11 @@ node /path/to/mcp-shim/index.js --doctor
 
 | Symptom | Cause and fix |
 | --- | --- |
-| "OpenReel isn't running. Start the app and retry." | The app is closed, or the endpoint file is missing. Start OpenReel. The shim retries on the next request, so you do not need to restart the client. |
+| "TutorCut isn't running. Start the app and retry." | The app is closed, or the endpoint file is missing. Start TutorCut. The shim retries on the next request, so you do not need to restart the client. |
 | Client shows the server as failed at startup | Wrong path in the config, or Node is older than 18. Copy the snippet from **Settings → MCP** and run `--doctor`. |
 | HTTP 401 | The token changed. The shim re-reads the endpoint file and retries once on its own. A direct HTTP client must use the new token. |
-| Connection refused | A stale endpoint file after a crash. Start OpenReel; it rewrites the file. |
-| "The server could not start" in **Settings → MCP** | The port is taken. Quit other OpenReel instances, or set `OPENREEL_MCP_PORT` to a free port and relaunch. |
-| Panel stays on "Waiting for a client…" | No client has sent `initialize` yet. Restart the client, and confirm it lists OpenReel. |
+| Connection refused | A stale endpoint file after a crash. Start TutorCut; it rewrites the file. |
+| "The server could not start" in **Settings → MCP** | The port is taken. Quit other TutorCut instances, or set `OPENREEL_MCP_PORT` to a free port and relaunch. |
+| Panel stays on "Waiting for a client…" | No client has sent `initialize` yet. Restart the client, and confirm it lists TutorCut. |
 | First call is slow after closing every window | A hidden editor window is starting. Later calls are fast. |
 | `TIMEOUT` on an export | The job is still running. Poll `get_render_status` or `list_export_jobs`. |

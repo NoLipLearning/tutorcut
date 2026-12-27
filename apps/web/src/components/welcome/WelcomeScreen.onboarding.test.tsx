@@ -54,7 +54,7 @@ describe("WelcomeScreen first-run band", () => {
     const { rerender } = render(<WelcomeScreen />);
     expect(screen.queryByText(/Apple silicon/)).toBeNull();
 
-    const url = "https://github.com/Augani/openreel-video/releases/download/v2.0.0/OpenReel-2.0.0-arm64.dmg";
+    const url = "https://github.com/NoLipLearning/tutorcut/releases/download/v2.0.0/TutorCut-2.0.0-arm64.dmg";
     win.openreel = { platform: "desktop", appleSiliconDownload: url };
     rerender(<WelcomeScreen />);
     const link = screen.getByRole("link", { name: /Apple silicon/ });

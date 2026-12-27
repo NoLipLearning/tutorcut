@@ -41,20 +41,21 @@ describe("RecordingsPanel", () => {
   it("keeps renamed takes through their recorder provenance", () => {
     expect(isRecordingTake(take("Interview take 2.webm", { metadata: { recordedTake: "screen" } as MediaItem["metadata"] }))).toBe(true);
   });
-  it("lists takes with duration and wires Record and Add", () => {
-    const onRecord = vi.fn();
+  it("lists takes with duration and wires voice-over and Add", () => {
+    const onVoiceOver = vi.fn();
     const onAdd = vi.fn();
     const items = [take("Screen_20260101T101500.webm"), take("clip.mp4")];
-    render(<RecordingsPanel items={items} onVoiceOver={vi.fn()} onRecord={onRecord} onAddToTimeline={onAdd} onOpenInSource={vi.fn()} />);
+    render(<RecordingsPanel items={items} onVoiceOver={onVoiceOver} onAddToTimeline={onAdd} onOpenInSource={vi.fn()} />);
     expect(screen.getByText(/1:15/)).toBeTruthy();
     expect(screen.queryByText("clip.mp4")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Record screen or camera/ }));
-    expect(onRecord).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Record screen or camera/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Record voice-over/ }));
+    expect(onVoiceOver).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /Add Screen/ }));
     expect(onAdd).toHaveBeenCalledWith(items[0]);
   });
   it("shows an honest empty state", () => {
-    render(<RecordingsPanel items={[]} onVoiceOver={vi.fn()} onRecord={vi.fn()} onAddToTimeline={vi.fn()} onOpenInSource={vi.fn()} />);
+    render(<RecordingsPanel items={[]} onVoiceOver={vi.fn()} onAddToTimeline={vi.fn()} onOpenInSource={vi.fn()} />);
     expect(screen.getByText("No recordings yet")).toBeTruthy();
   });
 });

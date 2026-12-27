@@ -19,7 +19,7 @@ describe("McpPanel", () => {
             url: "http://127.0.0.1:4400/mcp",
             port: 4400,
             token: "token",
-            shimPath: "/Applications/OpenReel/openreel-mcp.js",
+            shimPath: "/Applications/TutorCut/openreel-mcp.js",
             endpointFile: "/tmp/openreel-mcp.json",
           }),
           testConnection: vi.fn().mockResolvedValue({ ok: true, toolCount: 214 }),
@@ -43,7 +43,7 @@ describe("McpPanel", () => {
     url: "http://127.0.0.1:4400/mcp",
     port: 4400,
     token: "token",
-    shimPath: "/Applications/OpenReel/openreel-mcp.js",
+    shimPath: "/Applications/TutorCut/openreel-mcp.js",
     endpointFile: "/tmp/openreel-mcp.json",
   };
 
@@ -63,7 +63,7 @@ describe("McpPanel", () => {
     render(<McpPanel />);
     await waitFor(() =>
       expect(screen.getByLabelText("Command").textContent).toBe(
-        "claude mcp add openreel -- node /Applications/OpenReel/openreel-mcp.js",
+        "claude mcp add openreel -- node /Applications/TutorCut/openreel-mcp.js",
       ),
     );
   });

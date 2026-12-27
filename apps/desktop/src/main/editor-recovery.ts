@@ -41,7 +41,7 @@ export function loadEditorWithRecovery(win: BrowserWindow, entry: string): void 
       if (!alive()) return;
       const { response } = await dialog.showMessageBox(win, {
         type: "error",
-        title: "OpenReel Video",
+        title: "TutorCut",
         message: nativeT("The editor stopped unexpectedly."),
         detail: nativeT("Reopen the editor to try again. Changes since the last save may be lost."),
         buttons: [nativeT("Reopen"), nativeT("Close")],

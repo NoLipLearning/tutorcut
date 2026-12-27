@@ -30,8 +30,8 @@ with tempfile.TemporaryDirectory() as tmp:
     path = os.path.join(tmp, "empty.aaf")
     with aaf2.open(path, "w") as f:
         ident = f.header["IdentificationList"].value[0]
-        ident["ProductName"].value = "OpenReel"
-        ident["CompanyName"].value = "OpenReel"
+        ident["ProductName"].value = "TutorCut"
+        ident["CompanyName"].value = "TutorCut"
         ident["ProductVersionString"].value = "1.0"
         ident["ProductID"].value = aaf2.auid.AUID(PRODUCT_ID)
         ident["Platform"].value = "Web"

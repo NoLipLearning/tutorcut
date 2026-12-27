@@ -41,7 +41,7 @@ function walk(dir) {
 // an old alpha installer as the 1.0.0 download.
 const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const artifactName = new RegExp(
-  `^OpenReel-${escapedVersion}-(arm64|x64|x86_64|amd64|universal)\\.`,
+  `^TutorCut-${escapedVersion}-(arm64|x64|x86_64|amd64|universal)\\.`,
 );
 const files = walk(artifactsDir).filter((f) =>
   artifactName.test(path.basename(f)),

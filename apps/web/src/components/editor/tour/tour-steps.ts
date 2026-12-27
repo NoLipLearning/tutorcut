@@ -11,7 +11,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "welcome",
     target: null,
-    title: "Welcome to OpenReel",
+    title: "Welcome to TutorCut",
     description:
       "A quick map of the current editor layout: tools on the left, playback in the center, timeline below, and properties on the right.",
     position: "center",
@@ -26,7 +26,7 @@ export const TOUR_STEPS: TourStep[] = [
       "Media holds imported videos, audio, and images",
       "Use the left rail to switch to Text, Graphics, Effects, or Transitions",
       "Drag assets from this panel onto the timeline",
-      "The import and record controls live at the top of this panel",
+      "The import and voice-over controls live at the top of this panel",
     ],
     position: "right",
   },
