@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [feat/ios-app, main]
+    branches: [main]
   pull_request:
-    branches: [feat/ios-app, main]
+    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -131,6 +132,9 @@ jobs:
 
   e2e:
     name: E2E (Playwright ${{ matrix.shard }}/10)
+    # About 3 hours of runner time. Private repositories have a monthly allowance, so
+    # this runs by hand (Actions > CI > Run workflow) until the repository is public.
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.60 cannot install Chromium on.
     runs-on: ubuntu-24.04
     timeout-minutes: 75
