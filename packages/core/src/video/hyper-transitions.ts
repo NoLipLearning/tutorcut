@@ -35,20 +35,37 @@ export function lightBurstAt(params: Params, p: number): { amount: number; incom
   return { amount: clamp((1 - p) / grow, 0, 1), incoming: p >= 0.5 };
 }
 
-/** Averages `count` drawings into the canvas. */
-function average(ctx: Ctx, count: number, draw: (i: number) => void): void {
-  for (let i = 0; i < count; i++) {
-    ctx.globalAlpha = 1 / (i + 1);
-    draw(i);
+const spares: OffscreenCanvasRenderingContext2D[] = [];
+function spare(level: number, w: number, h: number): OffscreenCanvasRenderingContext2D {
+  // Finer steps than 8 bits where the browser has them, so many faint drawings add up without drifting darker.
+  const ctx = (spares[level] ??= new OffscreenCanvas(w, h).getContext("2d", { colorType: "float16" } as CanvasRenderingContext2DSettings)!);
+  if (ctx.canvas.width !== w || ctx.canvas.height !== h) Object.assign(ctx.canvas, { width: w, height: h });
+  return ctx;
+}
+
+/**
+ * Puts the average of `count` drawings on the canvas, half with half. Adding them one after the other would lose everything
+ * the later ones say: at a thirtieth of its strength a drawing changes a color by less than one step.
+ */
+function average(ctx: Ctx, w: number, h: number, count: number, draw: (ctx: Ctx, i: number) => void, first = 0, level = 0): void {
+  if (count === 1) {
+    ctx.clearRect(0, 0, w, h);
+    return draw(ctx, first);
   }
-  ctx.globalAlpha = 1;
+  const half = Math.ceil(count / 2), other = spare(level, w, h);
+  average(ctx, w, h, half, draw, first, level + 1);
+  average(other, w, h, count - half, draw, first + half, level + 1);
+  ctx.save();
+  ctx.globalAlpha = (count - half) / count;
+  ctx.drawImage(other.canvas, 0, 0);
+  ctx.restore();
 }
 
 export function drawStripWhip(ctx: Ctx, outgoing: CanvasImageSource, incoming: CanvasImageSource, w: number, h: number, params: Params, p: number): void {
   const { x, y, blur } = stripWhipAt(params, p);
   const vertical = x === 0, span = vertical ? h : w, at = vertical ? y : x, side = at < 0 ? 1 : -1;
-  ctx.clearRect(0, 0, w, h);
-  average(ctx, 32, (i) => {
+  const strip = spare(11, w, h);
+  average(strip, w, h, 32, (ctx, i) => {
     const off = (at - blur * Math.abs(at) * ((i + 0.5) / 32 - 0.5)) * span;
     const put = (image: CanvasImageSource, offset: number, mirrored = false) => {
       ctx.save();
@@ -61,9 +78,13 @@ export function drawStripWhip(ctx: Ctx, outgoing: CanvasImageSource, incoming: C
       ctx.restore();
     };
     put(outgoing, off);
+    // The smear can reach back past the start of the strip.
+    if (off * at < 0) put(outgoing, off - side * span, true);
     put(incoming, off + side * span);
     if (Math.abs(off) > span) put(incoming, off + side * 2 * span, true);
   });
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(strip.canvas, 0, 0);
 }
 
 export function drawLightBurst(ctx: Ctx, outgoing: CanvasImageSource, incoming: CanvasImageSource, w: number, h: number, params: Params, p: number): void {
@@ -72,17 +93,37 @@ export function drawLightBurst(ctx: Ctx, outgoing: CanvasImageSource, incoming: 
   const center = (params.center as { x: number; y: number } | undefined) ?? { x: 0.5, y: 0.45 };
   const cx = w * center.x, cy = h * center.y, stretch = clamp(num(params.stretch, 0.7), 0, 1);
   ctx.clearRect(0, 0, w, h);
-  if (a <= 0) return void ctx.drawImage(image, 0, 0, w, h);
-  average(ctx, 24, (i) => {
+  ctx.drawImage(image, 0, 0, w, h);
+  if (a <= 0) return;
+  // No streak gets darker than a dim copy of the shot itself.
+  const dim = spare(8, w, h), streaks = spare(9, w, h);
+  dim.fillStyle = "#000";
+  dim.fillRect(0, 0, w, h);
+  dim.globalAlpha = 0.4;
+  dim.drawImage(image, 0, 0, w, h);
+  dim.globalAlpha = 1;
+  average(streaks, w, h, 24, (ctx, i) => {
     const scale = 1 / (1 - (stretch * a * 0.92 * (i + 0.5)) / 24);
     ctx.drawImage(image, cx - cx * scale, cy - cy * scale, w * scale, h * scale);
+    ctx.globalCompositeOperation = "lighten";
+    ctx.drawImage(dim.canvas, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
   });
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
+  const bright = spare(10, w, h);
+  bright.clearRect(0, 0, w, h);
+  bright.drawImage(streaks.canvas, 0, 0);
+  bright.globalCompositeOperation = "lighter";
   for (let gain = a * 1.1; gain > 0; gain--) {
-    ctx.globalAlpha = Math.min(1, gain);
-    ctx.drawImage(ctx.canvas, 0, 0);
+    bright.globalAlpha = Math.min(1, gain);
+    bright.drawImage(streaks.canvas, 0, 0);
   }
+  bright.globalAlpha = 1;
+  bright.globalCompositeOperation = "source-over";
+  const q = clamp(a / 0.25, 0, 1);
+  ctx.save();
+  ctx.globalAlpha = q * q * (3 - 2 * q);
+  ctx.drawImage(bright.canvas, 0, 0);
+  ctx.globalCompositeOperation = "lighter";
   ctx.globalAlpha = 1;
   const far = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));
   const light = ctx.createRadialGradient(cx, cy, 0, cx, cy, far);
