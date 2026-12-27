@@ -30,6 +30,38 @@ vec3 lightOf(vec3 c, float level) {
 float softLum(vec2 p, float r) {
   return (lumAt(p) * 2.0 + lumAt(p + vec2(r, 0.0)) + lumAt(p - vec2(r, 0.0)) + lumAt(p + vec2(0.0, r)) + lumAt(p - vec2(0.0, r))) / 6.0;
 }
+vec4 discSoft(vec2 p, float r, float turn, float soft) {
+  float sum = 0.0, sq = 0.0; vec2 g = vec2(0.0);
+  for (int i = 0; i < 32; i++) {
+    float t = float(i) * 2.399963229728653 + turn; vec2 at = vec2(cos(t), sin(t)) * sqrt((float(i) + 0.5) / 32.0);
+    float l = soft <= 0.0 ? lumAt(p + at * r) : softLum(p + at * r, soft);
+    sum += l; g += l * at; sq += l * l;
+  }
+  sum /= 32.0;
+  return vec4(sum, g / 8.0, sqrt(max(0.0, sq / 32.0 - sum * sum)));
+}
+vec4 disc(vec2 p, float r, float turn) { return discSoft(p, r, turn, 0.0); }
+vec3 neon(float t) {
+  t = fract(t);
+  vec3 c = vec3(0.1, 0.0, 0.72);
+  c = mix(c, vec3(0.0, 1.0, 1.0), smoothT(0.14, 0.22, t));
+  c = mix(c, vec3(1.0), smoothT(0.38, 0.44, t));
+  c = mix(c, vec3(1.0, 0.08, 0.9), smoothT(0.54, 0.62, t));
+  c = mix(c, vec3(1.0, 1.0, 0.1), smoothT(0.8, 0.83, t));
+  return mix(c, vec3(0.1, 0.0, 0.72), smoothT(0.88, 0.96, t));
+}
+vec3 signal(float kind) {
+  return kind < 1.0 ? vec3(1.0, 0.0, 0.0) : kind < 2.0 ? vec3(0.0, 1.0, 0.0) : kind < 3.0 ? vec3(0.0, 0.0, 1.0) : kind < 4.0 ? vec3(1.0, 1.0, 0.0)
+    : kind < 5.0 ? vec3(1.0, 0.0, 0.6) : kind < 6.0 ? vec3(1.0) : kind < 7.0 ? vec3(0.0) : vec3(0.0, 1.0, 1.0);
+}
+vec3 brokenLine(vec3 c, float x, float off, float w, float h, float salt, float step) {
+  float tall = h / 1080.0 * (1.5 + 3.5 * hashF(salt, step, 71));
+  if (abs(off) > max(0.5, tall / 2.0)) return c;
+  float len = h * (0.03 + 0.12 * hashF(salt, step, 72)), id = salt * 37.0 + floor(x / len), from = (hashF(salt, step, 73) * 1.3 - 0.3) * w;
+  if (x < from || x > from + w * (0.25 + 0.6 * hashF(salt, step, 74)) || hashF(id, step, 75) < 0.22) return c;
+  float k = floor(hashF(id, step, 76) * 8.0);
+  return signal(k == 0.0 ? 7.0 : k == 1.0 ? 4.0 : k == 2.0 ? 0.0 : k == 3.0 ? 1.0 : k == 4.0 ? 5.0 : k == 5.0 ? 7.0 : k == 6.0 ? 2.0 : 3.0);
+}
 `;
 
 const BODY: Record<HyperEffectType, string> = {
@@ -39,11 +71,19 @@ const BODY: Record<HyperEffectType, string> = {
   float wx = noise(q + vec2(f * 0.31, -f * 0.23), u_seed) + 0.5 * noise(q * 2.3 + vec2(-f * 0.4, 0.0), u_seed + 1.0) - 0.75;
   float wy = noise(q + vec2(-f * 0.27, f * 0.35), u_seed + 2.0) + 0.5 * noise(q * 2.3 + vec2(0.0, f * 0.45), u_seed + 3.0) - 0.75;
   q = p + vec2(wx, wy) * u_warp * u_amount * 1.6;
-  float l = softLum(q, h * 0.007), phase = l * u_bands - u_slide, v = 0.3 + 0.8 * sqrt(clamp(l, 0.0, 1.0));
-  vec3 col = clamp(vec3(u_pa0, u_pa1, u_pa2) + vec3(u_pb0, u_pb1, u_pb2) * cos(TAU * (phase + vec3(u_pd0, u_pd1, u_pd2))), 0.0, 1.0);
-  vec3 o = mix(u_warp > 0.0 ? px(q) : own, clamp(col * v, 0.0, 1.0), u_amount);
-  float ink = mix(l, 0.5 + 0.5 * sin(TAU * phase), 0.3) > u_level ? 1.0 : 0.0;
-  return mix(o, vec3(ink), u_ink * u_amount);`,
+  vec3 c = px(q);
+  float sharp = lum(c), l = u_smooth > 0.0 ? disc(q, h * u_smooth * 1.5, 0.0).x * 0.8 + sharp * 0.2 : sharp;
+  float phase = l * u_bands - u_slide, six = phase * 6.0, held = (floor(six) + smoothT(0.2, 0.8, fract(six))) / 6.0;
+  float v = mix(1.0, 0.3 + 0.8 * sqrt(clamp(l, 0.0, 1.0)), u_shade);
+  vec3 col = clamp(vec3(u_pa0, u_pa1, u_pa2) + vec3(u_pb0, u_pb1, u_pb2) * cos(TAU * (held + vec3(u_pd0, u_pd1, u_pd2))), 0.0, 1.0);
+  float hole = fract(l * u_bands * 0.6) < u_holes * 0.6 ? 0.0 : 1.0, white = u_whites * max(smoothT(0.8, 0.9, sharp), smoothT(0.68, 0.92, l) * 0.8);
+  vec3 o = mix(u_warp > 0.0 ? c : own, clamp(mix(col * v * hole, vec3(1.0), white), 0.0, 1.0), u_amount);
+  if (u_ink <= 0.0) return o;
+  float grain = h * mix(0.012, 0.05, u_ink * u_ink);
+  if (noise(p / (h * 0.02), u_seed + 9.0) > u_ink * 5.0) return o;
+  float specks = noise(q / grain, u_seed + 5.0) - mix(0.8, 0.6, u_ink), lines = 0.02 - abs(noise(q / vec2(h * 0.07, h * 0.045), u_seed + 6.0) - 0.5);
+  float shape = mix(l, 0.5 + 0.5 * sin(TAU * phase), 0.3) - u_level;
+  return vec3(mix(max(specks * 2.0, lines * 4.0), shape * 2.0, u_ink * u_ink) > 0.0 ? 1.0 : 0.0);`,
   "hyper-burn": `
   float l = clamp((lum(own) - 0.42) * u_contrast + 0.42, 0.0, 1.0);
   vec3 a = vec3(u_a0, u_a1, u_a2), b = vec3(u_b0, u_b1, u_b2), d;
@@ -60,12 +100,24 @@ const BODY: Record<HyperEffectType, string> = {
   vec3 c = vec3(u_c0, u_c1, u_c2);
   return mix(own, clamp(mix(c * l * 1.15, vec3(1.0), top) + c * glow, 0.0, 1.0), u_amount);`,
   "hyper-blocks": `
-  float s = max(2.0, floor(u_size * h)), row = floor(p.y / s), wide = 1.0 + floor(hashF(u_seed + row, u_step, 11) * 5.0);
-  float col = floor((p.x + hashF(u_seed + row, u_step, 12) * s * 5.0) / (s * wide)), id = u_seed + row * 131.0 + col, pick = hashF(id, u_step, 13);
-  if (pick >= u_amount * 0.75) return own;
-  float kind = floor(hashF(id, u_step, 14) * 7.0);
-  if (kind >= 5.0) return px(vec2(mod(p.x + w * (0.2 + 0.6 * pick), w), p.y));
-  return kind == 0.0 ? vec3(1.0, 0.0, 0.0) : kind == 1.0 ? vec3(0.0, 1.0, 0.0) : kind == 2.0 ? vec3(0.0, 0.0, 1.0) : kind == 3.0 ? vec3(1.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.6);`,
+  float s = max(2.0, floor(u_size * h)), across = ((p.x + 0.5) / w - 0.5) * 2.0;
+  vec3 c = own;
+  for (int i = 0; i < 6; i++) {
+    if (float(i) >= u_strips) break;
+    float id = u_seed + float(i) * 17.0, rows = 1.0 + floor(hashF(id, u_step, 11) * 2.6), arc = (hashF(id, u_step, 12) * 2.0 - 1.0) * u_bend * h * 0.12 * across * across;
+    float row = floor((p.y + arc - (hashF(id, u_step, 13) * 1.06 - 0.03) * h) / s + rows / 2.0);
+    if (row < 0.0 || row >= rows) continue;
+    float cut = id * 131.0 + row, len = u_amount * (0.45 + 0.9 * hashF(cut, u_step, 14)), from = hashF(cut, u_step, 15) * max(0.0, 1.0 - len), at = (p.x + 0.5) / w;
+    if (at < from || at > from + len) continue;
+    float col = floor((p.x + hashF(cut, u_step, 16) * s * 3.0) / (s * (1.0 + floor(hashF(cut, u_step, 17) * 3.0)))), kind = floor(hashF(cut * 7.0 + col, u_step, 18) * 9.5);
+    c = kind < 8.0 ? signal(kind) : px(vec2(mod(p.x + w * (0.2 + 0.6 * hashF(cut * 7.0 + col, u_step, 19)), w), p.y));
+  }
+  for (int i = 0; i < 10; i++) {
+    if (float(i) >= u_lines * u_amount * 10.0) break;
+    float id = u_seed + 200.0 + float(i), arc = (hashF(id, u_step, 12) * 2.0 - 1.0) * u_bend * h * 0.12 * across * across;
+    c = brokenLine(c, p.x, p.y + arc - hashF(id, u_step, 13) * h, w, h, id, u_step);
+  }
+  return c;`,
   "hyper-tv": `
   vec2 d = ((p + 0.5) / u_resolution - 0.5) * 2.0;
   float r2 = dot(d, d);
@@ -95,28 +147,41 @@ const BODY: Record<HyperEffectType, string> = {
   float far = length(d) / h, a = u_amount;
   vec3 sum = vec3(0.0);
   for (int i = 0; i < 24; i++) sum += max(px(c + d * (1.0 - u_stretch * a * 0.92 * (float(i) + 0.5) / 24.0)), own * 0.4) / 24.0;
-  float light = clamp(a * a * a * 2.2 - far * (1.9 - 1.9 * a), 0.0, 1.0) + a * a * a * a;
-  return clamp(mix(own, sum * (1.0 + a * 1.8), smoothT(0.0, 0.25, a)) + light, 0.0, 1.0);`,
+  float light = clamp(a * a * a * a * 1.7 - far * (1.6 - 1.6 * a), 0.0, 1.0);
+  return clamp(mix(own, sum * (1.0 + a * 1.1), smoothT(0.0, 0.25, a)) + light, 0.0, 1.0);`,
   "hyper-stretch": `
   vec2 c = vec2(u_cx, u_cy) * (u_resolution - 1.0), q = (p - c) / h;
   float turn = u_bend * smoothT(u_edge * 0.5, 1.1, length(q)), co = cos(turn), si = sin(turn);
   q = vec2(q.x * co - q.y * si, q.x * si + q.y * co);
-  float a = q.x * u_dx + q.y * u_dy, b = -q.x * u_dy + q.y * u_dx, e = u_edge * 0.5;
-  float held = abs(a) > e ? sign(a) * (e + (abs(a) - e) * (1.0 - 0.985 * u_amount)) : a;
-  vec3 o = px(c + vec2(held * u_dx - b * u_dy, held * u_dy + b * u_dx) * h);
+  float e = u_edge * 0.5, pull = 1.0 - 0.985 * u_amount, r = length(q), side, beyond;
+  vec2 to;
+  if (u_rays > 0.5) {
+    vec2 m = q / max(r, 1e-6);
+    to = m * (r > e ? e + (r - e) * pull : r);
+    side = noise(m * 60.0 + 90.0, u_seed + 1.0) * 0.6 + noise(m * 17.0 + 40.0, u_seed + 2.0) * 0.4; beyond = smoothT(e, e + 0.12, r);
+  } else {
+    float a = q.x * u_dx + q.y * u_dy, b = -q.x * u_dy + q.y * u_dx, at = abs(a) > e ? sign(a) * (e + (abs(a) - e) * pull) : a;
+    to = vec2(at * u_dx - b * u_dy, at * u_dy + b * u_dx);
+    side = noise(vec2(b / 0.011 + 200.0, 0.5), u_seed + 1.0) * 0.6 + noise(vec2(b / 0.045 + 90.0, 0.5), u_seed + 2.0) * 0.4; beyond = smoothT(e, e + 0.12, abs(a));
+  }
+  vec3 o = px(c + to * h);
   float l = lum(o);
-  vec3 hot = clamp(0.5 + 0.55 * cos(TAU * (l * u_bands + u_hue + vec3(0.5, 0.17, 0.83))), 0.0, 1.0) * (0.3 + 0.8 * l);
+  vec3 hot = neon(l * u_bands * 0.7 + u_hue + (side - 0.5) * u_streaks * beyond * 1.7) * mix(0.6, 1.0, smoothT(0.0, 0.08, l));
   return mix(o, hot, u_color * u_amount);`,
   "hyper-relief": `
-  float r = h / 360.0;
-  vec2 g = vec2(softLum(p + vec2(r, 0.0), r) - softLum(p - vec2(r, 0.0), r), softLum(p + vec2(0.0, r), r) - softLum(p - vec2(0.0, r), r));
-  vec2 n = -g * u_depth;
-  float light = (n.x * -0.45 + n.y * -0.6 + 0.66) / sqrt(dot(n, n) + 1.0), spec = pow(clamp(light, 0.0, 1.0), 12.0) * 0.35;
-  float ragged = noise(p / (h * 0.008), u_seed) * 0.6 + 0.7, cut = 1.0 - smoothT(0.1, 0.22, length(g) * ragged * u_edge * 2.2);
-  return mix(own, vec3(clamp((0.18 + 0.72 * light + spec) * cut, 0.0, 1.0)), u_amount);`,
+  vec4 d = discSoft(p, h * u_smooth + 0.5, 0.0, h * u_smooth * 0.17 + 0.5);
+  float torn = (noise(p / (h * 0.035), u_seed) - 0.5) * 0.2 + (noise(p / (h * 0.006), u_seed + 1.0) - 0.5) * 0.12;
+  float v = clamp(0.24 + 0.52 * d.x - (d.y * 0.6 + d.z * 0.8) * u_depth * 0.16, 0.0, 1.0) * smoothT(u_edge * 0.6 - 0.006, u_edge * 0.6 + 0.006, u_edge > 0.0 ? d.x + torn : 1.0);
+  return mix(own, vec3(v), u_amount);`,
   "hyper-band": `
+  float across = ((p.x + 0.5) / w - 0.5) * 2.0, halfAt = u_half * (1.0 + (across * across - 0.5) * u_bow * 0.4);
   float lit = smoothT(u_level - 0.03, u_level + 0.03, softLum(p, h * 0.004)), figure = u_invert > 0.5 ? 1.0 - lit : lit;
-  vec3 c = abs((p.y + 0.5) / h - 0.5) > u_half ? vec3(0.0) : mix(vec3(u_c0, u_c1, u_c2), vec3(1.0), figure);
+  vec3 c = abs((p.y + 0.5) / h - 0.5) > halfAt ? vec3(0.0) : mix(vec3(u_c0, u_c1, u_c2), vec3(1.0), figure);
+  for (int i = 0; i < 12; i++) {
+    if (float(i) >= u_lines * 12.0) break;
+    float id = u_seed + 300.0 + float(i), below = i % 2 == 0 ? 1.0 : -1.0;
+    c = brokenLine(c, p.x, (p.y + 0.5) - h * (0.5 + below * (halfAt + hashF(id, u_step, 77) * hashF(id, u_step, 78) * 0.16)), w, h, id, u_step);
+  }
   return mix(own, c, u_amount);`,
   "hyper-fractal": `
   vec2 q = vec2(((p.x + 0.5) / w - 0.5) * (w / h), (p.y + 0.5) / h - 0.5);
@@ -129,6 +194,13 @@ const BODY: Record<HyperEffectType, string> = {
   vec3 c = px((1.0 - abs(fract(q * 0.5) * 2.0 - 1.0)) * (u_resolution - 1.0));
   return mix(own, mix(c, vec3(lum(c) > 0.45 ? 1.0 : 0.0), u_contrast), u_amount);`,
   "hyper-rays": `
+  if (u_thin > 0.5) {
+    float tall = max(1.0, rnd(h / 360.0)), row = floor(p.y / tall), id = u_seed + row, group = noise(vec2(row * 0.045, u_step * 5.1), u_seed + 3.0);
+    if (hashF(id, u_step, 81) > smoothT(0.35, 0.8, group) * 0.9) return own;
+    float run = noise(vec2(p.x / (w * mix(0.05, 0.3, u_length)) + row * 7.7 + 40.0, u_step * 2.3), u_seed + 4.0), kind = hashF(id, u_step, 82);
+    vec3 c = kind < 0.4 ? vec3(0.0, 1.0, 0.85) : kind < 0.6 ? vec3(0.1, 1.0, 0.3) : kind < 0.8 ? vec3(1.0, 0.1, 0.8) : vec3(u_c0, u_c1, u_c2);
+    return mix(own, c, (run > 0.48 ? 1.0 : 0.0) * u_amount);
+  }
   vec2 c = vec2(u_cx, u_cy) * (u_resolution - 1.0), d = p - c;
   float turn = (d.x == 0.0 && d.y == 0.0 ? 0.0 : atan(d.y, d.x)) / TAU + 0.5, sum = 0.0;
   float spoke = noise(vec2(turn * 90.0, u_step * 3.7), u_seed) * noise(vec2(turn * 23.0, u_step * 1.9), u_seed + 1.0);
@@ -140,15 +212,15 @@ const BODY: Record<HyperEffectType, string> = {
   vec2 m = p + 0.5 - u_resolution / 2.0;
   float d = length(m / vec2(halfH * 1.28, halfH)), zoom = max(halfH * 2.56 / w, halfH * 2.0 / h);
   vec3 c = px(u_resolution / 2.0 + m / zoom - 0.5);
-  float l = lum(c), wall = 0.02 + 0.05 * noise(p / (h * 0.01), u_seed) * noise(p / (h * 0.11), u_seed + 1.0), spill = exp(-max(0.0, d - 0.9) * 5.0) * 0.16;
-  float lit = (1.0 - smoothT(0.9, 1.02, d)) * (1.05 - 0.45 * d * d), spot = 0.0;
+  float l = lum(c), wall = 0.012 * noise(p / (h * 0.01), u_seed);
+  float lit = 1.0 - smoothT(0.25, 1.12, d), spot = 0.0;
   for (int i = 0; i < 10; i++) {
     float k = u_seed + float(i), r = h * (0.0015 + 0.006 * hashF(k, u_frame, 43));
     vec2 at = vec2(hashF(k, u_frame, 41) * w, hashF(k, u_frame, 42) * h);
     if (hashF(k, u_frame, 44) < u_dust) spot = max(spot, 1.0 - smoothT(r * 0.6, r, length(p - at)));
   }
-  vec3 tint = mix(vec3(1.0), vec3(1.0, 0.8, 0.52), u_warmth), pic = mix(c, vec3(l), u_warmth * 0.75) * tint * u_gain;
-  vec3 v = (pic * (1.0 - spot * 0.85) + 0.05 * tint) * lit + (wall + spill * u_gain * 0.6) * tint * (1.0 - lit * 0.8);
+  vec3 tint = mix(vec3(1.0), vec3(1.0, 0.7, 0.38), min(1.0, u_warmth * 1.5)), raw = mix(c, vec3(l), min(1.0, u_warmth * 1.2)) * tint * u_gain, pic = raw * 1.35 / (1.0 + 0.5 * raw);
+  vec3 v = (pic * (1.0 - spot * 0.85) + 0.05 * tint) * lit + wall * tint;
   return mix(own, clamp(v, 0.0, 1.0), u_amount);`,
   "hyper-invert": `
   return mix(own, 1.0 - own, u_amount);`,
@@ -164,6 +236,11 @@ const BODY: Record<HyperEffectType, string> = {
     sum += lightOf(px(c + d * (1.0 - 0.85 * at)), u_level) * (1.0 - at) * 0.07 * u_rays;
   }
   return clamp(1.0 - (1.0 - own) * exp(-sum * u_amount * 1.3), 0.0, 1.0);`,
+  "hyper-flicker": `
+  return clamp(own * u_gain, 0.0, 1.0);`,
+  "hyper-outline": `
+  float line = smoothT(u_level * 0.6, u_level, disc(p, u_width, 0.0).w * 2.0), halo = u_glow > 0.0 ? smoothT(u_level * 0.3, u_level * 2.2, disc(p, u_width + u_glow, 1.0).w * 2.0) : 0.0;
+  return mix(own, clamp(mix(own * u_keep + vec3(u_c0, u_c1, u_c2) * halo * 0.75, vec3(1.0), line), 0.0, 1.0), u_amount);`,
   "hyper-cutout": `
   return own;`,
 };

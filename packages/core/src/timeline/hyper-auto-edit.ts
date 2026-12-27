@@ -332,19 +332,20 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
     const quick = (moment: HyperMoment): HyperLook => {
       const person = moment.person, scope: Params = person?.clean && chance(0.4) ? { onlyOn: chance(0.6) ? "background" : "subject" } : {};
       const all: (readonly [string, number, () => Params])[] = [
-        ["hyper-melt", 3, () => ({ amount: 100, palette: chance(0.5) ? "rainbow" : paint.palette, bands: 1.6 + random() * 3, warp: 40 + random() * 130, seed: seed(), ink: chance(0.25) ? 100 : 0, ...scope })],
+        ["hyper-melt", 3, () => ({ amount: 100, palette: chance(0.5) ? "rainbow" : paint.palette, bands: 1.6 + random() * 3, warp: 40 + random() * 130, seed: seed(), ink: chance(0.35) ? 15 + random() * 85 : 0, holes: chance(0.25) ? 40 + random() * 30 : 0, ...scope })],
         ["hyper-burn", 2, () => ({ amount: 100, contrast: 70 + random() * 25, darkR: paint.dark[0], darkG: paint.dark[1], darkB: paint.dark[2], lightR: paint.light[0], lightG: paint.light[1], lightB: paint.light[2], ...scope })],
         ["hyper-one-color", 2, () => ({ amount: 100, glow: 70, contrast: 60, ...tint, ...scope })],
-        ["hyper-blocks", 1.5, () => ({ amount: 35 + random() * 45, size: 5 + random() * 16, seed: seed(), ...scope })],
+        ["hyper-blocks", 1.5, () => ({ amount: 60 + random() * 40, strips: 1 + Math.floor(random() * 4), lines: random() * 100, size: 4 + random() * 9, seed: seed(), ...scope })],
         ["hyper-lens", person ? 3 : 0.7, () => ({ amount: 60 + random() * 40, radius: person ? clamp(Math.sqrt(person.area) * 170, 45, 130) : 110, rate: 0, seed: seed(), ...center(moment) })],
-        ["hyper-stretch", 1.6, () => ({ amount: 100, angle: Math.floor(random() * 4) * 45, bend: (random() - 0.5) * 420, edge: 14 + random() * 25, color: chance(0.5) ? 100 : 0, seed: seed(), ...center(moment) })],
+        ["hyper-stretch", 1.6, () => ({ amount: 100, angle: Math.floor(random() * 4) * 45, bend: (random() - 0.5) * 420, edge: 14 + random() * 25, color: chance(0.7) ? 100 : 0, shape: chance(0.4) ? "rays" : "bands", seed: seed(), ...center(moment) })],
         ["hyper-relief", 1, () => ({ amount: 100, seed: seed(), ...(person?.clean ? { onlyOn: "background" } : {}) })],
         ["hyper-band", person ? 1.2 : 0.6, () => ({ amount: 100, height: 35 + random() * 35, level: clamp(moment.brightness * 100, 25, 65), seed: seed() })],
         ["hyper-fractal", person ? 0.4 : 1.2, () => ({ amount: 100, copies: 2 + Math.floor(random() * 3), angle: random() * 360, contrast: chance(0.5) ? 100 : 0 })],
         ["hyper-rays", moment.light ? 2.2 : 0.7, () => ({ amount: 100, rayR: paint.tint[0], rayG: paint.tint[1], rayB: paint.tint[2], length: 80, seed: seed(), ...center(moment) })],
         ["hyper-invert", 1.3, () => ({ amount: 100, ...scope })],
         ["hyper-drift", 1.2, () => ({ amount: 100, shift: 120 + random() * 320, line: 3 + Math.floor(random() * 14), seed: seed() })],
-        ["hyper-light-burst", moment.light ? 1.6 : 0.8, () => ({ amount: 45 + random() * 30, ...center(moment) })],
+        ["hyper-light-burst", moment.light ? 1.6 : 0.8, () => ({ amount: 55 + random() * 30, ...center(moment) })],
+        ["hyper-outline", 1.4, () => ({ amount: 100, keep: chance(0.5) ? 0 : 35, width: 5 + random() * 8, ...tint })],
         ["hyper-tv", 1, () => ({ amount: 100, split: 24 + random() * 40, seed: seed() })],
       ];
       const open = all.filter(([type, weight]) => weight > 0 && type !== lastLook && (!options.softer || !FLASHY.has(type)));
@@ -355,11 +356,23 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
     };
     /** The look a whole main shot wears: readable, with a light finish on top. */
     const calm = (moment: HyperMoment): HyperLook[] => {
-      const looks: HyperLook[] = [], roll = random();
-      if (roll < 0.22) looks.push({ type: "hyper-one-color", params: { amount: 80, glow: 60, contrast: 40, ...tint, ...(moment.person?.clean && chance(0.5) ? { onlyOn: "background" } : {}) } });
-      else if (roll < 0.52) looks.push({ type: "hyper-holy-glow", params: { amount: 75, level: clamp(moment.brightness * 100 + 12, 35, 75), rays: 70, ...center(moment) } });
-      else if (roll < 0.62 && moment.person?.clean) looks.push({ type: "hyper-melt", params: { amount: 100, palette: paint.palette, bands: 2, warp: 90, seed: seed(), onlyOn: "background" } });
-      if (chance(0.55)) looks.push({ type: "hyper-tv", params: { amount: 45, split: 8, flicker: options.softer ? 0 : 18, seed: seed() } });
+      // On a clean person the wild pictures go behind them, so the shot stays readable. The calmer the edit, the more often a shot is left alone.
+      const behind = moment.person?.clean === true, looks: HyperLook[] = [];
+      const all: (readonly [string, number, () => Params])[] = [
+        ["none", (5 - wild) * 0.9, () => ({})],
+        ["hyper-one-color", 2.2, () => ({ amount: 90, glow: 60, contrast: 45, ...tint, ...(behind && chance(0.5) ? { onlyOn: "background" } : {}) })],
+        ["hyper-holy-glow", 2.4, () => ({ amount: 85, level: clamp(moment.brightness * 100 + 12, 35, 75), rays: 80, ...center(moment) })],
+        ["hyper-melt", behind ? 2 : 0, () => ({ amount: 100, palette: chance(0.5) ? "rainbow" : paint.palette, bands: 1.6 + random(), warp: 90, holes: chance(0.3) ? 55 : 0, seed: seed(), onlyOn: "background" })],
+        ["hyper-stretch", behind ? 1.6 : 0, () => ({ amount: 100, color: 100, shape: "rays", edge: 12, bend: (random() - 0.5) * 120, rate: options.softer ? 0 : 6, seed: seed(), ...center(moment), onlyOn: "background" })],
+        ["hyper-rays", behind ? 1.6 : 0.5, () => ({ amount: 100, mode: "lines", length: 60, rate: options.softer ? 0 : 8, rayR: paint.tint[0], rayG: paint.tint[1], rayB: paint.tint[2], seed: seed(), ...(behind ? { onlyOn: "background" } : {}) })],
+        ["hyper-outline", wild >= 3 ? 0.8 : 0, () => ({ amount: 100, keep: 45, level: 30, ...tint, ...(behind ? { onlyOn: "subject" } : {}) })],
+        ["hyper-blocks", wild >= 3 && !options.softer ? 1 : 0, () => ({ amount: 60, strips: 1, lines: 60, size: 4 + random() * 5, rate: 8, seed: seed(), ...(behind ? { onlyOn: "background" } : {}) })],
+      ];
+      let roll = random() * all.reduce((sum, item) => sum + item[1], 0);
+      const chosen = all.find((item) => (roll -= item[1]) <= 0) ?? all[1];
+      if (chosen[0] !== "none") looks.push({ type: chosen[0], params: chosen[2]() });
+      if (!options.softer && wild >= 3 && chance(0.12 * wild - 0.15)) looks.push({ type: "hyper-flicker", params: { amount: 100, rate: 6 + 2 * Math.floor(random() * 4), dark: 45, bright: 145, seed: seed() } });
+      else if (chance(0.5)) looks.push({ type: "hyper-tv", params: { amount: 45, split: 8, flicker: options.softer ? 0 : 18, seed: seed() } });
       return looks;
     };
     const movement = (moment: HyperMoment, big: boolean): Camera => {
@@ -503,7 +516,8 @@ function lightOf(piece: HyperPiece): number {
     case "hyper-light-burst": return clamp(b + 0.45, 0, 1);
     case "hyper-band": case "hyper-fractal": case "hyper-blocks": return 0.5 * b + 0.25;
     case "hyper-burn": return b * 0.8;
-    case "hyper-relief": return 0.55;
+    case "hyper-relief": return 0.45;
+    case "hyper-outline": return main.params.onlyOn ? b : 0.3;
     case "hyper-projector": return b * 0.55;
     default: return b;
   }
@@ -525,7 +539,10 @@ export function countFlashes(shots: readonly HyperShot[], fps: number): number {
   };
   for (const shot of shots) {
     if (shot.cut?.type === "lightBurst") see(shot.start - 1, 1);
-    for (const piece of shot.pieces) if (piece.layer === "main") see(piece.start, lightOf(piece));
+    for (const piece of shot.pieces) if (piece.layer === "main") {
+      const flicker = piece.looks.find((look) => look.type === "hyper-flicker"), every = flicker ? fps / Number(flicker.params.rate) : piece.frames;
+      for (let i = 0; i * every < piece.frames; i++) see(piece.start + i * every, clamp(lightOf(piece) * (!flicker ? 1 : i % 2 ? 0.45 : 1.45), 0, 1));
+    }
     if (shot.words?.look === "blink-card") for (let i = 0; i < shot.words.frames / fps / 0.27; i++) { see(shot.words.start + i * 0.27 * fps, 0.6); see(shot.words.start + (i + 0.75) * 0.27 * fps, 0); }
   }
   let most = 0;

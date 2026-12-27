@@ -1,5 +1,6 @@
 import type { Effect, Track, Transform } from "../types/timeline";
 import type { BlendMode } from "./types";
+import { withProEffectTime } from "./pro-effects";
 
 export type { BlendMode };
 
@@ -355,6 +356,11 @@ export interface AdjustmentLayerPlacement {
   readonly stackIndex: number;
   /** Track ids the layer is restricted to (already limited to tracks below it); null means every track below. */
   readonly affectedTrackIds: ReadonlySet<string> | null;
+}
+
+/** What a layer draws at `time`: its switched-on effects, with the moving ones at the layer's own time, like a clip's. */
+export function adjustmentEffectsAt(layer: AdjustmentLayer, time: number): readonly Effect[] {
+  return withProEffectTime(layer.effects.filter((effect) => effect.enabled !== false), time - layer.startTime) as readonly Effect[];
 }
 
 /**

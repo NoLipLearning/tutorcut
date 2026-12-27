@@ -1,0 +1,128 @@
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
+import { openHookPage } from "./helpers";
+
+/** Hyperjumper Style: the card version of every effect draws what the reference version draws, and the button makes a whole edit. */
+
+test("every Hyperjumper effect draws the same picture on the graphics card and on the processor", async ({ page }) => {
+  test.setTimeout(300_000);
+  await openHookPage(page);
+  const rows = await page.evaluate(async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { core } = (window as any).__openreelE2E, fx = core.proEffects, W = 256, H = 144;
+    const card = document.createElement("canvas");
+    card.width = W; card.height = H;
+    const g = card.getContext("2d", { willReadFrequently: true })!, sky = g.createLinearGradient(0, 0, W, H);
+    sky.addColorStop(0, "#123"); sky.addColorStop(0.5, "#c63"); sky.addColorStop(1, "#fec");
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(W * 0.6, H * 0.45, H * 0.25, 0, 7); g.fill();
+    g.fillStyle = "#0a5"; g.fillRect(W * 0.1, H * 0.3, W * 0.2, H * 0.6);
+    const src = g.getImageData(0, 0, W, H), renderer = new core.motionShaderRenderer.MotionShaderRenderer();
+    const cases: [string, Record<string, unknown>][] = [
+      ...(fx.PRO_EFFECT_TYPES as string[]).filter((type) => type.startsWith("hyper-")).map((type) => [type, {}] as [string, Record<string, unknown>]),
+      ["hyper-melt", { ink: 25 }], ["hyper-melt", { ink: 100, holes: 50, palette: "candy", shade: 60 }], ["hyper-stretch", { color: 100 }],
+      ["hyper-stretch", { color: 100, shape: "rays", bend: 40 }], ["hyper-rays", { mode: "lines" }], ["hyper-blocks", { strips: 6, lines: 100, seed: 4 }],
+      ["hyper-flicker", { pattern: "blink" }], ["hyper-light-burst", { amount: 90 }],
+    ];
+    return cases.map(([type, extra]) => {
+      const params = { ...fx.PRO_EFFECT_DEFAULTS[type], ...extra, ...("time" in fx.PRO_EFFECT_DEFAULTS[type] ? { time: 0.73 } : {}) };
+      const cpu = new Uint8ClampedArray(src.data);
+      fx.applyProEffect(type, params, cpu, W, H);
+      const drawn = renderer.render(core.proEffectShaders.PRO_EFFECT_SHADER_DEFS[type], { width: W, height: H, time: 0, params: fx.proEffectGpuUniforms(type, params, H), inputCanvas: card, strict: true });
+      if (!drawn) throw new Error(`${type} ${JSON.stringify(extra)} did not draw`);
+      const out = document.createElement("canvas"); out.width = W; out.height = H;
+      const o = out.getContext("2d")!; o.drawImage(drawn, 0, 0);
+      const gpu = o.getImageData(0, 0, W, H).data;
+      let off = 0, sum = 0, changed = 0;
+      for (let i = 0; i < W * H; i++) {
+        let worst = 0;
+        for (let k = 0; k < 4; k++) { const a = k < 3 ? (cpu[i * 4 + k] * cpu[i * 4 + 3]) / 255 : cpu[i * 4 + 3], b = k < 3 ? (gpu[i * 4 + k] * gpu[i * 4 + 3]) / 255 : gpu[i * 4 + 3]; worst = Math.max(worst, Math.abs(a - b)); }
+        sum += worst; if (worst > 24) off++;
+        if (Math.abs(gpu[i * 4] - src.data[i * 4]) + Math.abs(gpu[i * 4 + 1] - src.data[i * 4 + 1]) + Math.abs(gpu[i * 4 + 3] - 255) > 6) changed++;
+      }
+      return { name: `${type} ${JSON.stringify(extra)}`, mean: sum / (W * H), off: off / (W * H), changed: changed / (W * H) };
+    });
+  });
+  // Hard edges may land one pixel apart, so a few points can differ completely; the picture as a whole may not.
+  for (const row of rows) {
+    expect.soft(row.mean, row.name).toBeLessThan(2.5);
+    expect.soft(row.off, row.name).toBeLessThan(0.015);
+    expect.soft(row.changed, row.name).toBeGreaterThan(0.002);
+  }
+});
+
+/** 24 seconds at 120 beats a minute, quiet for the first 8. */
+function song(): Buffer {
+  const rate = 22_050, count = rate * 24, out = Buffer.alloc(44 + count * 2);
+  out.write("RIFF", 0); out.writeUInt32LE(36 + count * 2, 4); out.write("WAVEfmt ", 8); out.writeUInt32LE(16, 16); out.writeUInt16LE(1, 20); out.writeUInt16LE(1, 22);
+  out.writeUInt32LE(rate, 24); out.writeUInt32LE(rate * 2, 28); out.writeUInt16LE(2, 32); out.writeUInt16LE(16, 34); out.write("data", 36); out.writeUInt32LE(count * 2, 40);
+  for (let i = 0; i < count; i++) {
+    const t = i / rate, beat = t % 0.5, loud = t < 8 ? 0.15 : 0.8;
+    out.writeInt16LE(Math.round(32_000 * loud * (Math.sin(2 * Math.PI * 55 * beat) * Math.exp(-beat * 14) + 0.12 * Math.sin(2 * Math.PI * 220 * t))), 44 + i * 2);
+  }
+  return out;
+}
+
+interface Edit { name: string; tracks: { name: string; clips: { shot: number | null; look: string }[] }[]; duration: number }
+const edit = (page: Page) => page.evaluate((): Edit => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const project = (window as any).__openreelE2E.project.getState().project;
+  return {
+    name: project.sequences?.find((sequence: { id: string }) => sequence.id === project.activeSequenceId)?.name ?? "",
+    duration: project.timeline.duration,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    tracks: project.timeline.tracks.map((track: any) => ({ name: track.name, clips: track.clips.map((clip: any) => ({ shot: clip.metadata?.hyperShot ?? null, look: JSON.stringify([clip.mediaId, clip.startTime, clip.duration, clip.effects.map((e: any) => [e.type, e.params])]) })) })),
+  };
+});
+
+test("the Auto-Edit button makes a whole video, shuffles around a locked shot, and undoes in one step", async ({ page }) => {
+  test.setTimeout(420_000);
+  await page.addInitScript(() => { localStorage.setItem("tutorcut-screen", "simple"); localStorage.setItem("openreel-onboarding-complete", "true"); });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /Horizontal/ }).click();
+  await page.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 60_000 });
+  const pictures = await page.evaluate(() => ["#c33", "#3a6", "#36c"].map((color, i) => {
+    const canvas = document.createElement("canvas"), g = canvas.getContext("2d")!;
+    canvas.width = 640; canvas.height = 360;
+    g.fillStyle = "#eee"; g.fillRect(0, 0, 640, 360); g.fillStyle = color; g.fillRect(60 + i * 90, 40, 260, 260); g.fillStyle = "#222"; g.beginPath(); g.arc(420 - i * 60, 200, 90, 0, 7); g.fill();
+    return canvas.toDataURL("image/png").split(",")[1];
+  }));
+  const input = page.locator('[data-tour="assets"] input[type="file"]');
+  await input.setInputFiles(pictures.map((data, i) => ({ name: `photo-${i}.png`, mimeType: "image/png", buffer: Buffer.from(data, "base64") })));
+  await input.setInputFiles({ name: "song.wav", mimeType: "audio/wav", buffer: song() });
+  await input.setInputFiles(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "two-voices.mp4"));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await page.waitForFunction(() => (window as any).__openreelE2E.project.getState().project.mediaLibrary.items.filter((item: any) => item.metadata && !item.isPending).length === 5, undefined, { timeout: 60_000 });
+  const before = await edit(page);
+
+  await page.getByRole("button", { name: "Effects", exact: true }).click();
+  await page.getByRole("button", { name: "Hyperjumper Style", exact: true }).click();
+  await page.getByRole("button", { name: "Hyperjumper Auto-Edit" }).click();
+  await page.getByRole("combobox", { name: "Length" }).click();
+  await page.getByRole("option", { name: "10 seconds" }).click();
+  await page.getByRole("textbox", { name: /Words to show/ }).fill("one\ntwo");
+  await page.getByRole("button", { name: "Make the edit" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden({ timeout: 300_000 });
+  const made = await edit(page), shots = (value: Edit) => value.tracks.find((track) => track.name === "Hyperjumper pictures")!.clips;
+  expect(made.name).toBe("Hyperjumper edit");
+  expect(made.duration).toBeCloseTo(10, 0);
+  expect(shots(made).length).toBeGreaterThan(12);
+  expect(made.tracks.find((track) => track.name === "Hyperjumper music")!.clips.length).toBeGreaterThan(0);
+
+  const first = (value: Edit) => shots(value).filter((clip) => clip.shot === 0).map((clip) => clip.look), rest = (value: Edit) => shots(value).filter((clip) => clip.shot !== 0).map((clip) => clip.look).join();
+  await page.getByRole("button", { name: "Lock this shot" }).click();
+  await expect(page.getByRole("button", { name: "Unlock shot" })).toBeVisible();
+  await page.getByRole("button", { name: "Shuffle all" }).click();
+  await expect.poll(async () => rest(await edit(page)) !== rest(made), { timeout: 120_000 }).toBe(true);
+  expect(first(await edit(page))).toEqual(first(made));
+
+  // Shuffle, lock and the edit itself: three steps back is the project as it was.
+  const undo = page.locator(".simple-timeline-toolbar").getByRole("button", { name: "Undo" });
+  await expect(undo).toBeEnabled({ timeout: 60_000 });
+  await undo.click();
+  await expect.poll(async () => rest(await edit(page))).toBe(rest(made));
+  await undo.click();
+  await undo.click();
+  await expect.poll(() => edit(page)).toEqual(before);
+});

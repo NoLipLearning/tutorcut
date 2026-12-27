@@ -176,6 +176,7 @@ import {
   planAdjustmentLayers,
   trackHasAdjustableContent,
   type AdjustmentLayerPlacement,
+  adjustmentEffectsAt,
 } from "./adjustment-layer-engine";
 import {
   getMediaItemCapabilities,
@@ -1959,7 +1960,7 @@ export class VideoEngine {
     {
       // Burn-ins on an adjustment layer count from the layer's first frame, like a clip's.
       const effects = withBurnInText(
-        layer.effects.filter((effect) => effect.enabled !== false),
+        [...adjustmentEffectsAt(layer, time)],
         { id: layer.id, startTime: layer.startTime, inPoint: 0 },
         time - layer.startTime,
         this.burnInSource,

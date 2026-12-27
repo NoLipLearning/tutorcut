@@ -79,7 +79,7 @@ export function drawLightBurst(ctx: Ctx, outgoing: CanvasImageSource, incoming: 
   });
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  for (let gain = a * 1.8; gain > 0; gain--) {
+  for (let gain = a * 1.1; gain > 0; gain--) {
     ctx.globalAlpha = Math.min(1, gain);
     ctx.drawImage(ctx.canvas, 0, 0);
   }
@@ -87,7 +87,7 @@ export function drawLightBurst(ctx: Ctx, outgoing: CanvasImageSource, incoming: 
   const far = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));
   const light = ctx.createRadialGradient(cx, cy, 0, cx, cy, far);
   for (let i = 0; i <= 16; i++) {
-    const at = clamp(a ** 3 * 2.2 - ((far / h) * (1.9 - 1.9 * a) * i) / 16, 0, 1) + a ** 4;
+    const at = a ** 4 * 1.7 - ((far / h) * (1.6 - 1.6 * a) * i) / 16;
     light.addColorStop(i / 16, `rgba(255,255,255,${clamp(at, 0, 1)})`);
   }
   ctx.fillStyle = light;

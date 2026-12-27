@@ -6,3 +6,7 @@ A folder of effects, transitions and word looks. All of them are pure functions 
 - **Ready-made versions**: `HYPER_PRESETS` in the same file.
 - **Transitions**: Whip Strip and Light Burst, `hyper-transitions.ts` (canvas) and `transition-gpu-shaders.ts` (WebGPU).
 - **Word looks**: Type Streak, Word Swarm and Blink Card, `packages/core/src/text/text-copies.ts`.
+- **Light Flicker** (`hyper-flicker`) and **Neon Outline** (`hyper-outline`) are effects too; the exports count their flashes and warn about fast ones.
+- **One effect over everything**: put it on an adjustment layer. Moving effects run from the layer's first frame.
+- **Auto-Edit** (the Hyperjumper Auto-Edit button): `packages/core/src/timeline/hyper-auto-edit.ts` plans the cuts and looks from the footage, the music and a seed; `apps/web/src/services/hyper-edit/` looks at the media and writes the sequence. The same seed gives the same video, and one undo removes it.
+- **Check**: `apps/web/e2e/hyperjumper.spec.ts` compares the canvas and GPU version of every effect and runs the button. A shader that does not compile falls back to the canvas version without a message, so run it after changing GLSL.

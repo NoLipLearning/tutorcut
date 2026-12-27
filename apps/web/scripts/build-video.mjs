@@ -21,6 +21,12 @@ const fps = spec.fps ?? 30, width = spec.width ?? 1920, height = spec.height ?? 
 const folder = dirname(resolve(specPath));
 const files = Object.fromEntries(Object.entries(spec.media ?? {}).map(([name, path]) => [name, isAbsolute(path) ? path : join(folder, path)]));
 for (const [name, path] of Object.entries(files)) if (!existsSync(path)) { console.error(`media "${name}" not found: ${path}`); process.exit(2); }
+// A clip with several media steps through them: one clip each, "every" frames long.
+spec.clips = (spec.clips ?? []).flatMap(({ media, every, transition, ...clip }) => {
+  if (!Array.isArray(media)) return [{ media, ...clip, ...(transition ? { transition } : {}) }];
+  const step = every ?? (spec.unit === "seconds" ? 2 / fps : 2), count = Math.ceil(clip.for / step - 1e-6);
+  return Array.from({ length: count }, (_, i) => ({ ...clip, media: media[i % media.length], at: clip.at + i * step, for: Math.min(step, clip.for - i * step), ...(i === 0 && transition ? { transition } : {}) }));
+});
 const names = Object.values(files).map((path) => basename(path));
 if (new Set(names).size !== names.length) { console.error("two media files share a file name; rename one"); process.exit(2); }
 
@@ -77,7 +83,10 @@ try {
     // The first track named is the bottom one, so tracks are made from the top down.
     const pictures = [...new Set((spec.clips ?? []).map((c) => c.track ?? "main"))];
     const texts = [...new Set((spec.texts ?? []).map((t) => t.track ?? "words"))];
-    const topFirst = [...(spec.tracks ?? [...pictures, ...texts])].reverse();
+    const overs = [...new Set((spec.over ?? []).map((o) => o.track ?? "over everything"))];
+    const topFirst = [...(spec.tracks ?? [...pictures, ...texts])];
+    for (const name of overs) if (!topFirst.includes(name)) topFirst.push(name);
+    topFirst.reverse();
     for (const name of topFirst) await trackFor(name, texts.includes(name) ? "text" : "video");
 
     const effectsFor = async (id, effects = [], label) => {
@@ -121,6 +130,16 @@ try {
       }
       const effectIds = await effectsFor(clip.id, text.effects, label);
       if (text.keys) state().updateTextClipKeyframes(clip.id, keysFor(text.keys, effectIds));
+    }
+    // Effects on everything below: adjustment layers.
+    if (spec.over?.length) {
+      const layers = spec.over.map((over) => ({
+        id: crypto.randomUUID(), trackId: tracks[over.track ?? "over everything"], name: "Over everything", startTime: seconds(over.at), duration: seconds(over.for),
+        effects: (over.effects ?? []).map(({ type, ...params }) => ({ id: crypto.randomUUID(), type, enabled: true, params: { ...window.__openreelE2E.core.proEffects.PRO_EFFECT_DEFAULTS[type], ...params } })),
+        opacity: over.opacity ?? 1, blendMode: over.blend ?? "normal", enabled: true, affectedTracks: "all",
+        transform: { position: { x: 0, y: 0 }, scale: { x: 1, y: 1 }, rotation: 0, anchor: { x: 0.5, y: 0.5 }, opacity: 1 },
+      }));
+      check("over", await state().executeAction({ id: crypto.randomUUID(), timestamp: Date.now(), type: "adjustment/setAll", params: { layers } }));
     }
     for (const [index, sound] of (spec.sounds ?? []).entries()) {
       const item = state().project.mediaLibrary.items.find((i) => i.name === fileNames[sound.media]);

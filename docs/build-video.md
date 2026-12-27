@@ -27,12 +27,16 @@ Times are in frames, unless `"unit": "seconds"`.
     { "text": "THEY ARRIVE", "at": 0, "for": 30, "style": { "fontSize": 110 },
       "animation": { "preset": "type-streak", "in": 7, "stagger": 5, "unit": "word" } }
   ],
+  "over": [{ "at": 12, "for": 18, "effects": [{ "type": "hyper-flicker", "amount": 80, "seed": 5 }] }],
   "sounds": [{ "media": "song", "at": 0, "for": 50, "volume": 1 }],
   "frames": [0, 12, 31]
 }
 ```
 
 - `tracks` lists tracks from the bottom up. Left out, clips go under texts.
+- `over` puts effects on everything below: every track, or the tracks under the one named in `track` (add that name to `tracks` where it belongs). It takes `opacity` and `blend` too.
+- `"onlyOn": "subject"` or `"background"` in any effect keeps it to the person or to what is behind them.
+- `"media": ["a", "b", "c"], "every": 2` steps through pictures, a new one every 2 frames.
 - `transition` on a clip joins it to the clip before it on the same track, which must end where this one starts.
 - A key's `at` counts from the start of its clip. `"effects[0].amount"` is a setting of the clip's first effect. Others: `scale.x`, `scale.y`, `position.x`, `position.y`, `rotation`, `opacity`. `easing` is `linear` unless given.
 - Percent settings run from 0 to 100, as in the app. The settings of every effect: `packages/core/src/video/hyper-effects.ts` and `pro-effects.ts`. Transitions: `packages/core/src/video/transition-default-params.ts`. Word looks: `packages/core/src/text/text-animation-presets.ts`.

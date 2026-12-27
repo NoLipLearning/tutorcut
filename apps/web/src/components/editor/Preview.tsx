@@ -98,6 +98,7 @@ import {
   type AdjustmentLayer,
   type AdjustmentLayerPlacement,
   AdjustmentLayerSchedule,
+  adjustmentEffectsAt,
   planAdjustmentLayers,
   trackHasAdjustableContent,
   drawImageWithBlend,
@@ -286,7 +287,7 @@ const applyPreviewAdjustmentLayers = async (
   for (const layer of layers) {
     // Burn-ins on an adjustment layer count from the layer's first frame, like a clip's.
     const effects = withBurnInText(
-      layer.effects.filter((effect) => effect.enabled !== false),
+      [...adjustmentEffectsAt(layer, time)],
       { id: layer.id, startTime: layer.startTime, inPoint: 0 },
       time - layer.startTime,
       currentBurnInSource(),

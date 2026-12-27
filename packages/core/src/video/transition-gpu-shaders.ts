@@ -243,9 +243,9 @@ fn shade(pos: vec2f) -> vec4f {
   for (var i = 0; i < 24; i = i + 1) {
     sum = sum + max(shot(u.a.xy + d * (1.0 - u.a.w * a * 0.92 * (f32(i) + 0.5) / 24.0)).rgb, own.rgb * 0.4) / 24.0;
   }
-  let light = clamp(a * a * a * 2.2 - far * (1.9 - 1.9 * a), 0.0, 1.0) + a * a * a * a;
+  let light = clamp(a * a * a * a * 1.7 - far * (1.6 - 1.6 * a), 0.0, 1.0);
   let q = clamp(a / 0.25, 0.0, 1.0);
-  let rgb = clamp(mix(own.rgb, sum * (1.0 + a * 1.8), q * q * (3.0 - 2.0 * q)) + vec3f(light), vec3f(0.0), vec3f(1.0));
+  let rgb = clamp(mix(own.rgb, sum * (1.0 + a * 1.1), q * q * (3.0 - 2.0 * q)) + vec3f(light), vec3f(0.0), vec3f(1.0));
   return vec4f(rgb, max(own.a, clamp(light, 0.0, 1.0)));
 }`,
 
