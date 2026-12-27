@@ -68,6 +68,8 @@ async function captureAt(
   const rerender = moved || options.bypass || options.whiteBalanceInputClip !== undefined;
   if (!control && rerender) return null;
   if (rerender && isPlaying()) return null;
+  // The canvas can still hold an older frame while the one under the playhead decodes: ask for it and wait.
+  const settle = !rerender && !isPlaying();
 
   store.setCaptureBusy(true);
   try {
@@ -75,7 +77,7 @@ async function captureAt(
     if (options.whiteBalanceInputClip !== undefined) {
       getEffectsBridge().setWhiteBalanceInputView(options.whiteBalanceInputClip);
     }
-    if (control && rerender) {
+    if (control && (rerender || settle)) {
       await control.renderAt(time, { scrubbing: moved });
     }
     return await snapshotProgramCanvas();

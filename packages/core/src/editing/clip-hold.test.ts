@@ -62,6 +62,7 @@ describe("extend frame", () => {
   it("reads the last frame of the footage, not the one after the cut", () => {
     const engine = getSpeedEngine();
     engine.setClipSpeed("held", 1, 4);
+    engine.getClipSpeedData("held")!.holdsLastFrame = true;
     expect(engine.getSourceTimeAtPlaybackTime("held", 3.5)).toBeCloseTo(3.5, 6);
     expect(engine.getSourceTimeAtPlaybackTime("held", 5)).toBeCloseTo(3.999, 6);
   });

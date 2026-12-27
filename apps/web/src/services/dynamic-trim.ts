@@ -1,5 +1,6 @@
 import {
   applyTimelineToolEdits,
+  getSpeedEngine,
   isEditPointValid,
   reconcileMulticamAudio,
   type Project,
@@ -233,11 +234,20 @@ function update(patch: Partial<DynamicTrimSession>): void {
   if (session) useEditPointStore.getState().setDynamicTrim({ ...session, ...patch });
 }
 
+/** Tells the speed engine how much footage each clip of `project` uses, so the monitor reads past the stored cut. */
+function footageFrom(project: Project): void {
+  for (const clip of project.timeline.tracks.flatMap((track) => track.clips)) {
+    const data = getSpeedEngine().getClipSpeedData(clip.id);
+    if (data) data.originalDuration = clip.outPoint - clip.inPoint;
+  }
+}
+
 function endSession(): DynamicTrimSession | null {
   stopTimer();
   clearMonitorQueue();
   const session = useEditPointStore.getState().dynamicTrim;
   if (!session) return null;
+  footageFrom(useProjectStore.getState().project);
   useEditPointStore.getState().setDynamicTrim(null);
   const ui = useUIStore.getState();
   if (session.savedSnap && !ui.snapSettings.enabled) ui.setSnapEnabled(true);
@@ -268,6 +278,7 @@ function moveTo(requested: number, direction: -1 | 0 | 1): void {
     const live = useEditPointStore.getState().dynamicTrim;
     if (!live) return;
     const previewProject = buildPreviewProject(plan, planned?.project);
+    footageFrom(previewProject ?? useProjectStore.getState().project);
     useTimelineStore.getState().seekTo(
       dynamicTrimMonitorTime(live.edge, live.clipId, previewProject, live.anchorTime + applied / frameRate()),
     );
