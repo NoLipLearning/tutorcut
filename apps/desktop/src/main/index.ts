@@ -488,7 +488,9 @@ app.whenReady().then(async () => {
   handle(CHANNELS.exportSegmentsAudioFinish, z.object({ sessionId: z.string() }), segmentAudioFinish);
   handle(CHANNELS.exportSegmentsFail, z.object({ sessionId: z.string(), message: z.string() }), segmentWorkerFail);
   const backupSettingsFile = path.join(app.getPath("userData"), "backup-copies.json");
-  const backupSettings = () => readBackupSettings(backupSettingsFile, path.join(app.getPath("documents"), "TutorCut Backups"));
+  // A separate profile (--user-data-dir) keeps its own copies, so its start screen never offers another profile's work.
+  const backupHome = app.commandLine.hasSwitch("user-data-dir") ? app.getPath("userData") : app.getPath("documents");
+  const backupSettings = () => readBackupSettings(backupSettingsFile, path.join(backupHome, "TutorCut Backups"));
   handle(CHANNELS.backupsGet, z.undefined(), backupSettings);
   handle(CHANNELS.backupsSetEnabled, z.object({ enabled: z.boolean() }), async ({ enabled }) =>
     writeBackupSettings(backupSettingsFile, { ...(await backupSettings()), enabled }),
