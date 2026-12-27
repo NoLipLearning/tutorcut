@@ -49,6 +49,7 @@ import {
 } from "@openreel/core";
 import { ToolcraftClickableCard, ToolcraftText } from "@openreel/ui";
 import { useProjectStore } from "../../stores/project-store";
+import { editComposition } from "../edit-composition";
 import { useMotionStore } from "../stores/motion-store";
 import { ShaderPreviewBrowser } from "../../components/shaders/ShaderPreviewBrowser";
 import { MotionEffectPreview } from "./MotionEffectPreview";
@@ -335,9 +336,7 @@ export function EffectsPanel({ composition, embedded = false }: EffectsPanelProp
         composition.layers.some((layer) => layer.id === id),
       )
     : [];
-  const upsertMotionComposition = useProjectStore(
-    (state) => state.upsertMotionComposition,
-  );
+  const upsertMotionComposition = editComposition;
 
   const replaceLayer = (nextLayer: MotionLayer) => {
     void upsertMotionComposition({

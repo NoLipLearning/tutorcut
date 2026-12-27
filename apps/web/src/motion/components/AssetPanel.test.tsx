@@ -58,13 +58,14 @@ describe("AssetPanel", () => {
   it("renders the assets header, search, category tabs and compositions list", () => {
     render(<AssetPanel composition={composition} />);
 
-    expect(screen.getByText("Assets")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Import SVG" })).toBeTruthy();
+    expect(screen.getByText("Import")).toBeTruthy();
+    expect(screen.queryByText("Audio")).toBeNull();
+    expect(screen.getByRole("button", { name: "SVG" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Import Lottie" })).toBeTruthy();
     expect(
       screen.getByPlaceholderText(/search assets/i),
     ).toBeTruthy();
-    for (const tab of ["All", "Footage", "Images", "Audio", "Solids", "Comps"]) {
+    for (const tab of ["All", "Footage", "Images", "Solids", "Comps"]) {
       expect(screen.getByText(tab)).toBeTruthy();
     }
     expect(screen.getByText("Compositions")).toBeTruthy();

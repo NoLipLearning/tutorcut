@@ -26,7 +26,7 @@ import {
   type MotionShapeLayer,
   type MotionShapePathPoint,
 } from "@openreel/core";
-import { useProjectStore } from "../../stores/project-store";
+import { editComposition } from "../edit-composition";
 import { useMotionStore } from "../stores/motion-store";
 import {
   Button,
@@ -67,9 +67,7 @@ export function DeformPanel({
   const selectedLayer =
     composition.layers.find((layer) => layer.id === selectedLayerId) ?? null;
   const shapeLayer = selectedLayer?.type === "shape" ? selectedLayer : null;
-  const upsertMotionComposition = useProjectStore(
-    (state) => state.upsertMotionComposition,
-  );
+  const upsertMotionComposition = editComposition;
 
   const replaceLayer = (nextLayer: MotionShapeLayer) => {
     void upsertMotionComposition({

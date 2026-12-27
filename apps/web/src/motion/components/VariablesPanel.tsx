@@ -28,7 +28,7 @@ import {
   type MotionVariableType,
 } from "@openreel/core";
 import { ToolcraftClickableCard, ToolcraftText } from "@openreel/ui";
-import { useProjectStore } from "../../stores/project-store";
+import { editComposition } from "../edit-composition";
 import { useMotionStore } from "../stores/motion-store";
 import {
   ColorInput,
@@ -75,9 +75,7 @@ export function VariablesPanel({
     Record<string, MotionVariableBindingTarget>
   >({});
   const selectedLayerId = useMotionStore((state) => state.selectedLayerId);
-  const upsertMotionComposition = useProjectStore(
-    (state) => state.upsertMotionComposition,
-  );
+  const upsertMotionComposition = editComposition;
   const selectedLayer =
     composition.layers.find((layer) => layer.id === selectedLayerId) ?? null;
 

@@ -45,16 +45,12 @@ describe("createMotionLayerOfType shape", () => {
 });
 
 describe("createMotionLayerOfType scene3d", () => {
-  it("creates a scene-mode 3D layer with one object and a camera", () => {
-    const layer = createMotionLayerOfType(
-      composition,
-      "scene3d",
-    ) as MotionScene3DLayer;
+  it("creates a scene that fills the picture, with words, lights and a camera", () => {
+    const layer = createMotionLayerOfType(composition, "scene3d") as MotionScene3DLayer;
     expect(layer.type).toBe("scene3d");
-    expect(layer.objects).toBeDefined();
-    expect(layer.objects?.length).toBe(1);
-    expect(layer.objects?.[0].object.kind).toBe("rounded-box");
-    expect(layer.camera).toBeDefined();
-    expect(layer.lighting?.environment).toBe("studio");
+    expect([layer.width, layer.height]).toEqual([composition.width, composition.height]);
+    expect(layer.stage?.items).toHaveLength(1);
+    expect(layer.stage?.lights.length).toBeGreaterThan(0);
+    expect(layer.stage?.camera.length).toBeGreaterThan(1);
   });
 });

@@ -26,6 +26,7 @@ import {
 } from "@openreel/core";
 import { ToolcraftText } from "@openreel/ui";
 import { useProjectStore } from "../../stores/project-store";
+import { editComposition } from "../edit-composition";
 import { useMotionStore } from "../stores/motion-store";
 import {
   Button,
@@ -71,9 +72,7 @@ export function MotionSyncPanel({
   const selectAudioClip = useMotionStore((state) => state.selectAudioClip);
   const setRightTab = useMotionStore((state) => state.setRightTab);
   const project = useProjectStore((state) => state.project);
-  const upsertMotionComposition = useProjectStore(
-    (state) => state.upsertMotionComposition,
-  );
+  const upsertMotionComposition = editComposition;
   const mediaSources = project.mediaLibrary.items.filter(
     (item) => item.type !== "image" && item.waveformData && item.metadata.duration > 0,
   );
@@ -210,7 +209,7 @@ export function MotionSyncPanel({
         />
       )}
       <div className={embedded ? "" : "min-h-0 flex-1 overflow-auto"}>
-        <Section
+{(composition.audioClips ?? []).length > 0 && <Section
           title={`Audio Clips (${(composition.audioClips ?? []).length})`}
           icon={Music2}
         >
@@ -347,7 +346,7 @@ export function MotionSyncPanel({
               ))}
             </div>
           )}
-        </Section>
+        </Section>}
 
         <Section title="Beat Grid" icon={RadioTower}>
           <div className="grid grid-cols-3 gap-2.5">

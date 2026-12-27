@@ -1264,7 +1264,7 @@ export function MotionTimeline({ composition }: MotionTimelineProps): JSX.Elemen
   const showCameraTrack =
     hasActiveMotionCamera(composition) ||
     composition.layers.some(
-      (candidate) => candidate.type === "scene3d" || motionLayerMayUse3D(candidate),
+      (candidate) => (candidate.type === "scene3d" && !candidate.stage) || motionLayerMayUse3D(candidate),
     );
   const selectedCamera =
     !selectedLayer && !selectedLight && activeCameraProperty !== null;

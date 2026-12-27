@@ -90,6 +90,7 @@ import {
 } from "@openreel/core";
 import { ToolcraftText } from "@openreel/ui";
 import { useProjectStore } from "../../stores/project-store";
+import { editComposition } from "../edit-composition";
 import { useMotionStore } from "../stores/motion-store";
 import {
   graphPointToNormalizedHandle,
@@ -339,9 +340,7 @@ export function GraphEditorPanel({
   const setSelectedProperty = useMotionStore((state) => state.setSelectedProperty);
   const playhead = useMotionStore((state) => state.playhead);
   const setPlayhead = useMotionStore((state) => state.setPlayhead);
-  const upsertMotionComposition = useProjectStore(
-    (state) => state.upsertMotionComposition,
-  );
+  const upsertMotionComposition = editComposition;
   const updateMotionCompositionPreview = useProjectStore(
     (state) => state.updateMotionCompositionPreview,
   );
@@ -909,7 +908,7 @@ export function GraphEditorPanel({
       {embedded ? null : <PanelHeader title="Graph Editor" icon={Activity} />}
       <div className={embedded ? "" : "min-h-0 flex-1 overflow-auto"}>
         <Section title="Animated Property" icon={ListTree}>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid max-h-44 grid-cols-2 gap-1 overflow-y-auto">
             {availableProperties.map((item) => {
               const active = item.property === property;
               const count = getMotionLayerPropertyKeyframes(
@@ -922,7 +921,7 @@ export function GraphEditorPanel({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedProperty(item.property)}
-                  className={`flex min-w-0 items-center justify-between gap-2 rounded-[7px] border px-2.5 py-2 text-left transition-colors ${
+                  className={`flex min-w-0 items-center justify-between gap-2 rounded-[6px] border px-2 py-1 text-left transition-colors ${
                     active
                       ? "border-accent bg-selected text-accent"
                       : "border-border bg-bg-1 text-fg-2 hover:border-border-strong hover:bg-bg-2"

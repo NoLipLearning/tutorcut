@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { Button, Input, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Slider } from "@openreel/ui";
-import { MoveHorizontal, Shuffle } from "lucide-react";
+import { MoveHorizontal, RotateCcw, Shuffle } from "lucide-react";
 import { sceneOfClip } from "@openreel/core";
 import { STAGE_PRESETS, stageOf, type StagePresetId } from "@openreel/core/motion/motion-stage";
 import { useT } from "@openreel/i18n/react";
@@ -44,6 +44,14 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
     );
   };
   const percent = (value: number) => `${Math.round(value * 100)}%`;
+  if (stage.edited) {
+    return (
+      <section className="scene-section space-y-2 border-b border-border p-3" aria-label={t("3D scene")} aria-busy={busy}>
+        <p className="text-[11px] leading-snug text-fg-3">{t("You changed this scene by hand in its layers. Starting over brings back the ready-made one and these simple controls.")}</p>
+        <Button variant="ghost" size="sm" className="gap-1.5" disabled={busy} onClick={() => void change({})}><RotateCcw size={13} aria-hidden />{t("Start over")}</Button>
+      </section>
+    );
+  }
   return (
     <section className="scene-section space-y-3 border-b border-border p-3" aria-label={t("3D scene")} aria-busy={busy}>
       <div className="flex items-center gap-2">

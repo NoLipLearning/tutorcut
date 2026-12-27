@@ -5,9 +5,9 @@ import {
   createMotionScene3DLayer,
   DEFAULT_MOTION_TRANSFORM,
   DEFAULT_SHAPE_STYLE,
+  starterStage,
   type MotionComposition,
   type MotionLayer,
-  type MotionObject3D,
 } from "@openreel/core";
 
 export type CreatableMotionLayerType =
@@ -115,48 +115,20 @@ export function createMotionLayerOfType(
       });
     case "particle":
       return createMotionParticleLayer(composition, { id, position });
-    case "scene3d": {
-      const heroObject: MotionObject3D = {
-        kind: "rounded-box",
-        size: 0.5,
-        depth: 1,
-        cornerRadius: 0.12,
+    case "scene3d":
+      return {
+        ...createMotionScene3DLayer({
+          id,
+          name: "3D Scene",
+          duration: composition.duration,
+          compositionWidth: composition.width,
+          compositionHeight: composition.height,
+          width: composition.width,
+          height: composition.height,
+          object: { kind: "plane" },
+        }),
+        stage: starterStage("TEXT"),
       };
-      return createMotionScene3DLayer({
-        id,
-        name: "3D Scene",
-        duration: composition.duration,
-        compositionWidth: composition.width,
-        compositionHeight: composition.height,
-        x: position.x,
-        y: position.y,
-        object: heroObject,
-        objects: [
-          {
-            id: makeId("scene-obj"),
-            name: "Object 1",
-            object: heroObject,
-            material: {
-              kind: "physical",
-              color: "#10b981",
-              metalness: 0.1,
-              roughness: 0.4,
-            },
-            transform3d: {
-              position: { x: 0, y: 0, z: 0 },
-              rotation: { x: 0, y: 0, z: 0 },
-              scale: { x: 1, y: 1, z: 1 },
-            },
-          },
-        ],
-        camera: {
-          position: { x: 0, y: 0.5, z: 4 },
-          target: { x: 0, y: 0, z: 0 },
-          fov: 35,
-        },
-        lighting: { environment: "studio", groundShadow: true },
-      });
-    }
     default: {
       const exhaustive: never = type;
       throw new Error(`Unsupported motion layer type: ${String(exhaustive)}`);

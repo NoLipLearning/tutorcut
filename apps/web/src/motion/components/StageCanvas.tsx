@@ -5009,6 +5009,14 @@ function RendererBackedStagePreview({
     creationFallback,
   };
 
+  // A moment asked for while another picture was being drawn. Whoever finishes draws it,
+  // or the stage would keep showing nothing until the playhead moves.
+  const drawWaiting = useCallback((): void => {
+    const waiting = pendingTimeRef.current;
+    pendingTimeRef.current = null;
+    if (waiting !== null) renderFnRef.current?.(waiting);
+  }, []);
+
   const invalidationKeyRef = useRef<FrameCacheInvalidationKey | null>(null);
   const fontTimeRef = useRef(time);
   fontTimeRef.current = time;
@@ -5162,6 +5170,7 @@ function RendererBackedStagePreview({
           inFlightRef.current = false;
           if (disposed) {
             bitmap.close();
+            drawWaiting();
             return;
           }
           const activeCache = cacheRef.current;
@@ -5193,7 +5202,10 @@ function RendererBackedStagePreview({
         })
         .catch((error: unknown) => {
           inFlightRef.current = false;
-          if (disposed) return;
+          if (disposed) {
+            drawWaiting();
+            return;
+          }
           onVisibleFrameChange?.(false);
           if (drawCreationFallback(safeTime)) {
             const next = pendingTimeRef.current;
@@ -5213,7 +5225,7 @@ function RendererBackedStagePreview({
       disposed = true;
       renderFnRef.current = null;
     };
-  }, [composition, onVisibleFrameChange, resolution, renderer, publishRanges]);
+  }, [composition, onVisibleFrameChange, resolution, renderer, publishRanges, drawWaiting]);
 
   useEffect(() => {
     renderFnRef.current?.(time);
@@ -5283,6 +5295,7 @@ function RendererBackedStagePreview({
           inFlightRef.current = false;
           if (stopped || !cacheRef.current) {
             bitmap.close();
+            drawWaiting();
             return;
           }
           if (cacheRef.current.has(targetFrame)) {
@@ -5291,6 +5304,7 @@ function RendererBackedStagePreview({
             cacheRef.current.setFrame(targetFrame, bitmap);
           }
           publishRanges();
+          drawWaiting();
           if (cacheRef.current.frameCount <= framesBefore) {
             finishFill();
             return;
@@ -5309,6 +5323,7 @@ function RendererBackedStagePreview({
         })
         .catch(() => {
           inFlightRef.current = false;
+          drawWaiting();
           setFrameCacheState({ filling: false });
         });
     };
@@ -5319,7 +5334,7 @@ function RendererBackedStagePreview({
       if (rafId !== null) cancelAnimationFrame(rafId);
       setFrameCacheState({ filling: false });
     };
-  }, [isPlaying, explicitFill, composition, resolution, renderer, publishRanges, time]);
+  }, [isPlaying, explicitFill, composition, resolution, renderer, publishRanges, drawWaiting, time]);
 
   return (
     <>

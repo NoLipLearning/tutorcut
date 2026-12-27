@@ -27,6 +27,7 @@ import {
 import { ToolcraftClickableCard, ToolcraftText } from "@openreel/ui";
 import { useProjectStore } from "../../stores/project-store";
 import { toast } from "../../stores/notification-store";
+import { editComposition } from "../edit-composition";
 import { useMotionStore } from "../stores/motion-store";
 import { autoTrackVideoFeature } from "../motion-auto-track";
 import {
@@ -67,9 +68,7 @@ export function MotionTrackingPanel({
   const setPlayhead = useMotionStore((state) => state.setPlayhead);
   const selectedLayerId = useMotionStore((state) => state.selectedLayerId);
   const setRightTab = useMotionStore((state) => state.setRightTab);
-  const upsertMotionComposition = useProjectStore(
-    (state) => state.upsertMotionComposition,
-  );
+  const upsertMotionComposition = editComposition;
   const mediaItems = useProjectStore((state) => state.project.mediaLibrary.items);
   const [isAutoTracking, setIsAutoTracking] = useState(false);
   const selectedLayer =

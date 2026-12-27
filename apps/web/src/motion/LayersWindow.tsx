@@ -21,6 +21,7 @@ import { MotionTrackingPanel } from "./components/MotionTrackingPanel";
 import { PropertiesPanel } from "./components/PropertiesPanel";
 import { StageCanvas } from "./components/StageCanvas";
 import { VariablesPanel } from "./components/VariablesPanel";
+import { holdPointer } from "./edit-composition";
 import { useMotionAudioPlayback } from "./hooks/use-motion-audio-playback";
 import { useMotionPlayback } from "./hooks/use-motion-playback";
 import { useMotionStore, type MotionRightTab } from "./stores/motion-store";
@@ -113,6 +114,7 @@ export function LayersWindow({ clipId }: { readonly clipId: string }) {
     root.current?.focus();
     return () => { if (before instanceof HTMLElement && before.isConnected) before.focus(); };
   }, []);
+  useEffect(() => { const hook = (window as { __openreelE2E?: { layers?: unknown } }).__openreelE2E; if (hook) hook.layers = useMotionStore; }, []);
   useMotionPlayback(composition);
   useMotionAudioPlayback(composition);
 
@@ -130,7 +132,7 @@ export function LayersWindow({ clipId }: { readonly clipId: string }) {
   const shownLength = clip ? Math.max(clip.outPoint, clip.inPoint + clip.duration * Math.abs(clip.speed ?? 1)) : 0;
   const tab = (active: boolean) => `h-7 flex-1 gap-1.5 px-2 text-xs ${active ? "bg-bg-3 text-fg" : "text-fg-3"}`;
   return (
-    <div ref={root} role="dialog" aria-modal="true" aria-label={t("Layers")} tabIndex={-1} data-editor-shortcuts="off" className="layers-window absolute inset-0 z-[150] flex flex-col overflow-hidden bg-bg text-fg outline-none">
+    <div ref={root} role="dialog" aria-modal="true" aria-label={t("Layers")} tabIndex={-1} data-editor-shortcuts="off" onPointerDownCapture={holdPointer} className="layers-window absolute inset-0 z-[150] flex flex-col overflow-hidden bg-bg text-fg outline-none">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-bg-1 px-3">
         <Button variant="ghost" size="sm" className="gap-1.5" onClick={done}><ArrowLeft size={15} aria-hidden />{stack.length ? t("Back") : t("Back to timeline")}</Button>
         <Input key={`${composition.id}:${composition.name}`} aria-label={t("Name")} defaultValue={composition.name} className="mx-auto h-7 max-w-64 border-transparent bg-transparent text-center text-[13px] font-semibold hover:border-border"

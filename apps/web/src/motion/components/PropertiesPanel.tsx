@@ -171,6 +171,7 @@ import {
   type BlendMode,
 } from "@openreel/core";
 import { useProjectStore } from "../../stores/project-store";
+import { editComposition } from "../edit-composition";
 import { useMotionStore } from "../stores/motion-store";
 import {
   Button,
@@ -185,6 +186,7 @@ import {
   IconButton,
 } from "./primitives";
 import { Scene3DInspector } from "./inspector/Scene3DInspector";
+import { StageInspector } from "./inspector/StageInspector";
 import { ShapeContentsSection } from "./ShapeContentsSection";
 import { ShaderPreviewBrowser } from "../../components/shaders/ShaderPreviewBrowser";
 
@@ -422,9 +424,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
   const setRightTab = useMotionStore((state) => state.setRightTab);
   const playhead = useMotionStore((state) => state.playhead);
   const autoKeyframe = useMotionStore((state) => state.autoKeyframe);
-  const upsertMotionComposition = useProjectStore(
-    (state) => state.upsertMotionComposition,
-  );
+  const upsertMotionComposition = editComposition;
   const motionCompositions = useProjectStore(
     (state) => state.project.motionCompositions ?? [],
   );
@@ -940,6 +940,16 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
           </>
         ) : selectedLayer ? (
           <>
+            {selectedLayer.type === "scene3d" && selectedLayer.stage ? (
+              <StageInspector
+                key={selectedLayer.id}
+                layer={{ ...selectedLayer, stage: selectedLayer.stage }}
+                assets={composition.assets}
+                time={selectedLayerLocalTime}
+                onSeek={(time) => useMotionStore.getState().setPlayhead(selectedLayer.startTime + time)}
+                onChange={(stage) => replaceLayer({ ...selectedLayer, stage })}
+              />
+            ) : null}
             <Section title="Transform" icon={Move} keepOpenInAccordion>
               <FlatRow label="Position">
                 <AxisPill
@@ -1495,14 +1505,14 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
               </>
             ) : null}
 
-            {selectedLayer.type === "scene3d" ? (
+            {selectedLayer.type === "scene3d" && !selectedLayer.stage ? (
               <Scene3DInspector
                 layer={selectedLayer}
                 replaceLayer={replaceLayer}
               />
             ) : null}
 
-            {selectedLayer.type === "scene3d" ? (
+            {selectedLayer.type === "scene3d" && !selectedLayer.stage ? (
               <Section title="Lighting & Environment" icon={Lightbulb}>
                 <Field label="Environment" hint="image-based lighting">
                   <SelectControl

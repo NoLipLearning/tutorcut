@@ -51,7 +51,6 @@ const CATEGORY_TABS: ReadonlyArray<{ id: AssetCategory; label: string }> = [
   { id: "all", label: "All" },
   { id: "footage", label: "Footage" },
   { id: "images", label: "Images" },
-  { id: "audio", label: "Audio" },
   { id: "solids", label: "Solids" },
   { id: "comps", label: "Comps" },
 ];
@@ -382,8 +381,11 @@ export function AssetPanel({ composition }: AssetPanelProps): JSX.Element {
         }));
     }
 
+    const listed = new Set(mediaItems.map((item) => item.id));
     const sceneEntries = composition.assets
       .filter((asset) => {
+        // The project's media is listed below, with its own picture.
+        if (!sceneAssetsOnly && asset.mediaId && listed.has(asset.mediaId)) return false;
         if (!matchesQuery(asset.name)) return false;
         if (category === "all") return true;
         if (category === "footage") return asset.type === "video";
@@ -414,11 +416,10 @@ export function AssetPanel({ composition }: AssetPanelProps): JSX.Element {
       ? []
       : mediaItems
       .filter((item) => {
-        if (!matchesQuery(item.name)) return false;
+        if (item.type === "audio" || !matchesQuery(item.name)) return false;
         if (category === "all") return true;
         if (category === "footage") return item.type === "video";
         if (category === "images") return item.type === "image";
-        if (category === "audio") return item.type === "audio";
         if (category === "solids") return false;
         return false;
       })
@@ -449,13 +450,13 @@ export function AssetPanel({ composition }: AssetPanelProps): JSX.Element {
   ]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col p-[18px_16px]">
+    <div className="flex h-full min-h-0 flex-col p-3">
       <div className="mb-[14px] flex items-center justify-between">
-        <span className="text-[18px] font-bold text-fg">Assets</span>
+        <span className="text-[13px] font-semibold text-fg">Import</span>
         <div className="flex items-center gap-1">
           <ToolcraftFileDropControl
-            accept="image/*,video/*,audio/*"
-            label={isImportingMedia ? "Importing…" : "Import Media"}
+            accept="image/*,video/*"
+            label={isImportingMedia ? "Importing…" : "Media"}
             icon={<Upload size={14} aria-hidden />}
             onChange={handleMediaInputChange}
             variant="button"
@@ -463,7 +464,7 @@ export function AssetPanel({ composition }: AssetPanelProps): JSX.Element {
           />
           <ToolcraftFileDropControl
             accept=".svg,image/svg+xml"
-            label="Import SVG"
+            label="SVG"
             icon={<FileCode2 size={14} aria-hidden />}
             onChange={handleSvgInputChange}
             variant="button"

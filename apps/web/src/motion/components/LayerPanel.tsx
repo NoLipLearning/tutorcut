@@ -385,15 +385,6 @@ export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
     patchLayer(layer.id, { solo: !layer.solo } as Partial<MotionLayer>);
   };
 
-  const duplicateLayer = (layerId: string) => {
-    const result = duplicateMotionLayers(composition, [layerId], {
-      idFactory: () => makeId("motion-layer"),
-      keyframeIdFactory: () => makeId("motion-kf"),
-    });
-    updateComposition(result.composition);
-    setSelectedLayers(result.duplicatedLayerIds);
-  };
-
   const duplicateSelection = () => {
     if (selectedLayerIds.length === 0) return;
     const result = duplicateMotionLayers(composition, selectedLayerIds, {
@@ -510,13 +501,6 @@ export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
     const start = Math.min(anchorIndex, clickedIndex);
     const end = Math.max(anchorIndex, clickedIndex);
     setSelectedLayers(orderForRange.slice(start, end + 1).map((layer) => layer.id));
-  };
-
-  const removeLayer = (layerId: string) => {
-    const nextComposition = removeMotionLayers(composition, [layerId]);
-    updateComposition(nextComposition);
-    const remainingLayerIds = new Set(nextComposition.layers.map((layer) => layer.id));
-    setSelectedLayers(selectedLayerIds.filter((id) => remainingLayerIds.has(id)));
   };
 
   const removeSelection = () => {
@@ -1193,21 +1177,9 @@ export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
                               </span>
                             </button>
                           )}
-                            <div
-                            className={`pointer-events-none absolute inset-y-0 right-0 flex items-center gap-0.5 rounded-l-md pl-3 pr-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [&>button]:pointer-events-auto ${
-                              selected
-                                ? "bg-gradient-to-l from-selected via-selected"
-                                : "bg-gradient-to-l from-bg-1 via-bg-1"
-                            }`}
-                          >
-                            {layer.type === "composition" ? (
-                              <LayerActionButton icon={ExternalLink} label="Open precomp" onClick={() => openPrecompLayer(layer)} />
-                            ) : null}
-                            <LayerActionButton icon={ArrowUp} label="Move forward" onClick={() => moveLayer(layer.id, 1)} />
-                            <LayerActionButton icon={ArrowDown} label="Move backward" onClick={() => moveLayer(layer.id, -1)} />
-                            <LayerActionButton icon={Copy} label="Duplicate layer" onClick={() => duplicateLayer(layer.id)} />
-                            <LayerActionButton icon={Trash2} label="Delete layer" danger onClick={() => removeLayer(layer.id)} />
-                          </div>
+                          {layer.type === "composition" ? (
+                            <LayerActionButton icon={ExternalLink} label="Open precomp" onClick={() => openPrecompLayer(layer)} />
+                          ) : null}
                         </div>
                         {timelineColumnMode === "modes" ? (
                           <div className="flex min-w-0 items-center px-1">

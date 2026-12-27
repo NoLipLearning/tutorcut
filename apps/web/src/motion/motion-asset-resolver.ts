@@ -7,6 +7,8 @@ import type {
   MotionScene3DRenderResult,
 } from "@openreel/core";
 import type { CreationProjectState } from "@openreel/core/creation/index";
+import { useEngineStore } from "../stores/engine-store";
+import { useMotionStore } from "./stores/motion-store";
 
 const imageBitmapCache = new Map<string, Promise<ImageBitmap | null>>();
 const videoElementCache = new Map<string, Promise<HTMLVideoElement | null>>();
@@ -133,7 +135,12 @@ async function resolveVideoFrame(
 ): Promise<ImageBitmap | null> {
   if (asset.type !== "video") return null;
   const video = await getVideoElement(asset, mediaItems);
-  if (!video) return null;
+  if (!video || !useMotionStore.getState().isPlaying) {
+    // Standing still, and for files the browser's own player can't open, the picture comes from where the export gets it.
+    const item = mediaItems.find((one) => one.id === asset.mediaId), engine = item && useEngineStore.getState().videoEngine;
+    const exact = engine ? await engine.resolveMotionVideoFrame({ mediaLibrary: { items: [item] } }, asset, localTime).catch(() => null) : null;
+    if (exact || !video) return exact;
+  }
   await seekVideoTo(video, localTime);
   try {
     return await createImageBitmap(video);

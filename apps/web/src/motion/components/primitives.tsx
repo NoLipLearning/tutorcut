@@ -153,7 +153,8 @@ export function IconButton({
       disabled={disabled || isDisabled}
       onClick={onClick}
       className={cn(
-        "rounded-[7px] text-fg-3 hover:text-fg",
+        "rounded-[7px]",
+        variant !== "primary" && variant !== "solid" && "text-fg-3 hover:text-fg",
         active && "text-fg",
         className,
       )}
@@ -454,7 +455,7 @@ export function NumberInput({
   return (
     <ToolcraftNumberInputControl
       ariaLabel={unit ? `Value in ${unit}` : "Number value"}
-      value={Number.isFinite(value) ? value : 0}
+      value={Number.isFinite(value) ? Math.round(value * 1000) / 1000 : 0}
       min={min}
       max={max}
       step={step}

@@ -1900,8 +1900,8 @@ export class VideoEngine {
     return task;
   }
 
-  /** Footage inside a scene: it plays from its start and goes round again when the scene is longer. */
-  private async resolveMotionVideoFrame(project: Project, asset: MotionAsset, localTime: number): Promise<ImageBitmap | null> {
+  /** Footage inside a scene, for the scene itself and for the layers window: it plays from its start and goes round again when the scene is longer. */
+  async resolveMotionVideoFrame(project: { readonly mediaLibrary: { readonly items: readonly MediaItem[] } }, asset: MotionAsset, localTime: number): Promise<ImageBitmap | null> {
     const media = project.mediaLibrary.items.find((item) => item.id === asset.mediaId);
     if (media?.type !== "video" || !media.blob) return null;
     const { duration, width, height } = media.metadata, time = duration > 0 ? (localTime > duration + 1e-3 ? localTime % duration : Math.min(localTime, duration - 1e-3)) : 0;
