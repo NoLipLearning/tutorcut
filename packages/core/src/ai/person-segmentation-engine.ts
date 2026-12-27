@@ -124,7 +124,7 @@ export class PersonSegmentationEngine {
           reject(new Error(event.message || "Person segmentation worker failed"));
         };
 
-        const request: SegmentationWorkerRequest = { type: "init", appUrl: document.baseURI };
+        const request: SegmentationWorkerRequest = { type: "init", appUrl: typeof document === "undefined" ? "" : document.baseURI };
         worker.postMessage(request);
       });
     } catch (error) {
