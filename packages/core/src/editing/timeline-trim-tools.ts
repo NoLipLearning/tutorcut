@@ -148,7 +148,7 @@ export function prepareTrimToolEdit(
    * span), so refuse with an explanation instead of silently mis-trimming.
    */
   const assertLinearSource = (clip: Clip) => {
-    if (clip.speedKeyframes?.length || clip.freezeFrames?.length)
+    if (clip.speedKeyframes?.length || clip.freezeFrames?.length || clip.holdTail)
       throw new Error(
         `${LABELS[mode]} can't trim a clip with speed ramps or freeze frames, because its source time isn't linear. Remove them or use the Selection tool.`,
       );

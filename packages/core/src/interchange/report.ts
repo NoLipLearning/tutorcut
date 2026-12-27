@@ -104,6 +104,7 @@ export function clipUnsupported(clip: Clip, clipName: string, trackName: string)
       ),
     );
   }
+  if (clip.holdTail) out.push(item("dropped", "Held last frame", "The held last frame is not exported.", where));
   if (clip.freezeFrames?.length) {
     out.push(item("dropped", "Freeze frames", `${clip.freezeFrames.length} freeze frame(s) are not exported.`, where));
   }

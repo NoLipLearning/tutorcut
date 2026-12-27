@@ -1,3 +1,4 @@
+import { clipHold, resizeHold, withHold } from "./clip-hold";
 import { clonePlain } from "./clone-plain";
 import { reconcileGraphicInstances } from "../graphic-templates/instances";
 import { mediaTrimBounds } from "../media/bins";
@@ -223,7 +224,8 @@ export function narrowRippleBounds(
   frame: number,
   ctx: RippleContext,
 ): void {
-  if (edge === "left") bounds.maximum = Math.min(bounds.maximum, item.duration - frame);
+  const hold = kind === "media" ? clipHold(item as Clip) : 0;
+  if (edge === "left") bounds.maximum = Math.min(bounds.maximum, item.duration - hold - frame);
   else bounds.minimum = Math.max(bounds.minimum, frame - item.duration);
   if (kind === "media" && !ctx.isGenerated(item)) {
     const clip = item as Clip,
@@ -234,7 +236,8 @@ export function narrowRippleBounds(
         bounds.minimum,
         -(clip.reversed ? available : clip.inPoint - ctx.trimFloor(clip)) / rate,
       );
-    else
+    // A held last frame can be held for as long as you like.
+    else if (hold <= EPS)
       bounds.maximum = Math.min(
         bounds.maximum,
         (clip.reversed ? clip.inPoint - ctx.trimFloor(clip) : available) / rate,
@@ -255,7 +258,8 @@ export function rippleResizeItem(
   if (kind === "media") {
     const clip = next as Clip,
       original = item as Clip,
-      shift = delta * speed(original);
+      held = edge === "right" ? resizeHold(original, delta) : null,
+      shift = (held ? held.source : delta) * speed(original);
     if (ctx.isGenerated(next))
       next = {
         ...clip,
@@ -269,6 +273,7 @@ export function rippleResizeItem(
       next = original.reversed
         ? { ...clip, inPoint: original.inPoint - shift }
         : { ...clip, outPoint: original.outPoint + shift };
+    if (held && original.holdTail) next = withHold(next as Clip, held.hold);
   }
   return next;
 }

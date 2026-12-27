@@ -336,6 +336,7 @@ export class ActionValidator {
       case "track/remove":
       case "track/lock":
       case "track/setSyncLock":
+      case "track/setMagnetic":
       case "track/hide":
       case "track/mute":
       case "track/solo":
@@ -377,6 +378,16 @@ export class ActionValidator {
             code: "INVALID_PARAMS",
             message: "syncLock parameter must be a boolean",
             path: "params.syncLock",
+          });
+        }
+        if (
+          action.type === "track/setMagnetic" &&
+          typeof action.params.magnetic !== "boolean"
+        ) {
+          errors.push({
+            code: "INVALID_PARAMS",
+            message: "magnetic parameter must be a boolean",
+            path: "params.magnetic",
           });
         }
         if (

@@ -153,7 +153,7 @@ function rateOf(clip: Clip): number {
 function assertTrimmable(clip: Clip, track: Track, ws: Workspace): void {
   if (!ws.editable(track))
     throw new Error("Unlock the affected tracks before editing.");
-  if (clip.speedKeyframes?.length || clip.freezeFrames?.length)
+  if (clip.speedKeyframes?.length || clip.freezeFrames?.length || clip.holdTail)
     throw new Error(
       "A clip with speed ramps or freeze frames can't be trimmed this way, because its source time isn't linear.",
     );

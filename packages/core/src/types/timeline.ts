@@ -217,6 +217,8 @@ export interface Track {
    * projects behave as before; only an explicit `false` opts a track out.
    */
   readonly syncLock?: boolean;
+  /** Magnetic: the items on this track always sit end to end, without gaps. Absent = off. See editing/magnetic-track.ts. */
+  readonly magnetic?: boolean;
   readonly hidden: boolean;
   readonly muted: boolean;
   readonly solo: boolean;
@@ -452,6 +454,8 @@ export interface Clip {
   readonly objectRemoval?: import("../video/content-aware-fill/types").ObjectRemovalSettings;
   readonly speedKeyframes?: SpeedKeyframe[];
   readonly freezeFrames?: FreezeFrame[];
+  /** Extend frame: seconds the last frame is held at the end, part of `duration`. Absent = none. See editing/clip-hold.ts. */
+  readonly holdTail?: number;
   readonly pitchCorrection?: boolean;
   /**
    * Input colour space override for this clip (an Interpret Footage preset). Wins over the footage item's own

@@ -360,6 +360,18 @@ export class InverseActionGenerator {
         });
       }
 
+      case "track/setMagnetic": {
+        const track = timeline.tracks.find(
+          (t) => t.id === action.params.trackId,
+        );
+        if (!track) return null;
+
+        return this.createInverseAction(action, "track/setMagnetic", {
+          trackId: action.params.trackId,
+          magnetic: track.magnetic === true,
+        });
+      }
+
       case "track/hide": {
         const track = timeline.tracks.find(
           (t) => t.id === action.params.trackId,
