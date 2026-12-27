@@ -102,6 +102,7 @@ import {
 import {
   applyMotionLayerMasksToCanvas,
   evaluateMotionLayerMasksAtTime,
+  getMotionAnchorOffset,
   getMotionLayerVisualBounds,
   layerUsesAdvancedMotionMasks,
   paintMotionLayerMaskAlphaToCanvas,
@@ -767,7 +768,8 @@ export class MotionRenderer {
     } else {
       ctx.scale(projection.scaleX, projection.scaleY);
     }
-    ctx.translate(-transform.anchor.x, -transform.anchor.y);
+    const anchor = getMotionAnchorOffset(renderLayer, transform.anchor);
+    ctx.translate(-anchor.x, -anchor.y);
 
     if (renderLayer.type === "adjustment" && shouldRenderContent) {
       this.applyAdjustmentLayer(
@@ -1586,7 +1588,8 @@ export class MotionRenderer {
     ctx.translate(projected.x, projected.y);
     ctx.rotate((transform.rotation * Math.PI) / 180);
     ctx.scale(projection.scaleX, projection.scaleY);
-    ctx.translate(-transform.anchor.x, -transform.anchor.y);
+    const anchor = getMotionAnchorOffset(layer, transform.anchor);
+    ctx.translate(-anchor.x, -anchor.y);
     ctx.beginPath();
     ctx.rect(-layer.width / 2, -layer.height / 2, layer.width, layer.height);
     ctx.clip();

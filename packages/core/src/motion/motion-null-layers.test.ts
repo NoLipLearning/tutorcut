@@ -61,7 +61,7 @@ describe("motion null layers", () => {
       duration: 5,
       transform: {
         position: { x: 960, y: 540, z: 0 },
-        anchor: { x: 0, y: 0 },
+        anchor: { x: 0.5, y: 0.5 },
       },
       guideSize: 64,
     });

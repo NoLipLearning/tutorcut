@@ -119,7 +119,7 @@ import * as exportSafety from "./services/export-safety";
 import * as sequenceCommands from "./services/sequence-commands";
 import { useGraphicTemplatesStore } from "./stores/graphic-templates-store";
 import { getBuiltInGraphicTemplate, parseGraphicTemplatePackage, serializeGraphicTemplate, fingerprintBlob, computeFingerprint, fingerprintMismatch } from "@openreel/core";
-import { getPluginHost, getPluginRegistry } from "@openreel/core";
+import { getPluginHost, getPluginRegistry, openClipAsLayers } from "@openreel/core";
 import { useOnboardingStore } from "./stores/onboarding-store";
 import { startLessons } from "./components/onboarding/learn/lesson-mount";
 import { useLessonSession } from "./components/onboarding/learn/lesson-session";
@@ -176,6 +176,7 @@ export async function prepareE2EHook(): Promise<void> {
 export function installE2EHook(): void {
   (window as unknown as { __openreelE2E?: unknown }).__openreelE2E = {
     scenes: { add: addScene, change: changeScene },
+    openClipAsLayers,
     exportSafety,
     project: useProjectStore,
     /** Object mask tool and Remove Object UI state (tracking tolerance, running analysis). */

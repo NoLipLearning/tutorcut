@@ -649,6 +649,12 @@ export function getMotionLayerVisualBounds(
   };
 }
 
+/** How far the anchor is from the middle of the layer. An anchor is a share of the layer's box: 0.5, 0.5 is its middle. */
+export function getMotionAnchorOffset(layer: MotionLayer, anchor: { readonly x: number; readonly y: number }): { x: number; y: number } {
+  const { width, height } = getMotionLayerVisualBounds(layer);
+  return { x: (anchor.x - 0.5) * width, y: (anchor.y - 0.5) * height };
+}
+
 export function buildMotionCssClipPath(
   layer: MotionLayer,
 ): string | undefined {

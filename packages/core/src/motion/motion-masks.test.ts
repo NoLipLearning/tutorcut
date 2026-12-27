@@ -7,6 +7,7 @@ import {
   buildMotionCssClipPath,
   createMotionMask,
   evaluateMotionLayerMasksAtTime,
+  getMotionAnchorOffset,
   getMotionLayerVisualBounds,
   getMotionMaskPathPoints,
   isAdvancedMotionMask,
@@ -432,5 +433,13 @@ describe("motion masks", () => {
     expect(alphaRects).toEqual([
       [bounds.x, bounds.y, bounds.width, bounds.height],
     ]);
+  });
+});
+
+describe("getMotionAnchorOffset", () => {
+  it("takes an anchor as a share of the layer's box, its middle at 0.5", () => {
+    const layer = { type: "video", width: 640, height: 360 } as MotionLayer;
+    expect(getMotionAnchorOffset(layer, { x: 0.5, y: 0.5 })).toEqual({ x: 0, y: 0 });
+    expect(getMotionAnchorOffset(layer, { x: 0, y: 1 })).toEqual({ x: -320, y: 180 });
   });
 });

@@ -1,3 +1,4 @@
+import { getMotionLayerVisualBounds } from "../motion-masks";
 import type {
   LottieAnimatedProperty,
   LottieAnimation,
@@ -36,9 +37,11 @@ export function importLottieAsMotionComposition(
     duration,
     backgroundColor: "transparent",
   });
-  const layers = lottie.layers.flatMap((layer) =>
-    convertLottieLayer(lottie, composition, layer),
-  );
+  // Lottie counts an anchor in pixels from the layer's zero point; here it is a share of the layer's box.
+  const layers = lottie.layers.flatMap((layer) => convertLottieLayer(lottie, composition, layer)).map((layer): MotionLayer => {
+    const { width, height } = getMotionLayerVisualBounds(layer), { x, y } = layer.transform.anchor;
+    return { ...layer, transform: { ...layer.transform, anchor: { x: 0.5 + x / width, y: 0.5 + y / height } } };
+  });
 
   return {
     ...composition,
