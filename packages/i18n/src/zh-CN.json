@@ -7416,5 +7416,6 @@
   "Small file · clearer than MP3 · 192 kbps AAC": "文件小 · 比 MP3 更清晰 · 192 kbps AAC",
   "White hold": "白场停留",
   "Stretch": "拉伸",
-  "Hyperjumper Style": "Hyperjumper 风格"
+  "Hyperjumper Style": "Hyperjumper 风格",
+  "There is not enough free space to save this file. Free some space, or export a smaller file.": "可用空间不足，无法保存此文件。请释放一些空间，或导出更小的文件。"
 }
