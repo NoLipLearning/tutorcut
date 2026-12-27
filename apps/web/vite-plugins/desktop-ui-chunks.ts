@@ -29,6 +29,11 @@ export function desktopUiChunk(id: string): string | undefined {
     id.endsWith("/components/onboarding/pro/preset-caption.ts")
   ) return "editor-controls";
 
+  // The sound output menu is shared by the lazy mixer and settings, small enough for Rollup to fold into the entry, and
+  // built on Select, so the welcome screen would load Motion for it. What it shares with the entry has a chunk of its own.
+  if (id.endsWith("/components/editor/settings/AudioOutputSelect.tsx")) return "editor-controls";
+  if (/\/(?:stores\/settings-store|services\/secure-storage|audio\/audio-output-device)\.ts$/.test(id)) return "app-settings";
+
   // Locale dictionaries and the shared class-name helpers are assigned
   // separately by manualChunks before falling through to this rule.
   if (id.includes("/packages/i18n/src/") || id.includes("/packages/ui/src/") || shellComponent.test(id)) {

@@ -23,6 +23,8 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
   volume, silencing and restoring a section, each within 1 dB, with the voice starting on time in every format.
   One hour of sound exported as MP3 and as M4A has no gaps, no clicks and does not drift.
 - Every effect looks the same in the preview and in the export, while paused.
+- The layers window (`docs/layers.md`): clips opened as layers look the same however they were edited, text added there
+  exports as it is shown, and undo gives the plain clip back.
 
 ## Not checked yet
 
@@ -39,7 +41,7 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
 - **Share and Collaborate** still point at OpenReel's servers. Do not use them for private videos.
   They will be hidden or replaced.
 - **Logo and icon** are still OpenReel's shape.
-- **After Effects-style engine:** present in the code, with no window to use it yet.
+- **Layers window:** plays without sound, and its older panels are in English only (`docs/layers.md`).
 - **Desktop FFmpeg** is downloaded from an OpenReel release and is a GPL build. This matters if
   installers are ever shared.
 - There are no installers or automatic updates yet.
