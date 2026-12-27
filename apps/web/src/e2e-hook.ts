@@ -77,6 +77,9 @@ import { isVrRuntimeLoaded, loadVrRuntime } from "@openreel/core/video/vr-runtim
 import * as temporalEffectsModule from "@openreel/core/video/temporal-effects";
 import * as echoCompositorModule from "@openreel/core/video/echo-compositor";
 import * as motionShaderRendererModule from "@openreel/core/motion/motion-shader-renderer";
+import { addScene, changeScene } from "./services/scenes/scenes";
+import * as motionStageModule from "@openreel/core/motion/motion-stage";
+import * as motionRendererModule from "@openreel/core/motion/motion-renderer";
 import * as maskPathModule from "@openreel/core/video/mask-path";
 import * as blendReferenceModule from "@openreel/core/video/blend-reference";
 import * as motionGpuCompositorModule from "@openreel/core/motion/motion-gpu-compositor";
@@ -172,6 +175,7 @@ export async function prepareE2EHook(): Promise<void> {
 
 export function installE2EHook(): void {
   (window as unknown as { __openreelE2E?: unknown }).__openreelE2E = {
+    scenes: { add: addScene, change: changeScene },
     exportSafety,
     project: useProjectStore,
     /** Object mask tool and Remove Object UI state (tracking tolerance, running analysis). */
@@ -312,6 +316,8 @@ export function installE2EHook(): void {
       temporalEffects: temporalEffectsModule,
       echoCompositor: echoCompositorModule,
       motionShaderRenderer: motionShaderRendererModule,
+      motionStage: motionStageModule,
+      motionRenderer: motionRendererModule,
       maskPath: maskPathModule,
       canvas2dFallbackRenderer: canvas2dFallbackRendererModule,
       blendReference: blendReferenceModule,

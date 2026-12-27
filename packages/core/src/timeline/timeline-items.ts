@@ -131,6 +131,7 @@ export function createTimelineClipCapabilityResolver(
     if (cached) return cached;
     const definition = compounds.get(id);
     if (!definition) return missing;
+    if (definition.compositionId) return { visual: true, audio: false };
     const path = new Set(ancestors).add(id);
     let visual = false, audio = false;
     for (const track of definition.content.tracks) {

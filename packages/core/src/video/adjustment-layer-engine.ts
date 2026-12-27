@@ -1,5 +1,6 @@
-import type { Effect, Track, Transform } from "../types/timeline";
+import type { Effect, Keyframe, Track, Transform } from "../types/timeline";
 import type { BlendMode } from "./types";
+import { applyEffectInstanceKeyframes } from "./effect-instance-keyframes";
 import { withProEffectTime } from "./pro-effects";
 
 export type { BlendMode };
@@ -16,6 +17,8 @@ export interface AdjustmentLayer {
   enabled: boolean;
   affectedTracks: string[] | "all";
   transform: Transform;
+  /** Keys of its effects' settings (`fx:<effectId>:<setting>`), in seconds from the layer's start. */
+  keyframes?: Keyframe[];
 }
 
 interface CreateAdjustmentLayerOptions {
@@ -360,7 +363,8 @@ export interface AdjustmentLayerPlacement {
 
 /** What a layer draws at `time`: its switched-on effects, with the moving ones at the layer's own time, like a clip's. */
 export function adjustmentEffectsAt(layer: AdjustmentLayer, time: number): readonly Effect[] {
-  return withProEffectTime(layer.effects.filter((effect) => effect.enabled !== false), time - layer.startTime) as readonly Effect[];
+  const on = layer.effects.filter((effect) => effect.enabled !== false), local = time - layer.startTime;
+  return withProEffectTime(layer.keyframes?.length ? applyEffectInstanceKeyframes(on, layer.keyframes, local) : on, local) as readonly Effect[];
 }
 
 /**

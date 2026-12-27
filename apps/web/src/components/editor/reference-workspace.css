@@ -3723,6 +3723,21 @@ button.workspace-track-badge:hover {
   font-size: 11px;
   line-height: 1.4;
 }
+.scene-cards {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.scene-cards h3 {
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+.scene-cards p {
+  color: var(--fg-3);
+  font-size: 11px;
+  line-height: 1.4;
+}
 .workspace-recipes-note {
   display: flex;
   flex-direction: column;

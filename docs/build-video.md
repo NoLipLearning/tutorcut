@@ -35,8 +35,24 @@ Times are in frames, unless `"unit": "seconds"`.
 
 - `tracks` lists tracks from the bottom up. Left out, clips go under texts.
 - `over` puts effects on everything below: every track, or the tracks under the one named in `track` (add that name to `tracks` where it belongs). It takes `opacity` and `blend` too.
+- `keys` on an `over` move its effects' settings, `"effects[0].amount"` for example, counted from its own start.
+- A clip can be a ready-made 3D scene instead of media: `{ "scene": "projector-stage", "cast": ["face"], "pictures": ["moon", "sun"], "at": 0, "for": 60 }`. It takes effects, keys, transitions, `blend` and `transform` like any clip. See below.
 - `"onlyOn": "subject"` or `"background"` in any effect keeps it to the person or to what is behind them.
 - `"media": ["a", "b", "c"], "every": 2` steps through pictures, a new one every 2 frames.
 - `transition` on a clip joins it to the clip before it on the same track, which must end where this one starts.
 - A key's `at` counts from the start of its clip. `"effects[0].amount"` is a setting of the clip's first effect. Others: `scale.x`, `scale.y`, `position.x`, `position.y`, `rotation`, `opacity`. `easing` is `linear` unless given.
 - Percent settings run from 0 to 100, as in the app. The settings of every effect: `packages/core/src/video/hyper-effects.ts` and `pro-effects.ts`. Transitions: `packages/core/src/video/transition-default-params.ts`. Word looks: `packages/core/src/text/text-animation-presets.ts`.
+
+## 3D scenes
+
+Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `deep-collage`, `light-tunnel`.
+
+- `cast`: cut-outs with nothing around them (PNG or WebP), the most important first. `pictures`: whole pictures or video, for thrown light, backdrops and inside letters. Neither is sorted or cut out here; the app's own button does that.
+- `words`, `color` (`"#ff2a14"`), `every` (a new picture every so many frames), `seed` (another arrangement).
+- `light`, `blur`, `shake`: 1 is as designed, 0 is none.
+- `stage` replaces whole parts of the finished scene: `camera`, `items`, `lights`, `debris`, `floor`, `mist`, `glow`, `rays`, `rainbow` and the rest of `MotionStage` in `packages/core/src/motion/motion-stage.ts`. Its times are in **seconds** from the start of the scene, whatever `unit` says, and it names media by the app's ids, so change pictures with `cast` and `pictures`. One person is about 2 tall, the floor is at y = 0, and the camera looks towards -z.
+
+```json
+{ "scene": "light-tunnel", "cast": ["face"], "at": 0, "for": 48,
+  "stage": { "camera": [{ "time": 0, "position": [0, 0, 4], "target": [0, 0, -30], "fov": 60 }, { "time": 2, "position": [0, 0, 2], "target": [0, 0, -30], "fov": 90, "roll": 40, "ease": "in" }] } }
+```

@@ -136,7 +136,7 @@ function speed(clip: Clip): number {
   return value;
 }
 export function resizeKeys(item: Item, duration: number): Item {
-  if (!("keyframes" in item)) return { ...item, duration };
+  if (!("keyframes" in item) || !item.keyframes) return { ...item, duration };
   return {
     ...item,
     duration,

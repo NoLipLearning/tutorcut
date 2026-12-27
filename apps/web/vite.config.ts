@@ -141,7 +141,7 @@ export default defineConfig({
           // Desktop: the two three.js renderers are lazy (dynamic imports, used only by a 3D layer or text), but
           // experimentalMinChunkSize folded them into the shared engine chunk, which then statically imported
           // the 960 KB three chunk: ~18 ms of compile on every editor open for code a 2D project never runs.
-          if (isDesktop && /\/(?:packages\/core\/src\/(?:motion\/motion|video\/overlay)-three-renderer|apps\/web\/src\/components\/editor\/preview\/threejs-layer-renderer)\.ts$/.test(id)) return "three-renderers";
+          if (isDesktop && /\/(?:packages\/core\/src\/(?:motion\/motion-three-renderer|motion\/motion-stage-renderer|video\/overlay-three-renderer)|apps\/web\/src\/components\/editor\/preview\/threejs-layer-renderer)\.ts$/.test(id)) return "three-renderers";
           // Keep shared geometry and mask math together. The 2D engines need
           // these helpers without pulling in the three.js renderers.
           if (isDesktop && /\/packages\/core\/src\/(?:graphics\/shape-path|motion\/motion-object-sampling|motion\/motion-render-quality|video\/clip-iris|video\/object-mask\/raster-ops)\.ts$/.test(id)) return "render-geometry";

@@ -301,6 +301,7 @@ export function buildPixelModel(project: Project, options: PixelModelOptions = {
     seen.add(compoundId);
     const compound = compoundById.get(compoundId);
     if (!compound) return "";
+    if (compound.compositionId) return stableStringify(compositionById.get(compound.compositionId) ?? null);
     const parts: string[] = [];
     for (const inner of compound.content.clips) {
       const innerNest = compoundIdOf(inner);

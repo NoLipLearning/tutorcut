@@ -151,4 +151,11 @@ describe("adjustmentEffectsAt", () => {
     expect(adjustmentEffectsAt(made, 3.5).map((e) => [e.id, e.params.time])).toEqual([["a", 1.5]]);
     expect(adjustmentEffectsAt(made, 2)[0].params.time).toBe(0);
   });
+
+  it("moves a setting between its keys", () => {
+    const flicker = { id: "a", type: "hyper-flicker", params: { amount: 20 }, enabled: true } as unknown as Effect;
+    const key = (time: number, value: number) => ({ id: `k${time}`, time, value, property: "fx:a:amount", easing: "linear" as const });
+    const made = layer({ startTime: 2, effects: [flicker], keyframes: [key(0, 20), key(1, 80)] });
+    expect([2, 2.5, 4].map((time) => adjustmentEffectsAt(made, time)[0].params.amount)).toEqual([20, 50, 80]);
+  });
 });

@@ -33,6 +33,8 @@ import {
 import type { BlendMode } from "../video/types";
 import { getMotionCanvasBlendMode } from "./motion-blend-modes";
 import { drawImageWithBlend, needsCpuBlend } from "../video/blend-reference";
+import type { MotionStage } from "./motion-stage";
+import type { MotionStageRenderer } from "./motion-stage-renderer";
 import type { MotionThreeRenderer } from "./motion-three-renderer";
 import { sampleMotionObjectMeshFrame } from "./motion-object-sampling";
 import type { MotionRenderQuality } from "./motion-render-quality";
@@ -480,6 +482,7 @@ export class MotionRenderer {
   private threeRenderer: MotionThreeRenderer | null = null;
   private threeRendererPromise: Promise<MotionThreeRenderer | null> | null = null;
   private threeRendererGeneration = 0;
+  private stageRenderer: MotionStageRenderer | null = null;
   private shaderRenderer: MotionShaderRenderer | null = null;
   private shaderFillFrameCache: Map<string, OffscreenCanvas> | null = null;
   private warnedShaderGlyphCaps = new Set<string>();
@@ -495,6 +498,8 @@ export class MotionRenderer {
       readonly variableOverrides?: Record<string, string | number | boolean>;
       readonly supersample?: number;
       readonly quality?: MotionRenderQuality;
+      /** Draw at this share of the composition's size, and return the picture at that size. */
+      readonly scale?: number;
     } = {},
   ): Promise<ImageBitmap> {
     if (this.renderDepth === 0) {
@@ -502,7 +507,7 @@ export class MotionRenderer {
     }
     this.renderDepth += 1;
     try {
-      this.deviceScale = resolveMotionSupersample(
+      this.deviceScale = options.scale ?? resolveMotionSupersample(
         options.supersample,
         composition.width,
         composition.height,
@@ -522,7 +527,7 @@ export class MotionRenderer {
         quality: options.quality,
       });
 
-      if (this.deviceScale === 1) {
+      if (this.deviceScale === 1 || options.scale) {
         return await createImageBitmap(canvas);
       }
       return await createImageBitmap(canvas, {
@@ -1214,6 +1219,11 @@ export class MotionRenderer {
     const pixelW = Math.max(1, Math.round(boundsW * this.deviceScale));
     const pixelH = Math.max(1, Math.round(boundsH * this.deviceScale));
 
+    if (layer.stage) {
+      await this.renderStage(ctx, composition, layer.stage, options, localTime, boundsW, boundsH, pixelW, pixelH);
+      return;
+    }
+
     if (options.assetResolver?.renderScene3D) {
       try {
         const rendered = await options.assetResolver.renderScene3D({
@@ -1292,6 +1302,46 @@ export class MotionRenderer {
     });
     if (!rendered || generation !== this.threeRendererGeneration) return;
     ctx.drawImage(rendered, -boundsW / 2, -boundsH / 2, boundsW, boundsH);
+  }
+
+  private async renderStage(
+    ctx: OffscreenCanvasRenderingContext2D,
+    composition: MotionComposition,
+    stage: MotionStage,
+    options: RenderLayerOptions,
+    localTime: number,
+    boundsW: number,
+    boundsH: number,
+    pixelW: number,
+    pixelH: number,
+  ): Promise<void> {
+    const generation = this.threeRendererGeneration;
+    if (!this.stageRenderer) {
+      const { MotionStageRenderer } = await import("./motion-stage-renderer");
+      if (generation !== this.threeRendererGeneration) return;
+      this.stageRenderer ??= new MotionStageRenderer();
+    }
+    // The stage smooths its own edges, so an export at twice the size needs no more than this.
+    const scale = Math.min(1, 2560 / Math.max(pixelW, pixelH));
+    await this.stageRenderer.render(
+      {
+        stage,
+        time: localTime,
+        frameRate: composition.frameRate,
+        width: Math.max(2, Math.round(pixelW * scale)),
+        height: Math.max(2, Math.round(pixelH * scale)),
+        moving: (assetId) => composition.assets.some((asset) => asset.id === assetId && asset.type === "video"),
+        picture: async (assetId) => {
+          const asset = composition.assets.find((candidate) => candidate.id === assetId);
+          if (!asset) return null;
+          const found = asset.type === "video" ? await options.assetResolver?.resolveVideoFrame?.(asset, localTime) : await options.assetResolver?.resolveImageAsset(asset);
+          return (found ?? null) as CanvasImageSource | null;
+        },
+      },
+      (picture) => {
+        if (generation === this.threeRendererGeneration) ctx.drawImage(picture, -boundsW / 2, -boundsH / 2, boundsW, boundsH);
+      },
+    );
   }
 
   private async renderScene3DMultiObject(
@@ -3181,6 +3231,8 @@ export class MotionRenderer {
 
   dispose(): void {
     this.threeRendererGeneration += 1;
+    this.stageRenderer?.dispose();
+    this.stageRenderer = null;
     this.threeRendererPromise = null;
     this.threeRenderer?.dispose();
     this.threeRenderer = null;

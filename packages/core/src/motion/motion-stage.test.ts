@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import type { MotionAsset } from "./types";
+import { buildStage, createStageComposition, rebuildStage, STAGE_PRESETS, stageCameraAt, stageItemAt, stageLightAt, stageOf, stagePick, type StageIngredients } from "./motion-stage";
+
+const asset = (id: string, width = 600, height = 900): MotionAsset => ({ id, type: "image", name: id, mediaId: id, width, height });
+const given = (extra: Partial<StageIngredients> = {}): StageIngredients => ({ cast: [asset("a"), asset("b")], pictures: [asset("p", 1600, 900), asset("q", 1600, 900)], words: "late night show", seed: 7, duration: 4, width: 1920, height: 1080, ...extra });
+
+describe("ready-made 3D scenes", () => {
+  it.each(STAGE_PRESETS.map((one) => one.id))("%s is the same for the same seed, and is built from whatever there is", (preset) => {
+    expect(buildStage(preset, given())).toEqual(buildStage(preset, given()));
+    for (const some of [given({ cast: [], pictures: [], words: "" }), given({ cast: [asset("a")], pictures: [] }), given({ width: 1080, height: 1920 })]) {
+      const stage = buildStage(preset, some), ids = new Set([...some.cast, ...some.pictures].map((one) => one.id));
+      expect(stage.camera.length).toBeGreaterThan(1);
+      expect(new Set(stage.items.map((item) => item.id)).size).toBe(stage.items.length);
+      expect(JSON.stringify(stage)).not.toMatch(/NaN|null/);
+      for (const used of [...stage.items, ...stage.lights].flatMap((one) => one.assets ?? [])) expect(ids.has(used)).toBe(true);
+    }
+  });
+
+  it("moves the camera and the items between their keys and then holds still", () => {
+    const stage = { ...buildStage("deep-collage", given()), shake: 0, camera: [
+      { time: 0, position: [0, 0, 10], target: [0, 0, 0], fov: 40 }, { time: 2, position: [4, 0, 10], target: [0, 0, 0], fov: 60, ease: "linear" },
+    ] } as const;
+    expect(stageCameraAt(stage, 1).position[0]).toBeCloseTo(2);
+    expect(stageCameraAt(stage, 1).fov).toBeCloseTo(50);
+    expect(stageCameraAt(stage, 99)).toEqual(stageCameraAt(stage, 2));
+    const item = { id: "x", position: [0, 0, 0], height: 1, move: { to: [0, 2, 0], start: 1, end: 2, ease: "linear" } } as const;
+    expect([0, 1.5, 9].map((time) => stageItemAt(stage, item, time).position[1])).toEqual([0, 1, 2]);
+  });
+
+  it("goes through every picture before one comes back, never twice in a row", () => {
+    const shown = Array.from({ length: 12 }, (_, step) => stagePick(4, step, 5));
+    expect(new Set(shown.slice(0, 4)).size).toBe(4);
+    shown.forEach((one, i) => { if (i) expect(one).not.toBe(shown[i - 1]); });
+  });
+
+  it("flickers a light by frame, not by time of day", () => {
+    const stage = buildStage("projector-stage", given()), run = () => Array.from({ length: 20 }, (_, frame) => stageLightAt(stage, 0, frame));
+    expect(run()).toEqual(run());
+    expect(new Set(run()).size).toBeGreaterThan(3);
+  });
+
+  it("is built again from its own recipe with one thing changed", () => {
+    const made = createStageComposition("disco-title", { ...given(), frameRate: 30 }), stage = stageOf(made)!;
+    expect(stageOf(rebuildStage(made, {}))).toEqual(stage);
+    const said = rebuildStage(made, { words: "hello" });
+    expect(stageOf(said)!.items.filter((item) => item.words).map((item) => item.words)).toEqual(["HELLO"]);
+    expect(stageOf(said)!.seed).toBe(stage.seed);
+    const moved = rebuildStage(made, { preset: "projector-stage", pictures: [asset("z")], light: 0.5, duration: 9 }), next = stageOf(moved)!;
+    expect(moved.assets.map((one) => one.id).sort()).toEqual(["a", "b", "z"]);
+    expect(next.lights[0].assets).toEqual(["z"]);
+    expect(next.lights[0].strength).toBe(buildStage("projector-stage", given()).lights[0].strength / 2);
+    expect([moved.duration, next.camera.at(-1)!.time]).toEqual([9, 9]);
+  });
+});

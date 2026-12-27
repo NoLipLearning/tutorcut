@@ -335,6 +335,8 @@ export class VideoEngine {
   private transitionEngine: TransitionEngine | null = null;
   private maskEngine: MaskEngine | null = null;
   private motionRenderer: MotionRenderer | null = null;
+  private sceneRenderer: MotionRenderer | null = null;
+  private sceneQueue: Promise<unknown> = Promise.resolve();
   private motionHqRenderer: MotionHighQualityRenderer | null = null;
   private subjectMaskRequestCache = new WeakMap<
     ImageBitmap,
@@ -1880,6 +1882,32 @@ export class VideoEngine {
     return getVidstabEngine().hasStabilized(clipId);
   }
 
+  /** A scene clip: its motion composition at the size it is shown. One at a time, since scenes share a canvas. */
+  private renderScene(project: Project, compositionId: string, localTime: number, width: number, height: number): Promise<ImageBitmap | null> {
+    const composition = project.motionCompositions?.find((item) => item.id === compositionId);
+    if (!composition) return Promise.resolve(null);
+    const task = this.sceneQueue.then(() => {
+      this.sceneRenderer ??= new MotionRenderer();
+      return this.sceneRenderer.renderComposition(composition, Math.max(0, localTime), {
+        compositionLibrary: project.motionCompositions,
+        assetResolver: this.createMotionAssetResolver(project),
+        scale: Math.min(width / composition.width, height / composition.height),
+      });
+    });
+    this.sceneQueue = task.catch(() => undefined);
+    return task;
+  }
+
+  /** Footage inside a scene: it plays from its start and goes round again when the scene is longer. */
+  private async resolveMotionVideoFrame(project: Project, asset: MotionAsset, localTime: number): Promise<ImageBitmap | null> {
+    const media = project.mediaLibrary.items.find((item) => item.id === asset.mediaId);
+    if (media?.type !== "video" || !media.blob) return null;
+    const { duration, width, height } = media.metadata, time = duration > 0 ? localTime % duration : 0;
+    const scale = Math.min(1, 1600 / Math.max(1, width, height)), w = Math.max(2, Math.round(width * scale)), h = Math.max(2, Math.round(height * scale));
+    // No media id: a clip of the same footage may be reading its own place in the file during an export.
+    return (await this.decodeFrameWithMediaBunny(media.blob, time, w, h)) ?? this.decodeFrameWithVideoElement(`scene:${media.id}`, media.blob, time, w, h);
+  }
+
   private async renderCompoundFrame(
     project: Project,
     compoundId: string,
@@ -1888,6 +1916,7 @@ export class VideoEngine {
     height: number,
   ): Promise<ImageBitmap | null> {
     const compound = project.compoundClips?.find((item) => item.id === compoundId);
+    if (compound?.compositionId) return this.renderScene(project, compound.compositionId, localTime, width, height);
     if (!compound || this.renderingCompounds.has(compoundId)) return null;
 
     let engine = this.compoundEngines.get(compoundId);
@@ -2093,6 +2122,7 @@ export class VideoEngine {
     return {
       resolveImageAsset: async (asset: MotionAsset) =>
         this.resolveMotionImageAsset(project, asset),
+      resolveVideoFrame: (asset, localTime) => this.resolveMotionVideoFrame(project, asset, localTime),
       renderScene3D: async (input) => {
         const bound = resolveCreationMotionSceneBinding(
           project.creation,
@@ -5433,6 +5463,8 @@ export class VideoEngine {
     this.mediabunny = null;
     this.motionHqRenderer?.destroy();
     this.motionHqRenderer = null;
+    this.sceneRenderer?.dispose();
+    this.sceneRenderer = null;
     this.motionRenderer?.dispose();
     this.motionRenderer = null;
     this.effectsEngine?.dispose();

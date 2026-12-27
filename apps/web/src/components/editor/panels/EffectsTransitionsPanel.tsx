@@ -27,6 +27,7 @@ import {
 } from "../../../services/editor-effect-application";
 import { CREATIVE_PRESET_PREVIEWS, HYPER_PRESET_PREVIEWS, PRO_EFFECT_PREVIEWS, REPAIR_PRESET_PREVIEWS } from "./proEffectPreviews";
 import { HyperEditCard } from "./HyperEditCard";
+import { SceneCards } from "./SceneCards";
 import { BURN_IN_PREVIEWS } from "./burnInPreviews";
 import { useT } from "@openreel/i18n/react";
 import { translateNow } from "@openreel/i18n/translate";
@@ -1345,7 +1346,7 @@ export const EffectsPanel: React.FC = () => {
       </div>
       <ScrollArea className="flex-1 min-h-0">
         <div className="workspace-effects-content">
-          {categoryFilter === "Hyperjumper Style" && !query.trim() && <HyperEditCard />}
+          {categoryFilter === "Hyperjumper Style" && !query.trim() && <><HyperEditCard /><SceneCards /></>}
           {categoryFilter === "Plugins" && !query.trim() && (
             <div className="workspace-recipes-note">
               <strong>{t("Effect plugins")}</strong>

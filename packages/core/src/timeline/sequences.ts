@@ -34,6 +34,7 @@ import type {
   CompoundClip,
   CompoundClipInstance,
 } from "./nested-sequence-engine";
+import type { MotionComposition } from "../motion/types";
 import { getCompoundClipId } from "./timeline-items";
 import { findLinkedPartners } from "../editing/split-edit";
 import { splitAt } from "../editing/premiere-edits";
@@ -45,6 +46,8 @@ export type SequenceEditResult =
   | { readonly ok: false; readonly message: string };
 
 export const MAIN_SEQUENCE_ID = "seq_main";
+/** A scene goes on for as long as its clip does; after the last camera key it holds still. In seconds. */
+export const SCENE_LENGTH = 3600;
 const NEST_COLORS = ["#8b5cf6", "#ec4899", "#f97316", "#22c55e", "#06b6d4", "#3b82f6", "#eab308", "#ef4444"];
 const IDENTITY_TRANSFORM: Transform = {
   position: { x: 0, y: 0 },
@@ -124,7 +127,7 @@ function toCompound(sequence: Sequence, index: number): CompoundClip {
     content: {
       clips: tracks.flatMap((track) => track.clips),
       tracks,
-      duration: sequenceContentDuration(sequence.timeline),
+      duration: sequence.compositionId ? SCENE_LENGTH : sequenceContentDuration(sequence.timeline),
       ...(sequence.timeline.subtitles?.length ? { subtitles: sequence.timeline.subtitles } : {}),
       ...(sequence.timeline.audioBuses?.length ? { audioBuses: sequence.timeline.audioBuses } : {}),
     },
@@ -132,6 +135,7 @@ function toCompound(sequence: Sequence, index: number): CompoundClip {
     modifiedAt: sequence.modifiedAt,
     color,
     settings: sequence.settings,
+    ...(sequence.compositionId ? { compositionId: sequence.compositionId } : {}),
   };
   projectionCache.set(sequence.timeline, { name: sequence.name, color, compound });
   return compound;
@@ -296,6 +300,7 @@ export function activateSequence(input: Project, sequenceId: string): SequenceEd
   const flushed = syncActiveSequence(project);
   const target = flushed.sequences?.find((sequence) => sequence.id === sequenceId);
   if (!target) return fail("That sequence no longer exists.");
+  if (target.compositionId) return fail("A scene has no timeline of its own.");
   const open = flushed.openSequenceIds ?? [];
   const next: Project = {
     ...flushed,
@@ -438,13 +443,13 @@ export function deleteSequence(input: Project, sequenceId: string): SequenceEdit
   const sequences = project.sequences!;
   const target = sequences.find((sequence) => sequence.id === sequenceId);
   if (!target) return fail("That sequence no longer exists.");
-  if (sequences.length <= 1) return fail("A project needs at least one sequence.");
+  if (!sequences.some((sequence) => sequence !== target && !sequence.compositionId)) return fail("A project needs at least one sequence.");
   const uses = countSequenceInstances(project, sequenceId);
   if (uses > 0) return fail(`"${target.name}" is nested ${uses} time${uses === 1 ? "" : "s"}. Remove or un-nest those clips first.`);
   let next = project;
   if (project.activeSequenceId === sequenceId) {
     const open = (project.openSequenceIds ?? []).filter((id) => id !== sequenceId);
-    const fallback = open[Math.max(0, (project.openSequenceIds ?? []).indexOf(sequenceId) - 1)] ?? sequences.find((s) => s.id !== sequenceId)!.id;
+    const fallback = open[Math.max(0, (project.openSequenceIds ?? []).indexOf(sequenceId) - 1)] ?? sequences.find((s) => s.id !== sequenceId && !s.compositionId)!.id;
     const switched = activateSequence(project, fallback);
     if (!switched.ok) return switched;
     next = switched.project;
@@ -673,6 +678,7 @@ export function unnestClip(input: Project, clipId: string): SequenceEditResult {
   const nest = project.timeline.tracks.flatMap((track) => track.clips).find((clip) => clip.id === clipId);
   let sequence = nest && sequenceForNestClip(project, nest);
   if (!nest || !sequence) return fail("Select a group first.");
+  if (sequence.compositionId) return fail("A 3D scene is one piece and cannot be ungrouped.");
   const parentTrack = project.timeline.tracks.find((track) => track.id === nest.trackId) as Track;
   if (parentTrack.locked) return fail("Unlock the track of the group first.");
   const length = sequenceContentDuration(sequence.timeline);
@@ -749,14 +755,61 @@ function nextNestName(project: Project): string {
   return `Nested Sequence ${n}`;
 }
 
+/** Puts a motion composition on the timeline as a clip that takes effects, transitions, keys and trims like any other. */
+export function insertScene(input: Project, composition: MotionComposition, request: { trackId?: string; startTime: number }): SequenceEditResult {
+  const project = syncActiveSequence(ensureSequences(input)), now = Date.now();
+  const sequence: Sequence = {
+    id: newId("scene"), name: uniqueName(project, composition.name), compositionId: composition.id, color: "#06b6d4", createdAt: now, modifiedAt: now,
+    settings: { ...project.settings, width: composition.width, height: composition.height, frameRate: composition.frameRate }, timeline: { tracks: [], subtitles: [], duration: 0, markers: [] },
+  };
+  const added = replaceSequences(project, [...(project.sequences ?? []), sequence], { motionCompositions: [...(project.motionCompositions ?? []), composition] });
+  return insertSequenceAsNest(added, sequence.id, { ...request, duration: composition.duration });
+}
+
+/** The scene a clip shows, if it shows one. */
+export function sceneOfClip(project: Project, clip: Pick<Clip, "mediaId" | "metadata">): { readonly sequence: Sequence; readonly composition: MotionComposition } | null {
+  const id = getCompoundClipId(clip), sequence = id ? project.sequences?.find((one) => one.id === id) : undefined;
+  const composition = sequence?.compositionId ? project.motionCompositions?.find((one) => one.id === sequence.compositionId) : undefined;
+  return sequence && composition ? { sequence, composition } : null;
+}
+
+/** Lets go of scenes no clip shows any more. Only for a project that is just opening: undo may still need them later. */
+export function dropUnusedScenes(project: Project): Project {
+  const scenes = (project.sequences ?? []).filter((sequence) => sequence.compositionId);
+  if (!scenes.length) return project;
+  const gone = new Set(scenes.filter((sequence) => countSequenceInstances(project, sequence.id) === 0).map((sequence) => sequence.id));
+  if (!gone.size) return project;
+  const kept = project.sequences!.filter((sequence) => !gone.has(sequence.id)), needed = new Set(kept.flatMap((sequence) => sequence.compositionId ?? []));
+  const unused = new Set(scenes.flatMap((sequence) => (gone.has(sequence.id) && !needed.has(sequence.compositionId!) ? [sequence.compositionId!] : [])));
+  return {
+    ...project, sequences: kept,
+    compoundClips: project.compoundClips?.filter((compound) => !gone.has(compound.id)),
+    motionCompositions: project.motionCompositions?.filter((composition) => !unused.has(composition.id)),
+  };
+}
+
+/** Changes the scene of one clip. When other clips show the same scene, this clip gets a copy of its own first. */
+export function editSceneOfClip(input: Project, clipId: string, edit: (composition: MotionComposition) => MotionComposition): SequenceEditResult {
+  const project = syncActiveSequence(ensureSequences(input));
+  const clip = project.timeline.tracks.flatMap((track) => track.clips).find((one) => one.id === clipId), scene = clip && sceneOfClip(project, clip);
+  if (!scene) return fail("That scene no longer exists.");
+  const changed = { ...edit(scene.composition), modifiedAt: Date.now() }, all = project.motionCompositions ?? [];
+  if (countSequenceInstances(project, scene.sequence.id) <= 1)
+    return { ok: true, sequenceId: scene.sequence.id, clipId, project: replaceSequences(project, project.sequences!.map((one) => (one === scene.sequence ? { ...one, modifiedAt: Date.now() } : one)), { motionCompositions: all.map((one) => (one.id === changed.id ? changed : one)) }) };
+  const composition = { ...changed, id: newId("motion") }, sequence = { ...scene.sequence, id: newId("scene"), name: uniqueName(project, scene.sequence.name), compositionId: composition.id, modifiedAt: Date.now() };
+  const timeline = { ...project.timeline, tracks: project.timeline.tracks.map((track) => (track.id !== clip.trackId ? track : { ...track, clips: track.clips.map((one) => (one.id !== clipId ? one
+    : { ...one, mediaId: `compound:${sequence.id}`, metadata: { ...one.metadata, compoundClipId: sequence.id, compoundClipName: sequence.name } })) })) };
+  return { ok: true, sequenceId: sequence.id, clipId, project: replaceSequences({ ...project, timeline }, [...project.sequences!, sequence], { motionCompositions: [...all, composition] }) };
+}
+
 /** Drop a sequence onto the active timeline as a nest (project panel drag). Blocks cycles. */
-export function insertSequenceAsNest(input: Project, sequenceId: string, request: { trackId?: string; startTime: number }): SequenceEditResult {
+export function insertSequenceAsNest(input: Project, sequenceId: string, request: { trackId?: string; startTime: number; duration?: number }): SequenceEditResult {
   const project = syncActiveSequence(ensureSequences(input));
   const active = project.activeSequenceId as string;
   const sequence = project.sequences?.find((item) => item.id === sequenceId);
   if (!sequence) return fail("That sequence no longer exists.");
   if (wouldCreateSequenceCycle(project, active, sequenceId)) return fail(cycleMessage(project, active, sequenceId));
-  const duration = sequenceContentDuration(sequence.timeline);
+  const duration = request.duration ?? (sequence.compositionId ? (project.motionCompositions?.find((one) => one.id === sequence.compositionId)?.duration ?? 5) : sequenceContentDuration(sequence.timeline));
   if (!(duration > 0)) return fail(`"${sequence.name}" is empty, so there is nothing to nest.`);
   const videoTracks = project.timeline.tracks.filter((track) => track.type === "video" && !track.locked);
   const targetTrackId = request.trackId ?? videoTracks.at(-1)?.id;

@@ -20,6 +20,8 @@ export interface CompoundClip {
   color: string;
   /** The nested sequence's own size / frame rate / sample rate. Absent on legacy compounds (parent settings apply). */
   settings?: ProjectSettings;
+  /** Draws this motion composition instead of the content. */
+  compositionId?: string;
 }
 
 export interface CompoundClipInstance {

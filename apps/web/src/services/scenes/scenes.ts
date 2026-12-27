@@ -1,0 +1,105 @@
+/** Ready-made 3D scenes: adding one to the timeline and changing it from its simple controls. */
+import { editSceneOfClip, insertScene, type MediaItem, type SequenceEditResult } from "@openreel/core";
+import { createStageComposition, rebuildStage, type MotionStage, type StageChange, type StagePresetId } from "@openreel/core/motion/motion-stage";
+import type { MotionAsset } from "@openreel/core";
+import { useProjectStore } from "../../stores/project-store";
+import { useTimelineStore } from "../../stores/timeline-store";
+import { useUIStore } from "../../stores/ui-store";
+import { commitSequenceEdit } from "../sequence-commands";
+import { cutOutPerson, hasCutOut } from "./cut-out";
+
+const CAST = 6, PICTURES = 12;
+const usable = (item: MediaItem) => !item.isPending && !item.isPlaceholder && !!item.blob && (item.type === "image" || item.type === "video");
+const cutOutName = (name: string) => `${name.replace(/\.[^.]+$/, "")} cut-out.png`;
+
+export const sceneAsset = (item: MediaItem): MotionAsset =>
+  ({ id: item.id, type: item.type === "video" ? "video" : "image", name: item.name, mediaId: item.id, width: item.metadata.width, height: item.metadata.height, ...(item.type === "video" ? { duration: item.metadata.duration } : {}) });
+
+const items = () => useProjectStore.getState().project.mediaLibrary.items;
+// Looked at once for as long as the app is open: does a picture have a cut-out in it, and which item holds the one we made.
+const clear = new Map<string, boolean>(), made = new Map<string, string | null>();
+
+async function castOf(item: MediaItem): Promise<MediaItem | null> {
+  if (item.type !== "image" || !item.blob) return null;
+  if (clear.get(item.id)) return item;
+  const known = made.get(item.id);
+  if (known !== undefined) { const found = known && items().find((one) => one.id === known); if (found || known === null) return found || null; }
+  const before = items().find((one) => one.name === cutOutName(item.name));
+  if (before) { made.set(item.id, before.id); return before; }
+  const picture = await createImageBitmap(item.blob).catch(() => null);
+  if (!picture) return null;
+  try {
+    if (!clear.has(item.id)) clear.set(item.id, hasCutOut(picture));
+    if (clear.get(item.id)) return item;
+    const cut = await cutOutPerson(picture).catch(() => null);
+    if (!cut) { made.set(item.id, null); return null; }
+    const result = await useProjectStore.getState().importMedia(new File([cut], cutOutName(item.name), { type: "image/png" }));
+    const added = result.success ? items().find((one) => one.name === cutOutName(item.name)) : undefined;
+    if (added) { made.set(item.id, added.id); clear.set(added.id, true); }
+    return added ?? null;
+  } finally { picture.close(); }
+}
+
+/** Sorts media into cut-outs that stand in the scene and whole pictures. People are cut out of photos on the way. */
+export async function sortForScene(ids: readonly string[], onProgress: (done: number) => void = () => undefined): Promise<{ cast: MotionAsset[]; pictures: MotionAsset[] }> {
+  const chosen = ids.flatMap((id) => items().find((item) => item.id === id && usable(item)) ?? []), cast = new Map<string, MotionAsset>(), pictures: MotionAsset[] = [];
+  for (const [index, item] of chosen.entries()) {
+    const figure = cast.size < CAST ? await castOf(item) : clear.get(item.id) ? item : null;
+    if (figure) cast.set(figure.id, sceneAsset(figure));
+    if (figure?.id !== item.id && pictures.length < PICTURES) pictures.push(sceneAsset(item));
+    onProgress((index + 1) / chosen.length);
+  }
+  return { cast: [...cast.values()], pictures };
+}
+
+/** The media to use when nothing is said: what is selected in the project, or everything in it. */
+export function mediaForScene(): string[] {
+  const selected = new Set(useUIStore.getState().selectedItems.map((item) => item.id)), all = items().filter(usable).filter((item) => !/ cut-out\.png$/.test(item.name) || selected.has(item.id));
+  const picked = all.filter((item) => selected.has(item.id));
+  return (picked.length ? picked : all).slice(0, PICTURES + CAST).map((item) => item.id);
+}
+
+export interface SceneRequest {
+  readonly preset: StagePresetId;
+  /** Sorted into cut-outs and pictures. */
+  readonly mediaIds?: readonly string[];
+  /** Or already sorted. */
+  readonly cast?: readonly string[];
+  readonly pictures?: readonly string[];
+  readonly words?: string;
+  readonly color?: string;
+  readonly seed?: number;
+  readonly every?: number;
+  readonly light?: number;
+  readonly blur?: number;
+  readonly shake?: number;
+  readonly duration?: number;
+  readonly startTime?: number;
+  readonly trackId?: string;
+  /** Parts of the finished scene to use instead of its own: a camera path, items, lights. */
+  readonly stage?: Partial<MotionStage>;
+}
+
+const known = (ids: readonly string[] = []) => ids.flatMap((id) => { const item = items().find((one) => one.id === id && usable(one)); return item ? [sceneAsset(item)] : []; });
+
+/** Adds a scene at the playhead and selects it. One undo step (cut-outs stay in the project's media). */
+export async function addScene(request: SceneRequest, onProgress?: (done: number) => void): Promise<SequenceEditResult> {
+  const sorted = request.cast || request.pictures ? { cast: known(request.cast), pictures: known(request.pictures) } : await sortForScene(request.mediaIds ?? mediaForScene(), onProgress);
+  const { width, height, frameRate } = useProjectStore.getState().project.settings, { preset, startTime, trackId, words, color, every, light, blur, shake } = request;
+  const plain = createStageComposition(preset, { ...sorted, words, color, every, light, blur, shake, seed: request.seed ?? 1 + Math.floor(Math.random() * 999_983), duration: request.duration ?? 4, width, height, frameRate });
+  const composition = request.stage ? { ...plain, layers: plain.layers.map((layer) => (layer.type === "scene3d" && layer.stage ? { ...layer, stage: { ...layer.stage, ...request.stage } } : layer)) } : plain;
+  const done = await commitSequenceEdit("Add 3D scene", (project) => insertScene(project, composition, { trackId, startTime: startTime ?? useTimelineStore.getState().playheadPosition }));
+  if (done.ok && done.clipId) {
+    const track = useProjectStore.getState().project.timeline.tracks.find((one) => one.clips.some((clip) => clip.id === done.clipId));
+    useUIStore.getState().select({ type: "clip", id: done.clipId, ...(track ? { trackId: track.id } : {}) });
+  }
+  return done;
+}
+
+export type SceneChange = Omit<StageChange, "cast" | "pictures"> & { readonly mediaIds?: readonly string[] };
+
+/** Changes a scene from its simple controls. One undo step; another clip that shows the same scene keeps it as it was. */
+export async function changeScene(clipId: string, { mediaIds, ...change }: SceneChange, onProgress?: (done: number) => void): Promise<SequenceEditResult> {
+  const sorted = mediaIds ? await sortForScene(mediaIds, onProgress) : {};
+  return commitSequenceEdit("Change 3D scene", (project) => editSceneOfClip(project, clipId, (composition) => rebuildStage(composition, { ...change, ...sorted })));
+}
