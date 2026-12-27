@@ -7,14 +7,18 @@ import type {
 } from "react";
 import {
   chooseNudgeEdge,
+  clipHold,
+  planExtendFrame,
   NUDGE_FRAMES,
   NUDGE_FRAMES_LARGE,
   prepareEdgeMove,
   prepareMultiRateStretch,
   prepareTimelineToolEdit,
   sideOfTrack,
+  type Project,
   type TimelineToolMode,
 } from "@openreel/core";
+import { useScreenStore } from "../../../stores/screen-store";
 import { v4 as uuidv4 } from "uuid";
 import { useProjectStore } from "../../../stores/project-store";
 import { useTimelineStore } from "../../../stores/timeline-store";
@@ -31,6 +35,14 @@ const EDGE_MODES = ["ripple", "roll", "stretch"];
 const BODY_MODES = ["slip", "slide"];
 const isToolMode = (mode: string): mode is TimelineToolMode =>
   EDGE_MODES.includes(mode) || BODY_MODES.includes(mode);
+const ITEM_FIELDS = ["textClips", "shapeClips", "svgClips", "stickerClips"] as const;
+const isOnMagneticTrack = (project: Project, id: string): boolean =>
+  project.timeline.tracks.some(
+    (track) =>
+      track.magnetic &&
+      (track.clips.some((clip) => clip.id === id) ||
+        ITEM_FIELDS.some((field) => project[field]?.some((item) => item.id === id && item.trackId === track.id))),
+  );
 const locked = () =>
   Boolean(useTimelineStore.getState().playbackLockedReason) ||
   useUIStore.getState().exportState.isExporting;
@@ -39,17 +51,18 @@ export function useTimelineToolGesture(
   pixelsPerSecond: number,
   onSelect: (id: string, additive: boolean) => void,
 ) {
-  const mode = useEditorWorkspaceStore((state) => state.timelineTool);
+  const selectedMode = useEditorWorkspaceStore((state) => state.timelineTool);
   const active = useRef<{ cancel: () => void } | null>(null);
   const suppressClick = useRef(false),
     ignoreMouseUntil = useRef(0);
-  useEffect(() => () => active.current?.cancel(), [mode]);
+  useEffect(() => () => active.current?.cancel(), [selectedMode]);
   const prepare = (
     id: string,
     tool: TimelineToolMode,
     edge: "left" | "right",
     unlinked = false,
     ripple = true,
+    ownTracksOnly = false,
   ) => {
     const state = useProjectStore.getState();
     const project = state.getFullProject();
@@ -109,7 +122,34 @@ export function useTimelineToolGesture(
         itemId: id,
         linkedIds,
         edge,
+        ownTracksOnly,
       }),
+      owner: state.project,
+      executor: state.actionExecutor,
+      tracks: state.project.timeline.tracks,
+      modifiedAt: state.project.modifiedAt,
+    };
+  };
+  /** Alt+drag a clip's end: hold its last frame for as long as you drag (the simple screen, as in Camtasia). */
+  const prepareHold = (id: string, push: boolean) => {
+    const state = useProjectStore.getState();
+    const project = state.getFullProject();
+    const clip = project.timeline.tracks.flatMap((track) => track.clips).find((item) => item.id === id);
+    if (!clip) return null;
+    const clipIds = getLinkedTimelineSelection(project, [id], true);
+    const plan = (delta: number) => planExtendFrame(project, { clipIds, hold: Math.max(0, clipHold(clip) + delta), push });
+    plan(0); // Says now, not at the end of the drag, when this clip cannot be extended.
+    return {
+      prepared: {
+        primary: clip as ReturnType<typeof prepareTimelineToolEdit>["primary"],
+        mode: "ripple" as TimelineToolMode,
+        preview: (delta: number) => {
+          const after = plan(delta).edits.find((edit) => edit.after?.id === id)?.after as { duration: number } | undefined;
+          const duration = after?.duration ?? clip.duration;
+          return { startTime: clip.startTime, duration, delta: duration - clip.duration };
+        },
+        plan,
+      },
       owner: state.project,
       executor: state.actionExecutor,
       tracks: state.project.timeline.tracks,
@@ -127,6 +167,13 @@ export function useTimelineToolGesture(
     const edge = (event.target as Element).closest<HTMLElement>(
       "[data-timeline-trim]",
     )?.dataset.timelineTrim as "left" | "right" | undefined;
+    const selecting = selectedMode === "select" && Boolean(edge) && Boolean(element);
+    const project = useProjectStore.getState().project;
+    const magnetic = selecting && isOnMagneticTrack(project, element!.dataset.timelineItemId!);
+    const extend = selecting && event.altKey && edge === "right" && useScreenStore.getState().mode === "simple";
+    // Shift+drag an edge, or any edge on a magnetic track: what follows keeps touching.
+    const rippleEdge = selecting && !event.altKey && (event.shiftKey || magnetic);
+    const mode = rippleEdge || extend ? "ripple" : selectedMode;
     // Alt-drag on a clip's trim handle (Selection tool): trim only this side of
     // a linked pair, the basis of J-cuts and L-cuts.
     const altSplit = event.altKey && mode === "select" && Boolean(edge);
@@ -142,15 +189,18 @@ export function useTimelineToolGesture(
     event.stopPropagation();
     event.preventDefault();
     if (locked() || active.current) return;
-    let context: ReturnType<typeof prepare>;
+    let context: Pick<ReturnType<typeof prepare>, "owner" | "executor" | "tracks" | "modifiedAt"> & {
+      prepared: Pick<ReturnType<typeof prepare>["prepared"], "primary" | "preview" | "plan">;
+    };
     try {
       // Alt on the Rate Stretch tool switches ripple off for a multi-selection.
-      context = prepare(
+      context = (extend && prepareHold(id, magnetic)) || prepare(
         id,
         altSplit ? "roll" : (mode as TimelineToolMode),
         edge ?? "right",
         altSplit,
         !(mode === "stretch" && event.altKey),
+        rippleEdge && magnetic && !event.shiftKey,
       );
     } catch (error) {
       toast.warning(
@@ -199,6 +249,7 @@ export function useTimelineToolGesture(
       const value = context.prepared.preview(delta());
       const rate = context.owner.settings.frameRate;
       const readout = describeToolPreview(altSplit ? "roll" : (mode as TimelineToolMode), value, rate);
+      if (extend) readout.label = translateNow("Hold last frame {time}", { time: formatSignedDelta(value.delta, rate) });
       if (altSplit) {
         const own = context.owner.timeline.tracks.find(
           (track) => track.id === context.prepared.primary.trackId,
@@ -318,7 +369,7 @@ export function useTimelineToolGesture(
       suppressClick.current = false;
       if (
         performance.now() < ignoreMouseUntil.current &&
-        isToolMode(mode)
+        isToolMode(selectedMode)
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -342,7 +393,7 @@ export function useTimelineToolGesture(
     },
     onKeyDownCapture(event: ReactKeyboardEvent<HTMLDivElement>) {
       if (
-        !isToolMode(mode) ||
+        !isToolMode(selectedMode) ||
         event.metaKey ||
         event.ctrlKey ||
         !["ArrowLeft", "ArrowRight"].includes(event.key)
@@ -357,7 +408,7 @@ export function useTimelineToolGesture(
       active.current?.cancel();
       try {
         const itemId = element.dataset.timelineItemId!;
-        let context = prepare(itemId, mode, "right");
+        let context = prepare(itemId, selectedMode, "right");
         // Alt+Arrow is the global nudge: edit point nearest the playhead, 1 or
         // 5 frames. Plain arrows keep the 1/10-frame right-edge behaviour.
         if (
@@ -367,9 +418,9 @@ export function useTimelineToolGesture(
             useTimelineStore.getState().playheadPosition,
           ) === "left"
         )
-          context = prepare(itemId, mode, "left");
+          context = prepare(itemId, selectedMode, "left");
         const sign =
-          mode === "slip"
+          selectedMode === "slip"
             ? "reversed" in context.prepared.primary &&
               context.prepared.primary.reversed
               ? 1

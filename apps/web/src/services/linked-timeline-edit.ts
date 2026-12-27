@@ -1,5 +1,9 @@
 import {
+  clipHold,
+  clipPlayDuration,
+  resizeHold,
   resolveTimelinePlacement,
+  withHold,
   type Clip,
   type Project,
 } from "@openreel/core";
@@ -350,10 +354,12 @@ export async function trimLinkedTimelineClips(
         (clip) => -Math.min(clip.startTime, clip.inPoint / (clip.speed ?? 1)),
       ),
     );
-    delta = Math.min(delta, ...clips.map((clip) => clip.duration - 0.1));
+    delta = Math.min(delta, ...clips.map((clip) => clipPlayDuration(clip) - 0.1));
   } else {
     delta = Math.max(delta, ...clips.map((clip) => 0.1 - clip.duration));
     for (const clip of clips) {
+      // A held last frame can be as long as you like.
+      if (clipHold(clip) > 0) continue;
       const mediaDuration = store.project.mediaLibrary.items.find(
         (item) => item.id === clip.mediaId,
       )?.metadata.duration;
@@ -371,16 +377,17 @@ export async function trimLinkedTimelineClips(
   const updates = new Map(
     clips.map((clip) => {
       const duration = clip.duration + (edge === "left" ? -delta : delta);
+      const { hold, source } = edge === "right" ? resizeHold(clip, delta) : { hold: clipHold(clip), source: 0 };
       return [
         clip.id,
         {
-          ...clip,
+          ...withHold(clip, hold),
           duration,
           startTime: clip.startTime + (edge === "left" ? delta : 0),
           inPoint:
             clip.inPoint + (edge === "left" ? delta * (clip.speed ?? 1) : 0),
           outPoint:
-            clip.outPoint + (edge === "right" ? delta * (clip.speed ?? 1) : 0),
+            clip.outPoint + source * (clip.speed ?? 1),
           keyframes: clip.keyframes.map((keyframe) =>
             keyframe.id.startsWith("kf-exit-")
               ? { ...keyframe, time: duration + keyframe.time - clip.duration }

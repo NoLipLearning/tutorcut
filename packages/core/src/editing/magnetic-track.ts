@@ -37,27 +37,27 @@ function itemsOnTrack(project: Project, trackId: string, moved: ReadonlySet<stri
 }
 
 /** The order after a drop: a dropped item goes before the first item whose middle is right of its start. */
-function orderOf(items: Placed[]): Placed[] {
+function orderOf(items: Placed[], at?: number): Placed[] {
   const byStart = (a: Placed, b: Placed) => a.start - b.start;
   const order = items.filter((i) => !i.moved).sort(byStart);
   const dropped = items.filter((i) => i.moved).sort(byStart);
   if (!dropped.length) return order;
-  const at = order.findIndex((i) => i.start + i.duration / 2 > dropped[0].start + EPS);
-  order.splice(at < 0 ? order.length : at, 0, ...dropped);
+  const position = order.findIndex((i) => i.start + i.duration / 2 > (at ?? dropped[0].start) + EPS);
+  order.splice(position < 0 ? order.length : position, 0, ...dropped);
   return order;
 }
 
 export function planMagneticLayout(
   project: Project,
   trackId: string,
-  options: { movedIds?: Iterable<string>; label?: string } = {},
+  options: { movedIds?: Iterable<string>; /** Where the moved items were dropped, when they are not there. */ at?: number; label?: string } = {},
 ): TimelineToolPlan {
   const label = options.label ?? "Close gaps";
   const track = project.timeline.tracks.find((t) => t.id === trackId);
   if (!track || track.locked) return { label, delta: 0, edits: [] };
   const shifts = new Map<string, number>();
   let cursor = 0;
-  for (const item of orderOf(itemsOnTrack(project, trackId, new Set(options.movedIds)))) {
+  for (const item of orderOf(itemsOnTrack(project, trackId, new Set(options.movedIds)), options.at)) {
     if (Math.abs(cursor - item.start) > EPS) shifts.set(item.id, cursor - item.start);
     cursor += item.duration;
   }

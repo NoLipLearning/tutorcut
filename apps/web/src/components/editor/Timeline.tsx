@@ -91,6 +91,7 @@ import { applyTrackSelect, trackSelectDirection, useTimelineNavTools } from "./t
 import { editTimelineSelection, moveLinkedTimelineClips, trimLinkedTimelineClips } from "../../services/linked-timeline-edit";
 import { getEditableTimelineSelection, getLinkedTimelineSelection } from "../../utils/linked-timeline-selection";
 import { SimpleTimelineToolbar } from "./SimpleTimelineToolbar";
+import { ReplaceDropMenu } from "./timeline/ReplaceDropMenu";
 import { useSimpleScreen } from "../../stores/screen-store";
 import { StereoOutputMeters } from "./timeline/StereoOutputMeters";
 import { MediaLibraryIcon } from "../../icons/media-library";
@@ -1496,6 +1497,7 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
       data-phone-timeline={phone || undefined}
       className="h-full bg-tl-bg flex flex-col min-h-0 relative overflow-hidden"
     >
+      <ReplaceDropMenu />
       {!phone && (!simple || (project.sequences?.length ?? 0) > 1) && <SequenceTabs />}
       {/* ── Timeline toolbar (mock: 48px line-icon tools + emerald zoom slider) ── */}
       {phone ? <ShadcnPopover open={phoneOptionsOpen} onOpenChange={setPhoneOptionsOpen}>

@@ -285,10 +285,12 @@ export function prepareTimelineToolEdit(
     itemId: string;
     linkedIds?: readonly string[];
     edge?: "left" | "right";
+    /** Ripple only the tracks the edited items are on, whatever is sync-locked (magnetic tracks). */
+    ownTracksOnly?: boolean;
   },
 ): PreparedTimelineToolEdit {
   const prepared = prepareBaseToolEdit(project, options);
-  if (options.mode !== "ripple") return prepared;
+  if (options.mode !== "ripple" || options.ownTracksOnly) return prepared;
   // Ripple trim is a ripple-type edit: sync-locked tracks follow the cut.
   const primary = prepared.primary;
   return withSyncLockedRipple(

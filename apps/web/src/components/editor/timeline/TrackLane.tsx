@@ -464,6 +464,7 @@ export const TrackLane: React.FC<TrackLaneProps> = React.memo(function TrackLane
         onClick={handleLaneClick}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
+        onDropCapture={() => setIsDragOver(false)}
         onDrop={handleDrop}
       >
         {selectedGap && (() => {

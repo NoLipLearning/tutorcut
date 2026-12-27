@@ -329,6 +329,11 @@ export class ActionHistory {
     return this.currentGroupId;
   }
 
+  /** An edit made of several steps is still going on. */
+  isGrouping(): boolean {
+    return this.groupDepth > 0;
+  }
+
   /** Run `edit` so that whatever it pushes belongs to the newest undo step (housekeeping that an edit causes). */
   joinLast<T>(edit: () => T): T {
     this.endBurst();

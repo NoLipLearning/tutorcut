@@ -5,6 +5,7 @@ import {
   ContextMenuLabel,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuShortcut,
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
@@ -54,6 +55,9 @@ import { clearEssentialSound, tagAudioType } from "../../../services/essential-s
 import { runEnhanceSpeechCommand } from "../../../services/enhance-speech";
 import { groupSelectedClips, makeSubsequenceCommand, nestSelectedClips, openNestClip, ungroupSelectedClips } from "../../../services/sequence-commands";
 import { synchronizeSelectedClips } from "../../../services/sync-clips-commands";
+import { copyProperties, extendFrameAtPlayhead, pasteProperties, stitchClips, useCopiedProperties } from "../../../services/clip-commands";
+import { useSimpleScreen } from "../../../stores/screen-store";
+import { keyboardShortcuts } from "../../../services/keyboard-shortcuts";
 import { useT } from "@openreel/i18n/react";
 import { translateNow } from "@openreel/i18n/translate";
 
@@ -98,6 +102,8 @@ export function ClipContextMenu({
   onClose,
 }: ClipContextMenuProps) {
   const t = useT();
+  const simple = useSimpleScreen();
+  const copiedProperties = useCopiedProperties((state) => state.copied);
   const {
     project,
     copyClips,
@@ -157,6 +163,7 @@ export function ClipContextMenu({
     mediaItem?.metadata?.channels &&
     mediaItem.metadata.channels > 0;
 
+  const selectedCount = useUIStore((state) => state.selectedItems.length);
   const splitEditFrames = useEditorWorkspaceStore((state) => state.splitEditFrames);
   const hasLinkedPartner = React.useMemo(
     () => findLinkedPartners(clip, project.timeline.tracks).length > 0,
@@ -259,6 +266,42 @@ export function ClipContextMenu({
     return null;
   };
 
+  if (simple) {
+    // Copy, paste and delete work on the whole selection, so the clicked clip is part of it first.
+    const run = (action: () => void) => () => { action(); onClose?.(); };
+    const item = (label: string, command: string, action: () => void, disabled = false) => (
+      <ContextMenuItem disabled={disabled} onSelect={run(action)}>{label}<ContextMenuShortcut>{keyboardShortcuts.formatShortcut(command)}</ContextMenuShortcut></ContextMenuItem>
+    );
+    const command = (id: string) => () => {
+      const ui = useUIStore.getState();
+      if (!ui.selectedItems.some((selected) => selected.id === clip.id)) ui.select({ type: "clip", id: clip.id });
+      keyboardShortcuts.runCommand(id);
+    };
+    return (
+      <ContextMenuContent className="w-[250px]" data-testid="simple-clip-menu"
+        onPointerDown={event => event.stopPropagation()} onMouseDown={event => event.stopPropagation()}
+        onMouseUp={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+        {item(t("Cut"), "editing.cut", command("editing.cut"), editingDisabled)}
+        {item(t("Copy"), "editing.copy", command("editing.copy"))}
+        {item(t("Duplicate"), "editing.duplicate", command("editing.duplicate"), editingDisabled)}
+        {item(t("Delete"), "editing.delete", command("editing.delete"), editingDisabled)}
+        {item(t("Ripple Delete"), "editing.rippleDelete", command("editing.rippleDelete"), editingDisabled)}
+        <ContextMenuSeparator />
+        {item(t("Split at Playhead"), "editing.split", () => void handleSplit(), editingDisabled || !isPlayheadOnClip)}
+        {item(t("Stitch"), "editing.stitch", () => stitchClips(clip.id), editingDisabled || selectedCount < 2)}
+        {item(t("Extend Frame"), "editing.extendFrame", () => extendFrameAtPlayhead(clip.id), editingDisabled || isAudio || !isPlayheadOnClip)}
+        {isVideoWithAudio && <ContextMenuItem disabled={editingDisabled} onSelect={() => void handleSeparateAudio()}>{t("Separate Audio and Video")}</ContextMenuItem>}
+        {(isVideo || isAudio) && <ContextMenuItem disabled={editingDisabled} onSelect={run(command("editing.speedDuration"))}>{t("Clip Speed…")}</ContextMenuItem>}
+        <ContextMenuSeparator />
+        {item(t("Group"), "editing.group", command("editing.group"), editingDisabled || selectedCount < 2)}
+        {item(t("Ungroup"), "editing.ungroup", command("editing.ungroup"), editingDisabled || !clip.groupId)}
+        <ContextMenuSeparator />
+        {item(t("Copy Properties"), "editing.copyProperties", () => copyProperties(clip.id))}
+        {item(t("Paste Properties"), "editing.pasteProperties", () => pasteProperties(clip.id), editingDisabled || !copiedProperties)}
+      </ContextMenuContent>
+    );
+  }
+
   return (
     <ContextMenuContent className="w-[220px] [&_[role=menuitem]]:gap-2 [&_[role=menuitem]]:text-xs"
       onPointerDown={event => event.stopPropagation()} onMouseDown={event => event.stopPropagation()}
@@ -287,6 +330,10 @@ export function ClipContextMenu({
       }}><Layers size={14} aria-hidden />{t("Make Subsequence")}</ContextMenuItem>
       <ContextMenuItem data-testid="group-clips" disabled={editingDisabled} onSelect={() => { void groupSelectedClips(); onClose?.(); }}><Group size={14} aria-hidden />{t("Group")}</ContextMenuItem>
       <ContextMenuItem data-testid="ungroup-clips" disabled={editingDisabled || !clip.groupId} onSelect={() => { void ungroupSelectedClips(); onClose?.(); }}><Ungroup size={14} aria-hidden />{t("Ungroup")}</ContextMenuItem>
+      <ContextMenuItem disabled={editingDisabled || selectedCount < 2} onSelect={() => { stitchClips(clip.id); onClose?.(); }}><Group size={14} aria-hidden />{t("Stitch")}</ContextMenuItem>
+      <ContextMenuItem disabled={editingDisabled || isAudio || !isPlayheadOnClip} onSelect={() => { extendFrameAtPlayhead(clip.id); onClose?.(); }}><ArrowRightToLine size={14} aria-hidden />{t("Extend Frame")}</ContextMenuItem>
+      <ContextMenuItem onSelect={() => { copyProperties(clip.id); onClose?.(); }}><Copy size={14} aria-hidden />{t("Copy Properties")}</ContextMenuItem>
+      <ContextMenuItem disabled={editingDisabled || !copiedProperties} onSelect={() => { pasteProperties(clip.id); onClose?.(); }}><Copy size={14} aria-hidden />{t("Paste Properties")}</ContextMenuItem>
       <SynchronizeItems clipId={clip.id} disabled={editingDisabled} onClose={onClose} />
       <ContextMenuSeparator />
       <ContextMenuItem disabled={editingDisabled || !isPlayheadOnClip} onSelect={() => void handleSplit()}><Scissors size={14} aria-hidden />{t("Split at Playhead")}</ContextMenuItem>

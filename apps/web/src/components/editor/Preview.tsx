@@ -115,6 +115,7 @@ import {
   mediaImageVersion,
   frameIndexAt,
   frameSampleTime,
+  clipPlayDuration,
 } from "@openreel/core";
 import { useEngineStore } from "../../stores/engine-store";
 import { getPluginRackPreview } from "../../services/plugin-rack-preview";
@@ -2213,7 +2214,7 @@ export const Preview: React.FC = () => {
           if (!mediaClipHasAudio(audioClip) || requiresComposedAudio(audioClip)) {
             continue;
           }
-          const clipEnd = audioClip.startTime + audioClip.duration;
+          const clipEnd = audioClip.startTime + clipPlayDuration(audioClip);
 
           if (
             timelinePosition >= audioClip.startTime &&
@@ -2468,7 +2469,7 @@ export const Preview: React.FC = () => {
           if (!mediaClipHasAudio(clip) || requiresComposedAudio(clip)) {
             continue;
           }
-          const clipEnd = clip.startTime + clip.duration;
+          const clipEnd = clip.startTime + clipPlayDuration(clip);
           if (clipEnd <= time || clip.startTime > time + AUDIO_PREFETCH_SECONDS) {
             continue;
           }

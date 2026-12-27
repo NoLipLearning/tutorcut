@@ -252,6 +252,13 @@ export function createProjectStoreHelpers(
         const sourceSpan = c.outPoint - c.inPoint;
         speedEngine.setClipSpeed(c.id, Math.abs(c.speed ?? 1), sourceSpan);
         speedEngine.setReverse(c.id, c.reversed === true || (c.speed ?? 1) < 0, sourceSpan);
+        // Speed ramps and freeze frames live in the project; without this they were lost after reopening it.
+        const data = speedEngine.getClipSpeedData(c.id);
+        if (data) {
+          data.keyframes = (c.speedKeyframes ?? []).map((key) => ({ ...key }));
+          data.freezeFrames = (c.freezeFrames ?? []).map((frame) => ({ ...frame }));
+          data.pitchCorrection = c.pitchCorrection ?? true;
+        }
       }
     }
     const chromaClips = project.timeline.tracks
