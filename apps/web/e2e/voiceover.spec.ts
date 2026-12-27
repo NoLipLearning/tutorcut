@@ -35,8 +35,7 @@ interface E2EWindow {
 }
 
 async function openVoiceOverPanel(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Record", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Record voice-over" }).click();
+  await page.getByRole("button", { name: "Record voice-over", exact: true }).click();
   await expect(page.getByTestId("voiceover-panel")).toBeVisible();
 }
 

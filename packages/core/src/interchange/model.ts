@@ -538,7 +538,7 @@ export function projectToSequence(
 
   return {
     sequence: {
-      name: project.name || "OpenReel Sequence",
+      name: project.name || "TutorCut Sequence",
       rate,
       width: project.settings.width,
       height: project.settings.height,

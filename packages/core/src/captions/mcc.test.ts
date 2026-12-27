@@ -192,7 +192,7 @@ describe("MCC frame rate round trip", () => {
 
   it("a 23.976 export read back as exactly 24 would drift; the project rate fixes a file with no recorded rate", () => {
     const { content } = encodeMcc(cues, { frameRate: 24000 / 1001 });
-    const foreign = content.replace(/OpenReel Frame Rate=.*\n/, "");
+    const foreign = content.replace(/TutorCut Frame Rate=.*\n/, "");
     const literal = parseMcc(foreign);
     expect(literal.subtitles[1].startTime).toBeCloseTo(900 * (24000 / 1001 / 24), 1);
     expect(Math.abs(literal.subtitles[1].startTime - 900)).toBeGreaterThan(0.5);

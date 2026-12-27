@@ -121,8 +121,8 @@ describe("portable project packages", () => {
       readProjectPackage(new Blob([archive, "unexpected"])),
     ).rejects.toThrow("trailing");
     await expect(
-      readProjectPackage(new Blob(["not an OpenReel package"])),
-    ).rejects.toThrow("not an OpenReel");
+      readProjectPackage(new Blob(["not a TutorCut package"])),
+    ).rejects.toThrow("not a TutorCut");
   });
   it("rejects a forged media size before slicing media", async () => {
     const archive = await createProjectPackage(fixture());

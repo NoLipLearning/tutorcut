@@ -25,7 +25,6 @@ vi.mock("./chat/AIConnectionDialog", () => ({ AIConnectionDialog: () => null }))
 vi.mock("./ProjectPackageDialog", () => ({ ProjectPackageDialog: () => null }));
 vi.mock("../../desktop/editor/DesktopExportButton", () => ({ DesktopExportButton: () => null }));
 vi.mock("../../desktop/shell/WindowControls", () => ({ WindowControls: () => null }));
-vi.mock("./ScreenRecorder", () => ({ ScreenRecorder: () => null }));
 vi.mock("./inspector/HistoryPanel", () => ({ HistoryPanel: () => null }));
 vi.mock("./settings/SettingsDialog", () => ({ SettingsDialog: () => null }));
 vi.mock("./CompressDialog", () => ({ CompressDialog: () => null }));

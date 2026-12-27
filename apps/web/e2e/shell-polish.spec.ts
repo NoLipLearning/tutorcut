@@ -75,7 +75,7 @@ test("Help offers Documentation, Report an issue and a real About dialog", async
   await expect(page.getByRole("menuitem", { name: "Report an issue" })).toBeVisible();
   // Freeze the real entrance animation so each position can be measured under any runner load.
   await page.addStyleTag({ content: '[data-testid="about-dialog"] { animation-play-state: paused !important; }' });
-  await page.getByRole("menuitem", { name: "About OpenReel" }).click();
+  await page.getByRole("menuitem", { name: "About TutorCut" }).click();
   const dialog = page.getByTestId("about-dialog");
   await expect(dialog).toBeVisible();
   const centerOffsets = await dialog.evaluate((el) => {
@@ -92,7 +92,7 @@ test("Help offers Documentation, Report an issue and a real About dialog", async
   });
   expect(Math.max(...centerOffsets), "a dialog stays centered throughout its entrance").toBeLessThan(1);
   await expect(dialog.getByTestId("about-version")).toHaveText(/^\d+\.\d+\.\d+/);
-  await expect(dialog.getByRole("link", { name: "Documentation" })).toHaveAttribute("href", /github\.com\/Augani\/openreel-video/);
+  await expect(dialog.getByRole("link", { name: "Documentation" })).toHaveAttribute("href", /github\.com\/NoLipLearning\/tutorcut/);
 });
 
 test("export presets show the cropped current frame, aspect ratios and estimated sizes", async ({ page }) => {

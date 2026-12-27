@@ -7,12 +7,12 @@
   "bin": {
     "openreel-mcp": "dist/mcp-shim/index.js"
   },
-  "homepage": "https://open-reel.niiyeboah1996.workers.dev/",
+  "homepage": "https://github.com/NoLipLearning/tutorcut",
   "author": {
-    "name": "OpenReel",
-    "email": "support@openreel.video"
+    "name": "TutorCut",
+    "email": "NoLipLearning@users.noreply.github.com"
   },
-  "description": "OpenReel — open-source professional video editor",
+  "description": "TutorCut — open-source professional video editor",
   "scripts": {
     "build:main": "node scripts/prepare-aurora-native.mjs && node scripts/build-plughost.mjs && node scripts/build-vst3host.mjs && tsup",
     "build:plughost": "node scripts/build-plughost.mjs",

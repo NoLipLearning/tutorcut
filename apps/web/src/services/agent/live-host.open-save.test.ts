@@ -7,7 +7,7 @@ import { LiveEditorHost } from "./live-host";
 import { routeFromHash } from "./app-state";
 import { projectManager } from "../project-manager";
 
-type OpenReel = NonNullable<Window["openreel"]>;
+type TutorCut = NonNullable<Window["openreel"]>;
 
 const ROOT = "/Users/me/Movies";
 
@@ -46,7 +46,7 @@ function installFakeDesktop(files: Record<string, string | Uint8Array>) {
     },
   };
   (window as unknown as { openreel: unknown }).openreel = openreel;
-  return { disk, openreel: openreel as unknown as OpenReel, resolveFiles };
+  return { disk, openreel: openreel as unknown as TutorCut, resolveFiles };
 }
 
 afterEach(() => {

@@ -147,7 +147,7 @@ test("a confirmed web update becomes the next offline start page", async ({ page
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await page.waitForLoadState("networkidle");
   const html = readFileSync(join(dist!, "index.html"), "utf8");
-  const updated = html.replace(/<title>.*?<\/title>/, "<title>OpenReel updated</title>");
+  const updated = html.replace(/<title>.*?<\/title>/, "<title>TutorCut updated</title>");
   await context.route(url => url.pathname === "/", route => route.fulfill({
     contentType: "text/html", body: updated,
     headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" },
@@ -158,11 +158,11 @@ test("a confirmed web update becomes the next offline start page", async ({ page
   await welcome(page).click();
   await expect(page.locator("[data-timeline-ruler]").first()).toBeVisible();
   await expect.poll(() => page.evaluate(async () =>
-    (await (await caches.match("/"))?.text())?.includes("<title>OpenReel updated</title>"))).toBe(true);
+    (await (await caches.match("/"))?.text())?.includes("<title>TutorCut updated</title>"))).toBe(true);
   await context.setOffline(true);
   const offline = await page.goto("/", { waitUntil: "domcontentloaded" });
   expect(offline?.fromServiceWorker()).toBe(true);
-  expect(await offline?.text()).toContain("<title>OpenReel updated</title>");
+  expect(await offline?.text()).toContain("<title>TutorCut updated</title>");
   await expect(welcome(page)).toBeVisible();
 });
 

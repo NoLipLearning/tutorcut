@@ -1,5 +1,5 @@
-appId: video.openreel.desktop
-productName: OpenReel
+appId: com.noliplearning.tutorcut
+productName: TutorCut
 # Predictable, space-free, arch-suffixed names → clean R2 URLs + a simple
 # manifest (e.g. OpenReel-1.2.3-arm64.dmg, OpenReel-1.2.3-x64.exe).
 artifactName: ${productName}-${version}-${arch}.${ext}
@@ -15,7 +15,7 @@ directories:
 # The generic updater reads the manifests and installers attached to the latest GitHub release.
 publish:
   provider: generic
-  url: https://github.com/Augani/openreel-video/releases/latest/download
+  url: https://github.com/NoLipLearning/tutorcut/releases/latest/download
   channel: latest
 files:
   - dist/**/*
@@ -62,8 +62,8 @@ extraResources:
 # and checked against it by test/file-associations.test.ts.
 fileAssociations:
   - ext: oreel
-    name: OpenReel Project
-    description: OpenReel project
+    name: TutorCut Project
+    description: TutorCut project
     role: Editor
     rank: Owner
     mimeType: application/vnd.openreel.project+json
@@ -126,14 +126,12 @@ mac:
     - target: zip
       arch: [arm64, x64]
   hardenedRuntime: true
-  # Without these the hardened runtime blocks the microphone silently (voice-over, webcam recording).
+  # Without these the hardened runtime blocks the microphone silently (voice-over).
   extendInfo:
-    NSMicrophoneUsageDescription: OpenReel uses the microphone to record voice-overs and narration into your project.
-    NSAudioCaptureUsageDescription: OpenReel records system audio when you choose to include it in a screen recording.
-    NSCameraUsageDescription: OpenReel uses the camera to record webcam clips into your project.
+    NSMicrophoneUsageDescription: TutorCut uses the microphone to record voice-overs and narration into your project.
     UTExportedTypeDeclarations:
-      - UTTypeIdentifier: video.openreel.project
-        UTTypeDescription: OpenReel project
+      - UTTypeIdentifier: com.noliplearning.tutorcut.project
+        UTTypeDescription: TutorCut project
         UTTypeConformsTo:
           - public.json
           - public.data

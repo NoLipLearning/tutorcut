@@ -32,10 +32,8 @@ import { ProjectSwitcher } from "./ProjectSwitcher";
 import { CollaboratorAvatars } from "./CollaboratorAvatars";
 import { connectionOf, useCollabStore } from "../../services/collab/collab-store";
 import { useSettingsStore } from "../../stores/settings-store";
-import { toast } from "../../stores/notification-store";
 import { useAnalytics, AnalyticsEvents } from "../../hooks/useAnalytics";
 import { useT } from "@openreel/i18n/react";
-import { translateNow } from "@openreel/i18n/translate";
 
 // Dialogs that only open on demand stay out of the editor chunk (bundle-budgets.json).
 // Settings (API keys, MCP, watch folders, render cache) is not a first-paint feature: its chunk loads the first time it opens.
@@ -44,7 +42,6 @@ const AIConnectionDialog = lazy(() => import("./chat/AIConnectionDialog").then((
 const CompressDialog = lazy(() => import("./CompressDialog").then((m) => ({ default: m.CompressDialog })));
 const CollaborationDialog = lazy(() => import("./CollaborationDialog").then((m) => ({ default: m.CollaborationDialog })));
 const ExportDialog = lazy(() => import("./ExportDialog").then((m) => ({ default: m.ExportDialog })));
-const ScreenRecorder = lazy(() => import("./ScreenRecorder").then((m) => ({ default: m.ScreenRecorder })));
 const ProjectPackageDialog = lazy(() => import("./ProjectPackageDialog").then((m) => ({ default: m.ProjectPackageDialog })));
 
 
@@ -79,7 +76,6 @@ export const Toolbar: React.FC = () => {
   const [isShareOpen, setIsShareOpen] = useState(false);
   const collabConnection = useCollabStore((state) => connectionOf(state.snapshot));
   const openCollabDialog = useCollabStore((state) => state.openDialog);
-  const importMedia = useProjectStore((state) => state.importMedia);
   // Export renders the chosen sequence (default: the active one) as if it were open.
   const exportSequenceId = useUIStore((state) => state.exportSequenceId);
   const exportProject = useMemo(
@@ -232,64 +228,6 @@ export const Toolbar: React.FC = () => {
     [project, exportProject, exportSequenceId, hasTimelineContent, closeModal, track, runExport, showSavePicker, beginExport, finishExportSoon, failExport],
   );
 
-
-  const handleRecordingComplete = useCallback(
-    async (screenBlob: Blob, webcamBlob?: Blob) => {
-      if (!screenBlob || screenBlob.size === 0) {
-        toast.error(
-          translateNow("Recording failed"),
-          translateNow("No video data was captured. Please try again."),
-        );
-        return;
-      }
-
-      const timestamp = new Date()
-        .toISOString()
-        .slice(0, 19)
-        .replace(/[:-]/g, "");
-      let importCount = 0;
-      const errors: string[] = [];
-
-      const screenFile = new File([screenBlob], `Screen_${timestamp}.webm`, {
-        type: screenBlob.type || "video/webm",
-      });
-      const screenResult = await importMedia(screenFile, undefined, { recordedTake: "screen" });
-      if (screenResult.success) {
-        importCount++;
-      } else {
-        errors.push(
-          screenResult.error?.message || "Failed to import screen recording",
-        );
-      }
-
-      if (webcamBlob && webcamBlob.size > 0) {
-        const webcamFile = new File([webcamBlob], `Webcam_${timestamp}.webm`, {
-          type: webcamBlob.type || "video/webm",
-        });
-        const webcamResult = await importMedia(webcamFile, undefined, { recordedTake: "webcam" });
-        if (webcamResult.success) {
-          importCount++;
-        } else {
-          errors.push(
-            webcamResult.error?.message || "Failed to import webcam recording",
-          );
-        }
-      }
-
-      if (importCount > 0) {
-        toast.success(
-          translateNow(importCount === 1 ? "{count} recording imported!" : "{count} recordings imported!", { count: importCount }),
-          webcamBlob && webcamBlob.size > 0
-            ? translateNow("Screen and webcam added to assets. Use the timeline to composite them.")
-            : translateNow("Screen recording added to assets."),
-        );
-      } else if (errors.length > 0) {
-        toast.error(translateNow("Import failed"), errors.join(". "));
-      }
-    },
-    [importMedia],
-  );
-
   return (
     <header className={`${phone ? "mobile-editor-header" : "workspace-topbar flex items-center border-b border-border"} shrink-0 z-30 relative ${isDesktop ? `workspace-native-${nativePlatform}` : ""}`} style={isDesktop ? { WebkitAppRegion: "drag" } as React.CSSProperties : undefined}>
       {aiConnectionLatched && (
@@ -306,7 +244,7 @@ export const Toolbar: React.FC = () => {
           state={exportState} disabled={false} compact onOpen={openExportDialog} onCancel={handleCancelExport} onDismissError={resetError} />}
         menu={<EditorMenuBar onExport={openExportDialog} onQuickExport={handleQuickExport} onCompress={() => setIsCompressOpen(true)}/>}
       /> : <><ProjectSwitcher trigger={<ShadcnButton variant="ghost" className="workspace-brand p-0 h-auto" aria-label={t("Project menu")}>
-        <img src={`${import.meta.env.BASE_URL}icons/editor-reel.svg`} alt="" />OpenReel
+        <img src={`${import.meta.env.BASE_URL}icons/editor-reel.svg`} alt="" />TutorCut
       </ShadcnButton>} />
       <EditorMenuBar onExport={openExportDialog} onQuickExport={handleQuickExport} onCompress={() => setIsCompressOpen(true)} />
       <div className="workspace-project">
@@ -368,14 +306,6 @@ export const Toolbar: React.FC = () => {
       </Suspense>}
 
       <ExportQueuePanel />
-
-      <Suspense fallback={null}>
-        <ScreenRecorder
-          isOpen={activeModal === "recorder"}
-          onClose={closeModal}
-          onRecordingComplete={handleRecordingComplete}
-        />
-      </Suspense>
 
       {settingsLatched && (
         <Suspense fallback={null}>

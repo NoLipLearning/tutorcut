@@ -101,11 +101,10 @@ export function MobileProjectHome({ initialTab }: { initialTab?: "templates" | "
     } catch { toast.error(translateNow("Project could not be saved"), translateNow("Your current project is still open. Try saving it again.")); }
     finally { operation.current = false; setOpening(null); }
   };
-  const openEditor = async (mode: "record" | "ai" | "tour") => {
+  const openEditor = async (mode: "ai" | "tour") => {
     if (operation.current) return;
     if (!useProjectStore.getState().hasOpenProject) useProjectStore.getState().createNewProject("New Project");
     if (mode === "ai") useUIStore.getState().setPanelVisible("agentChat", true);
-    if (mode === "record") useUIStore.getState().openModal("recorder");
     navigate("editor");
     if (mode === "tour") (await import("../editor/tour/useTour")).startTour();
   };
@@ -166,7 +165,6 @@ export function MobileProjectHome({ initialTab }: { initialTab?: "templates" | "
           </DropdownMenu>
           <Input ref={fileInput} className="sr-only" type="file" tabIndex={-1} multiple accept="video/*,image/*" aria-label={t("Media for a new project")} onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void importFiles(files); }}/>
           <div className="mobile-project-quick">
-            <Button variant="ghost" disabled={opening !== null} onClick={() => void openEditor("record")}><span><MobileHomeIcon name="record"/></span><strong>{t("Record")}</strong><small>{t("Camera or screen")}</small></Button>
             <Button variant="ghost" disabled={opening !== null} className="is-ai" onClick={() => void openEditor("ai")}><span><MobileHomeIcon name="ai"/></span><strong>{t("AI edit")}</strong><small>{t("Describe it, we cut it")}</small></Button>
             <Button variant="ghost" onClick={() => setTab("templates")}><span><MobileHomeIcon name="templates"/></span><strong>{t("Templates")}</strong><small>{t("Swap in your clips")}</small></Button>
           </div>

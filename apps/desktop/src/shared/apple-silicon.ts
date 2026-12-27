@@ -9,5 +9,5 @@ export function macDownloadArgs(platform: string, translated: boolean, version: 
 export function appleSiliconDownload(argv: readonly string[]): string | undefined {
   const version = argv.find(arg => arg.startsWith(PREFIX))?.slice(PREFIX.length);
   if (!version || !/^\d+\.\d+\.\d+$/.test(version)) return undefined;
-  return `https://github.com/Augani/openreel-video/releases/download/v${version}/OpenReel-${version}-arm64.dmg`;
+  return `https://github.com/NoLipLearning/tutorcut/releases/download/v${version}/TutorCut-${version}-arm64.dmg`;
 }
