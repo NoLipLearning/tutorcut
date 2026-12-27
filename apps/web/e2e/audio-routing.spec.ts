@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { clipLocator, clipsOf, openEditor, readState, settle, setZoom, splitIntoThree, clickClip } from "./helpers";
+import { clipLocator, clipsOf, openEditor, readState, settle, setZoom, splitIntoThree, clickClip, reloadEditor } from "./helpers";
 import { AUDIO_FIXTURE_PATH } from "./global-setup";
 import { E2E_FFPROBE } from "./env";
 
@@ -606,7 +606,7 @@ test.describe("Audio buses, sends and submix routing", () => {
     const before = await routing(page);
     const projectId = await page.evaluate(() => E().project.getState().project.id as string);
     await page.evaluate(() => E().project.getState().forceSave());
-    await page.reload();
+    await reloadEditor(page);
     await page.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 60_000 }).catch(() => undefined);
     const recovered = await page.evaluate(async (savedProjectId) => {
       const store = (window as unknown as { __openreelE2E: { project: { getState(): any; setState(v: unknown): void } } }).__openreelE2E.project;

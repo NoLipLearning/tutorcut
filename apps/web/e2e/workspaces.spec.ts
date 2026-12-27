@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openEditor, settle } from "./helpers";
+import { openEditor, settle, reloadEditor } from "./helpers";
 
 /**
  * Dock workspaces, checked in real Chrome through the Window menu:
@@ -59,7 +59,8 @@ test("built-in, saved and persisted workspaces", async ({ page }) => {
   // Saved to the profile: still there after a reload.
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("openreel-workspaces") ?? "{}"));
   expect(stored.state.userWorkspaces.map((w: { name: string }) => w.name)).toEqual(["My cut"]);
-  await page.reload();
+  await reloadEditor(page);
+  await page.goto("/");
   await page.getByRole("button", { name: /Horizontal/ }).click();
   await page.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 60_000 });
   await expect.poll(() => cssVar(page, "--inspector-w")).toBe(`${widened}px`);

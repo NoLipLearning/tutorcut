@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openEditor, settle } from "./helpers";
+import { openEditor, settle, reloadEditor } from "./helpers";
 import { AUDIO_FIXTURE_PATH } from "./global-setup";
 
 /**
@@ -186,7 +186,8 @@ test.describe("Audio output device", () => {
     await expect(page.getByText("Back on USB Headset")).toBeVisible();
 
     // A fresh session applies the remembered device without opening Preferences.
-    await page.reload();
+    await reloadEditor(page);
+    await page.goto("/");
     await page.getByRole("button", { name: /Horizontal/ }).click();
     await page.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 60_000 });
     await openMixer(page);

@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clickClip, clipsOf, importInput, openEditor, press, readState, seek, settle } from "./helpers";
+import { clickClip, clipsOf, importInput, openEditor, press, readState, seek, settle, reloadEditor } from "./helpers";
 import { E2E_FFMPEG, E2E_FFPROBE } from "./env";
 
 /**
@@ -294,7 +294,7 @@ test.describe("Proxy and ingest workflow", () => {
     // ---- reload: the proxy link and its bytes come back ----
     const projectId: string = await E(page, "h.project.getState().project.id");
     await E(page, "h.project.getState().forceSave()");
-    await page.reload();
+    await reloadEditor(page);
     await page.locator(PROGRAM).waitFor({ timeout: 60_000 }).catch(() => undefined);
     const recovered = await page.evaluate(async (savedId) => {
       const store = (window as any).__openreelE2E.project;
@@ -353,10 +353,7 @@ test.describe("Proxy and ingest workflow", () => {
     const projectId: string = await E(page, "h.project.getState().project.id");
     await page.evaluate((mediaId) => (window as any).__openreelE2E.proxy.deleteProxyBytes(mediaId), id);
     await E(page, "h.project.getState().forceSave()");
-    await page.reload();
-    await page.addLocatorHandler(page.getByRole("dialog").filter({ hasText: "We saved your work" }), async (dialog) => {
-      await dialog.getByRole("button", { name: "Close dialog" }).click();
-    });
+    await reloadEditor(page);
     await page.locator(PROGRAM).waitFor({ timeout: 60_000 }).catch(() => undefined);
     await page.evaluate(async (savedId) => {
       const store = (window as any).__openreelE2E.project;

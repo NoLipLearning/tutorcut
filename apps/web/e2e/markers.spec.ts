@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { clickClip, clipsOf, focusEditor, openEditor, press, readState, seek, setZoom, settle, splitIntoThree, track, undo } from "./helpers";
+import { clickClip, clipsOf, focusEditor, openEditor, press, readState, seek, setZoom, settle, splitIntoThree, track, undo, reloadEditor } from "./helpers";
 
 /**
  * Markers: M adds, the Markers panel lists and edits, Shift+Up/Down navigate, Alt-drag on the ruler makes a
@@ -115,7 +115,7 @@ test.describe("Markers panel, range markers, navigation and export", () => {
     // Autosave, reload, recover: the range and its comment persist.
     const projectId = await page.evaluate(() => (window as unknown as Hook).__openreelE2E.project.getState().project.id);
     await page.evaluate(() => (window as unknown as Hook).__openreelE2E.project.getState().forceSave());
-    await page.reload();
+    await reloadEditor(page);
     await page.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 60_000 }).catch(() => undefined);
     const recovered = await page.evaluate(async (savedId) => {
       const store = (window as unknown as Hook).__openreelE2E.project;
