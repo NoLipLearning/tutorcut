@@ -42,6 +42,7 @@ import {
   SelectInput,
   SwitchInput,
 } from "./primitives";
+import { useT } from "@openreel/i18n/react";
 
 interface VariablesPanelProps {
   composition: MotionComposition;
@@ -71,6 +72,7 @@ export function VariablesPanel({
   composition,
   embedded = false,
 }: VariablesPanelProps): JSX.Element {
+  const t = useT();
   const [bindingTargets, setBindingTargets] = useState<
     Record<string, MotionVariableBindingTarget>
   >({});
@@ -139,7 +141,7 @@ export function VariablesPanel({
     <div className={embedded ? "" : "flex h-full min-h-0 flex-col"}>
       {embedded ? null : (
         <PanelHeader
-          title="Variables"
+          title={t("Variables")}
           icon={Braces}
           actions={
             <div className="flex items-center gap-0.5">
@@ -161,7 +163,7 @@ export function VariablesPanel({
         />
       )}
       <div className={embedded ? "" : "min-h-0 flex-1 overflow-auto"}>
-        <Section title="Add Variable" icon={Plus}>
+        <Section title={t("Add Variable")} icon={Plus}>
           <div className="grid grid-cols-2 gap-2">
             {VARIABLE_TYPES.map((type) => {
               const meta = VARIABLE_META[type];
@@ -184,7 +186,7 @@ export function VariablesPanel({
                       {meta.label}
                     </ToolcraftText>
                     <ToolcraftText type="supporting" color="secondary">
-                      Template value
+                      {t("Template value")}
                     </ToolcraftText>
                   </span>
                   </span>
@@ -198,7 +200,7 @@ export function VariablesPanel({
           {composition.variables.length === 0 ? (
             <EmptyState
               icon={Braces}
-              title="No variables yet"
+              title={t("No variables yet")}
               description="Add reusable text, color, number, media, or toggle values for templates and AI-generated scenes."
             />
           ) : (
@@ -248,6 +250,7 @@ function VariableCard({
   onUpdate: (updater: (variable: MotionVariable) => MotionVariable) => void;
   onRemove: () => void;
 }): JSX.Element {
+  const t = useT();
   const meta = VARIABLE_META[variable.type];
   const Icon = meta.icon;
   const compatibleTargets = selectedLayer
@@ -315,7 +318,7 @@ function VariableCard({
         <div className="rounded-md border border-border bg-bg-1 p-2.5">
           <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-3">
             <Link2 size={12} className="text-fg-muted" />
-            Bindings
+            {t("Bindings")}
           </div>
           {selectedLayer && compatibleTargets.length > 0 ? (
             <div className="flex items-end gap-2">
@@ -340,7 +343,7 @@ function VariableCard({
             </div>
           ) : (
             <ToolcraftText type="supporting" color="secondary" className="text-[11px] leading-relaxed text-fg-muted">
-              Select a compatible layer to bind this variable.
+              {t("Select a compatible layer to bind this variable.")}
             </ToolcraftText>
           )}
 
@@ -388,6 +391,7 @@ function VariableValueControl({
   variable: MotionVariable;
   onUpdate: (updater: (variable: MotionVariable) => MotionVariable) => void;
 }): JSX.Element {
+  const t = useT();
   if (variable.type === "number") {
     return (
       <Field label="Value">
@@ -439,7 +443,7 @@ function VariableValueControl({
     <Field label="Value">
       <TextInput
         value={String(variable.value)}
-        placeholder={variable.type === "media" ? "Media placeholder id" : undefined}
+        placeholder={variable.type === "media" ? t("Media placeholder id") : undefined}
         onChange={(value) =>
           onUpdate((current) => ({
             ...current,

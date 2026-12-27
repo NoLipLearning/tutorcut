@@ -41,7 +41,7 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
 - **Share and Collaborate** still point at OpenReel's servers. Do not use them for private videos.
   They will be hidden or replaced.
 - **Logo and icon** are still OpenReel's shape.
-- **Layers window:** plays without sound, and its older panels are in English only (`docs/layers.md`).
+- **Layers window:** plays without sound, and longer explanations in its older panels are in English only (`docs/layers.md`).
 - **Desktop FFmpeg** is downloaded from an OpenReel release and is a GPL build. This matters if
   installers are ever shared.
 - There are no installers or automatic updates yet.

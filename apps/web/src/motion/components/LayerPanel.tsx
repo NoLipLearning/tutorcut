@@ -84,6 +84,7 @@ import { useMotionStore } from "../stores/motion-store";
 import { formatMotionTimecode } from "../motion-timecode";
 import { MOTION_LAYER_LABEL_COLORS } from "../motion-layer-labels";
 import { Button, EmptyState, IconButton, SelectInput } from "./primitives";
+import { useT } from "@openreel/i18n/react";
 
 interface LayerPanelProps {
   composition: MotionComposition;
@@ -152,6 +153,7 @@ const SUMMARY_PROPERTIES: readonly SummaryProperty[] = [
 ];
 
 export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
+  const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -703,7 +705,7 @@ export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg-1">
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-border pl-3.5 pr-2">
-        <span className="text-[13px] font-semibold text-fg">Layers</span>
+        <span className="text-[13px] font-semibold text-fg">{t("Layers")}</span>
         <div className="flex items-center gap-0.5">
           <IconButton
             icon={VenetianMask}
@@ -746,7 +748,7 @@ export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
                   onClick={() => setMenuOpen(false)}
                 />
                 <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-56 overflow-hidden rounded-lg border border-border bg-bg-elev p-1.5 shadow-lg">
-                  <MenuLabel>Add layer</MenuLabel>
+                  <MenuLabel>{t("Add layer")}</MenuLabel>
                   <AddMenuItem icon={Type} label="Text layer" onClick={addTextLayer} />
                   <AddMenuItem icon={Square} label="Shape layer" onClick={addShapeLayer} />
                   <AddMenuItem icon={Sparkles} label="Particle layer" onClick={addParticleLayer} />
@@ -765,7 +767,7 @@ export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
                   {selectedLayerIds.length > 0 ? (
                     <>
                       <div className="my-1 h-px bg-border" />
-                      <MenuLabel>Selection</MenuLabel>
+                      <MenuLabel>{t("Selection")}</MenuLabel>
                       <AddMenuItem
                         icon={Layers}
                         label="Group selection"
@@ -933,7 +935,7 @@ export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
             autoFocus
             clearable
             value={query}
-            placeholder="Filter layers"
+            placeholder={t("Filter layers")}
             leading={<Search size={13} aria-hidden />}
             onChange={setQuery}
           />
@@ -945,7 +947,7 @@ export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
           <div className="px-3 pt-8">
             <EmptyState
               icon={Layers}
-              title="No layers yet"
+              title={t("No layers yet")}
               description="Add text or shapes to start building your motion scene."
               action={
                 <Button
@@ -964,18 +966,18 @@ export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
               style={{ gridTemplateColumns: LAYER_TABLE_COLUMNS }}
             >
               <div className="px-1 text-center">#</div>
-              <div className="px-1.5">Layer Name</div>
+              <div className="px-1.5">{t("Layer Name")}</div>
               <div className="px-1">
-                {timelineColumnMode === "modes" ? "Modes" : "Switches"}
+                {timelineColumnMode === "modes" ? t("Modes") : t("Switches")}
               </div>
-              <div className="px-1.5">Parent</div>
-              <div className="px-1.5 text-right">In</div>
-              <div className="px-1.5 text-right">Out</div>
+              <div className="px-1.5">{t("Parent")}</div>
+              <div className="px-1.5 text-right">{t("In")}</div>
+              <div className="px-1.5 text-right">{t("Out")}</div>
             </div>
 
             {visibleLayers.length === 0 ? (
               <div className="px-4 py-6 text-center text-[12px] text-fg-muted">
-                No layers match “{query}”.
+                {t("No layers match “")}{query}”.
               </div>
             ) : (
               <ul>
@@ -1361,7 +1363,7 @@ export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
           />
           <div
             role="menu"
-            aria-label="Layer actions"
+            aria-label={t("Layer actions")}
             className="fixed z-[71] w-[236px] overflow-hidden rounded-lg border border-border bg-bg-elev p-1.5 shadow-xl"
             style={{ left: contextMenu.x, top: contextMenu.y }}
           >
@@ -1369,7 +1371,7 @@ export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
               {selectedLayerIds.length > 1
                 ? `${selectedLayerIds.length} layers selected`
                 : (composition.layers.find((layer) => layer.id === contextMenu.layerId)
-                    ?.name ?? "Layer")}
+                    ?.name ?? t("Layer"))}
             </MenuLabel>
             <AddMenuItem
               icon={Pencil}
@@ -1409,12 +1411,12 @@ export function LayerPanel({ composition }: LayerPanelProps): JSX.Element {
               }}
             />
             <div className="my-1 h-px bg-border" />
-            <MenuLabel>Label color</MenuLabel>
-            <div className="grid grid-cols-7 gap-1 px-2 pb-1.5" role="group" aria-label="Layer label color">
+            <MenuLabel>{t("Label color")}</MenuLabel>
+            <div className="grid grid-cols-7 gap-1 px-2 pb-1.5" role="group" aria-label={t("Layer label color")}>
               <button
                 type="button"
-                aria-label="Clear layer label color"
-                title="None"
+                aria-label={t("Clear layer label color")}
+                title={t("None")}
                 onClick={() => setSelectionLabelColor(undefined)}
                 className="relative h-5 w-5 rounded-full border border-border bg-bg-2 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >

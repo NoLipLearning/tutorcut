@@ -189,6 +189,7 @@ import { Scene3DInspector } from "./inspector/Scene3DInspector";
 import { StageInspector } from "./inspector/StageInspector";
 import { ShapeContentsSection } from "./ShapeContentsSection";
 import { ShaderPreviewBrowser } from "../../components/shaders/ShaderPreviewBrowser";
+import { useT } from "@openreel/i18n/react";
 
 interface PropertiesPanelProps {
   composition: MotionComposition;
@@ -414,6 +415,7 @@ function ToggleControl({
 }
 
 export function PropertiesPanel({ composition, embedded = false }: PropertiesPanelProps): JSX.Element {
+  const t = useT();
   const selectedLayerId = useMotionStore((state) => state.selectedLayerId);
   const selectedLayerIds = useMotionStore((state) => state.selectedLayerIds);
   const selectedLightId = useMotionStore((state) => state.selectedLightId);
@@ -821,14 +823,14 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
                 ? `${selectedLayers.length} layers selected`
                 : selectedLayer
                   ? selectedLayer.name
-                  : "Composition"}
+                  : t("Composition")}
             </span>
             <span className="block text-[11px] font-medium leading-tight text-fg-muted">
               {hasMultiLayerSelection
-                ? "Multi-selection inspector"
+                ? t("Multi-selection inspector")
                 : selectedLayer
                   ? TYPE_META[selectedLayer.type].label
-                  : "Scene settings"}
+                  : t("Scene settings")}
             </span>
           </span>
         </div>
@@ -837,11 +839,11 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
       <div className={embedded ? "" : "min-h-0 flex-1 overflow-auto"}>
         {hasMultiLayerSelection ? (
           <>
-            <Section title="Align & Distribute" icon={AlignCenter} keepOpenInAccordion>
+            <Section title={t("Align & Distribute")} icon={AlignCenter} keepOpenInAccordion>
               <div
                 className="grid grid-cols-8 gap-1 rounded-lg border border-border bg-bg-1 p-1"
                 role="group"
-                aria-label="Align selected layers"
+                aria-label={t("Align selected layers")}
               >
                 <IconButton
                   label="Align left"
@@ -896,7 +898,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
               </div>
             </Section>
 
-            <Section title="Shared Appearance" icon={SlidersHorizontal} keepOpenInAccordion>
+            <Section title={t("Shared Appearance")} icon={SlidersHorizontal} keepOpenInAccordion>
               <FlatRow label="Opacity (average)">
                 <Slider
                   value={selectionOpacity}
@@ -919,7 +921,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
               </div>
             </Section>
 
-            <Section title="Selection Actions" icon={Layers} keepOpenInAccordion>
+            <Section title={t("Selection Actions")} icon={Layers} keepOpenInAccordion>
               <div className="grid grid-cols-2 gap-1.5">
                 <Button
                   label="Duplicate selection"
@@ -934,7 +936,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
                 />
               </div>
               <p className="mt-2 text-[10.5px] leading-relaxed text-fg-muted">
-                Changes apply to all selected, unlocked layers. Animated opacity writes a keyframe at the playhead.
+                {t("Changes apply to all selected, unlocked layers. Animated opacity writes a keyframe at the playhead.")}
               </p>
             </Section>
           </>
@@ -950,7 +952,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
                 onChange={(stage) => replaceLayer({ ...selectedLayer, stage })}
               />
             ) : null}
-            <Section title="Transform" icon={Move} keepOpenInAccordion>
+            <Section title={t("Transform")} icon={Move} keepOpenInAccordion>
               <FlatRow label="Position">
                 <AxisPill
                   axis="X"
@@ -1085,7 +1087,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
               />
             </Section>
 
-            <Section title="Layer Options" defaultOpen={false}>
+            <Section title={t("Layer Options")} defaultOpen={false}>
               <Field label="Name">
                 <TextInput
                   value={selectedLayer.name}
@@ -1131,7 +1133,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
               </FlatRow>
               <div className="flex items-center justify-between">
                 <span className="text-[13px] font-medium text-fg-3">
-                  Motion Blur
+                  {t("Motion Blur")}
                 </span>
                 <ToolcraftSwitchControl
                   ariaLabel="Motion blur"
@@ -1177,7 +1179,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
               />
             </Section>
 
-            <Section title="Animation" icon={Diamond}>
+            <Section title={t("Animation")} icon={Diamond}>
               <div className="space-y-1.5">
                 {getLayerAnimationProperties(selectedLayer).map((property) => {
                   const keyframes = getMotionLayerPropertyKeyframes(
@@ -1240,7 +1242,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
               </div>
             </Section>
 
-            <Section title="Timing" icon={Clock}>
+            <Section title={t("Timing")} icon={Clock}>
               <div className="grid grid-cols-2 gap-2.5">
                 <Field label="Start">
                   <NumberInput
@@ -1271,7 +1273,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
 
             {selectedLayer.type === "text" ? (
               <>
-                <Section title="Text" icon={Type}>
+                <Section title={t("Text")} icon={Type}>
                   <Field label="Content">
                     <TextArea
                       value={selectedLayer.text}
@@ -1496,7 +1498,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
                   layer={selectedLayer}
                   replaceLayer={replaceLayer}
                 />
-                <Section title="Shader animator" icon={Zap}>
+                <Section title={t("Shader animator")} icon={Zap}>
                   <TextShaderAnimatorControls
                     layer={selectedLayer}
                     replaceLayer={replaceLayer}
@@ -1513,7 +1515,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
             ) : null}
 
             {selectedLayer.type === "scene3d" && !selectedLayer.stage ? (
-              <Section title="Lighting & Environment" icon={Lightbulb}>
+              <Section title={t("Lighting & Environment")} icon={Lightbulb}>
                 <Field label="Environment" hint="image-based lighting">
                   <SelectControl
                     label="Environment"
@@ -1636,7 +1638,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
 
             {selectedLayer.type === "shape" ? (
               <>
-                <Section title="Shape" icon={Square}>
+                <Section title={t("Shape")} icon={Square}>
                   <Field label="Type">
                     <SelectControl
                       label="Shape type"
@@ -1699,10 +1701,10 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
                           <div className="rounded-lg border border-border bg-bg-2 p-2.5">
                             <div className="mb-2 flex items-center justify-between gap-2">
                               <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-3">
-                                Path morph
+                                {t("Path morph")}
                               </span>
                               <span className="text-[10.5px] tabular-nums text-fg-muted">
-                                {keyframes.length} keys
+                                {keyframes.length}{" "}{t("keys")}
                               </span>
                             </div>
                             <div className="grid grid-cols-2 gap-1.5">
@@ -2093,7 +2095,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
         ) : null}
 
         <Section
-          title="Composition"
+          title={t("Composition")}
           icon={Settings2}
           defaultOpen={!selectedLayer}
           keepOpenInAccordion={!selectedLayer}
@@ -2149,7 +2151,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
           </Field>
         </Section>
 
-        <Section title="Camera" icon={Camera} defaultOpen={camera.enabled}>
+        <Section title={t("Camera")} icon={Camera} defaultOpen={camera.enabled}>
           <ToggleControl
             label="Active camera"
             checked={camera.enabled}
@@ -2290,7 +2292,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
           toggleLightKeyframe={toggleLightKeyframe}
         />
 
-        <Section title="Guides" icon={Ruler} defaultOpen={guides.length > 0}>
+        <Section title={t("Guides")} icon={Ruler} defaultOpen={guides.length > 0}>
           <div className="grid grid-cols-2 gap-2.5">
             <Button
               label="Vertical"
@@ -2412,13 +2414,13 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
             </div>
           ) : (
             <ToolcraftText type="supporting" color="secondary" className="block rounded-lg border border-dashed border-border px-3 py-3 text-[12px] leading-relaxed text-fg-muted">
-              No guides
+              {t("No guides")}
             </ToolcraftText>
           )}
         </Section>
 
         <Section
-          title="Motion Blur"
+          title={t("Motion Blur")}
           icon={Zap}
           defaultOpen={motionBlurSettings.enabled}
         >
@@ -2461,8 +2463,7 @@ export function PropertiesPanel({ composition, embedded = false }: PropertiesPan
 
         {!selectedLayer ? (
           <ToolcraftText type="supporting" color="secondary" className="block px-3.5 pb-5 pt-1 text-[12px] leading-relaxed text-fg-muted">
-            Select a layer on the stage or in the layers panel to edit its
-            transform, timing, and style.
+            {t("Select a layer on the stage or in the layers panel to edit its transform, timing, and style.")}
           </ToolcraftText>
         ) : null}
       </div>
@@ -3214,8 +3215,9 @@ function LightsSection({
     property: MotionLightProperty,
   ) => void;
 }): JSX.Element {
+  const t = useT();
   return (
-    <Section title="Lights" icon={Lightbulb} defaultOpen={lights.length > 0}>
+    <Section title={t("Lights")} icon={Lightbulb} defaultOpen={lights.length > 0}>
       <div className="grid grid-cols-3 gap-1.5">
         {LIGHT_TYPE_OPTIONS.map((type) => (
           <Button
@@ -3403,7 +3405,7 @@ function LightsSection({
         </div>
       ) : (
         <ToolcraftText type="supporting" color="secondary" className="block rounded-lg border border-dashed border-border px-3 py-3 text-[12px] leading-relaxed text-fg-muted">
-          No lights
+          {t("No lights")}
         </ToolcraftText>
       )}
     </Section>
@@ -3496,8 +3498,9 @@ function AdjustmentLayerSection({
   layer: Extract<MotionLayer, { type: "adjustment" }>;
   replaceLayer: (nextLayer: MotionLayer) => void;
 }): JSX.Element {
+  const t = useT();
   return (
-    <Section title="Adjustment" icon={SlidersHorizontal}>
+    <Section title={t("Adjustment")} icon={SlidersHorizontal}>
       <div className="grid grid-cols-2 gap-2.5">
         <Field label="Width">
           <NumberInput
@@ -3527,8 +3530,9 @@ function NullLayerSection({
   layer: Extract<MotionLayer, { type: "null" }>;
   replaceLayer: (nextLayer: MotionLayer) => void;
 }): JSX.Element {
+  const t = useT();
   return (
-    <Section title="Controller" icon={Crosshair}>
+    <Section title={t("Controller")} icon={Crosshair}>
       <Field label="Guide color">
         <ColorInput
           value={layer.guideColor ?? "#14b8a6"}
@@ -3558,14 +3562,15 @@ function ImageLayerSection({
   layer: Extract<MotionLayer, { type: "image" }>;
   replaceLayer: (nextLayer: MotionLayer) => void;
 }): JSX.Element {
+  const t = useT();
   const imageAssets = composition.assets.filter((asset) => asset.type === "image");
   const selectedAsset = imageAssets.find((asset) => asset.id === layer.assetId);
 
   return (
-    <Section title="Image" icon={ImageIcon}>
+    <Section title={t("Image")} icon={ImageIcon}>
       {imageAssets.length === 0 ? (
         <ToolcraftText type="supporting" color="secondary" className="block rounded-lg border border-dashed border-border bg-bg-2 px-3 py-3 text-[12px] leading-relaxed text-fg-muted">
-          Add an image from the Assets panel to bind this layer to real media.
+          {t("Add an image from the Assets panel to bind this layer to real media.")}
         </ToolcraftText>
       ) : (
         <Field label="Source">
@@ -3642,6 +3647,7 @@ function VideoLayerSection({
   layer: Extract<MotionLayer, { type: "video" }>;
   replaceLayer: (nextLayer: MotionLayer) => void;
 }): JSX.Element {
+  const t = useT();
   const playhead = useMotionStore((state) => state.playhead);
   const videoAssets = composition.assets.filter((asset) => asset.type === "video");
   const selectedAsset = videoAssets.find((asset) => asset.id === layer.assetId);
@@ -3652,10 +3658,10 @@ function VideoLayerSection({
   );
 
   return (
-    <Section title="Video" icon={Film}>
+    <Section title={t("Video")} icon={Film}>
       {videoAssets.length === 0 ? (
         <ToolcraftText type="supporting" color="secondary" className="block rounded-lg border border-dashed border-border bg-bg-2 px-3 py-3 text-[12px] leading-relaxed text-fg-muted">
-          Add a video from the Assets panel to bind this layer to real footage.
+          {t("Add a video from the Assets panel to bind this layer to real footage.")}
         </ToolcraftText>
       ) : (
         <Field label="Source">
@@ -3791,6 +3797,7 @@ function ParticleLayerSection({
   layer: Extract<MotionLayer, { type: "particle" }>;
   replaceLayer: (nextLayer: MotionLayer) => void;
 }): JSX.Element {
+  const t = useT();
   const emitter = normalizeMotionParticleEmitter(layer.emitter);
   const patchEmitter = (updates: Partial<MotionParticleEmitter>) => {
     replaceLayer({
@@ -3803,7 +3810,7 @@ function ParticleLayerSection({
   };
 
   return (
-    <Section title="Particles" icon={Sparkles}>
+    <Section title={t("Particles")} icon={Sparkles}>
       <div className="grid grid-cols-2 gap-1.5">
         {MOTION_PARTICLE_PRESETS.map((preset) => (
           <Button
@@ -3964,6 +3971,7 @@ function PrecompSection({
   motionCompositions: readonly MotionComposition[];
   replaceLayer: (nextLayer: MotionLayer) => void;
 }): JSX.Element {
+  const t = useT();
   const setActiveCompositionId = useMotionStore(
     (state) => state.setActiveCompositionId,
   );
@@ -4126,7 +4134,7 @@ function PrecompSection({
 
   return (
     <Section
-      title="Precomp"
+      title={t("Precomp")}
       icon={Clapperboard}
       action={
         <IconButton
@@ -4141,8 +4149,7 @@ function PrecompSection({
     >
       {!source ? (
         <ToolcraftText type="supporting" color="secondary" className="block rounded-lg border border-dashed border-border bg-bg-2 px-3 py-3 text-[12px] leading-relaxed text-fg-muted">
-          This precomp layer references a composition that is no longer in the
-          project.
+          {t("This precomp layer references a composition that is no longer in the project.")}
         </ToolcraftText>
       ) : null}
 
@@ -4219,7 +4226,7 @@ function PrecompSection({
 
       <div className="rounded-lg border border-border bg-bg-2 p-2.5">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-3">Time remap</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-3">{t("Time remap")}</span>
           <span className="rounded-md bg-bg-1 px-1.5 py-0.5 text-[10.5px] tabular-nums text-fg-muted">
             {sourceTime.toFixed(2)}s
           </span>
@@ -4283,7 +4290,7 @@ function PrecompSection({
         <div className="rounded-lg border border-border bg-bg-2 p-2.5">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-3">
-              Instance overrides
+              {t("Instance overrides")}
             </span>
             {hasOverrides ? (
               <Button
@@ -4346,6 +4353,7 @@ function TextAnimatorsSection({
   layer: Extract<MotionLayer, { type: "text" }>;
   replaceLayer: (nextLayer: MotionLayer) => void;
 }): JSX.Element {
+  const t = useT();
   const animators = layer.textAnimators ?? [];
 
   const updateAnimator = (
@@ -4357,12 +4365,12 @@ function TextAnimatorsSection({
 
   return (
     <Section
-      title="Text Animators"
+      title={t("Text Animators")}
       icon={Type}
       action={
         <div className="relative flex w-[150px] items-center rounded-[7px] border border-border bg-bg-1">
           <select
-            aria-label="Add text animator preset"
+            aria-label={t("Add text animator preset")}
             value=""
             onChange={(event) => {
               const presetId = event.target.value;
@@ -4373,7 +4381,7 @@ function TextAnimatorsSection({
             }}
             className="w-full cursor-pointer appearance-none truncate bg-transparent py-1.5 pl-[10px] pr-[24px] text-[12px] font-medium text-fg-2 outline-none"
           >
-            <option value="">+ Add animator</option>
+            <option value="">{t("+ Add animator")}</option>
             {MOTION_TEXT_ANIMATOR_PRESETS.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.name}
@@ -4397,8 +4405,7 @@ function TextAnimatorsSection({
     >
       {animators.length === 0 ? (
         <ToolcraftText type="supporting" color="secondary" className="block rounded-lg border border-dashed border-border bg-bg-2 px-3 py-3 text-[12px] leading-relaxed text-fg-muted">
-          Add a text animator for character reveals, type-on effects, kinetic
-          headlines, and staggered title sequences.
+          {t("Add a text animator for character reveals, type-on effects, kinetic headlines, and staggered title sequences.")}
         </ToolcraftText>
       ) : (
         <div className="space-y-3">
@@ -4706,6 +4713,7 @@ function ShapeModifiersSection({
   setSelectedProperty: (property: string | null) => void;
   replaceLayer: (nextLayer: MotionLayer) => void;
 }): JSX.Element {
+  const t = useT();
   const trimPaths = getMotionTrimPathsModifier(layer);
   const repeater = getMotionRepeaterModifier(layer);
   const zigZag = getMotionZigZagModifier(layer);
@@ -4864,7 +4872,7 @@ function ShapeModifiersSection({
 
   return (
     <Section
-      title="Shape Modifiers"
+      title={t("Shape Modifiers")}
       icon={Scissors}
       action={
         <div className="flex items-center gap-1">
@@ -4944,9 +4952,7 @@ function ShapeModifiersSection({
       !puckerBloat &&
       !twist ? (
         <ToolcraftText type="supporting" color="secondary" className="block rounded-lg border border-dashed border-border bg-bg-2 px-3 py-3 text-[12px] leading-relaxed text-fg-muted">
-          Add Trim Paths, Repeater, Zig Zag, Round Corners, Wiggle Paths, Offset
-          Paths, Pucker &amp; Bloat, or Twist modifiers for logo reveals, line
-          draws, patterns, echoes, kinetic outlines, and organic distortions.
+          {t("Add Trim Paths, Repeater, Zig Zag, Round Corners, Wiggle Paths, Offset Paths, Pucker & Bloat, or Twist modifiers for logo reveals, line draws, patterns, echoes, kinetic outlines, and organic distortions.")}
         </ToolcraftText>
       ) : (
         <div className="space-y-3">
@@ -4961,7 +4967,7 @@ function ShapeModifiersSection({
                     {trimPaths.name}
                   </span>
                   <span className="block text-[10.5px] text-fg-muted">
-                    Stroke reveal modifier
+                    {t("Stroke reveal modifier")}
                   </span>
                 </span>
                 <div className="flex items-center gap-0.5">
@@ -5012,7 +5018,7 @@ function ShapeModifiersSection({
                     {repeater.name}
                   </span>
                   <span className="block text-[10.5px] text-fg-muted">
-                    {repeater.copies} generated copies
+                    {repeater.copies}{" "}{t("generated copies")}
                   </span>
                 </span>
                 <div className="flex items-center gap-0.5">
@@ -5066,7 +5072,7 @@ function ShapeModifiersSection({
                     {zigZag.name}
                   </span>
                   <span className="block text-[10.5px] text-fg-muted">
-                    {zigZag.ridgesPerSegment} ridges per segment
+                    {zigZag.ridgesPerSegment}{" "}{t("ridges per segment")}
                   </span>
                 </span>
                 <div className="flex items-center gap-0.5">
@@ -5114,7 +5120,7 @@ function ShapeModifiersSection({
                     {roundCorners.name}
                   </span>
                   <span className="block text-[10.5px] text-fg-muted">
-                    {roundCorners.radius}px radius, {roundCorners.segments} samples
+                    {roundCorners.radius}{t("px radius,")}{" "}{roundCorners.segments}{" "}{t("samples")}
                   </span>
                 </span>
                 <div className="flex items-center gap-0.5">
@@ -5168,7 +5174,7 @@ function ShapeModifiersSection({
                     {wigglePaths.name}
                   </span>
                   <span className="block text-[10.5px] text-fg-muted">
-                    {wigglePaths.size}px at {wigglePaths.speed}x speed
+                    {wigglePaths.size}{t("px at")}{" "}{wigglePaths.speed}{t("x speed")}
                   </span>
                 </span>
                 <div className="flex items-center gap-0.5">
@@ -5224,7 +5230,7 @@ function ShapeModifiersSection({
                     {offsetPaths.name}
                   </span>
                   <span className="block text-[10.5px] text-fg-muted">
-                    {offsetPaths.amount}px {offsetPaths.lineJoin} join
+                    {offsetPaths.amount}px {offsetPaths.lineJoin}{" "}{t("join")}
                   </span>
                 </span>
                 <div className="flex items-center gap-0.5">
@@ -5330,7 +5336,7 @@ function ShapeModifiersSection({
                     {twist.name}
                   </span>
                   <span className="block text-[10.5px] text-fg-muted">
-                    {twist.angle}deg twist
+                    {twist.angle}{t("deg twist")}
                   </span>
                 </span>
                 <div className="flex items-center gap-0.5">

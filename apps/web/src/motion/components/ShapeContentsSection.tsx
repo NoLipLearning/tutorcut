@@ -37,6 +37,7 @@ import {
 } from "@openreel/core";
 import { useProjectStore } from "../../stores/project-store";
 import { ColorInput, Field, NumberInput, Section } from "./primitives";
+import { useT } from "@openreel/i18n/react";
 
 const MERGE_MODE_OPTIONS: ReadonlyArray<{
   value: MotionShapeMergeMode;
@@ -111,6 +112,7 @@ export function ShapeContentsSection({
   composition: MotionComposition;
   layer: MotionShapeLayer;
 }): JSX.Element {
+  const t = useT();
   const upsertMotionComposition = useProjectStore(
     (state) => state.upsertMotionComposition,
   );
@@ -395,18 +397,17 @@ export function ShapeContentsSection({
 
   if (!explicit) {
     return (
-      <Section title="Contents" icon={Shapes}>
+      <Section title={t("Contents")} icon={Shapes}>
         <div className="rounded-lg border border-border bg-bg-1 p-3">
           <p className="mb-2.5 text-[12px] text-fg-3">
-            Convert this shape into a contents tree to build groups, merge paths,
-            and stack per-group operators.
+            {t("Convert this shape into a contents tree to build groups, merge paths, and stack per-group operators.")}
           </p>
           <button
             type="button"
             onClick={handleMaterialize}
             className="w-full rounded-[7px] border border-border bg-bg-2 px-3 py-2 text-[13px] font-medium text-fg-2 transition-colors hover:border-accent"
           >
-            Group contents
+            {t("Group contents")}
           </button>
         </div>
       </Section>
@@ -414,27 +415,27 @@ export function ShapeContentsSection({
   }
 
   return (
-    <Section title="Contents" icon={Shapes}>
+    <Section title={t("Contents")} icon={Shapes}>
       <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={handleAddGroup}
           className="rounded-[7px] border border-border bg-bg-1 px-2.5 py-1.5 text-[12px] font-medium text-fg-2 transition-colors hover:border-accent"
         >
-          Add group
+          {t("Add group")}
         </button>
         <button
           type="button"
           onClick={handleAddShape}
           className="rounded-[7px] border border-border bg-bg-1 px-2.5 py-1.5 text-[12px] font-medium text-fg-2 transition-colors hover:border-accent"
         >
-          Add shape
+          {t("Add shape")}
         </button>
         <button
           type="button"
           disabled={!selectedItemId}
           onClick={() => selectedItemId && handleMove(selectedItemId, "up")}
-          aria-label="Move up"
+          aria-label={t("Move up")}
           className="rounded-[7px] border border-border bg-bg-1 p-1.5 text-fg-2 transition-colors hover:border-accent disabled:opacity-40"
         >
           <MoveUp size={14} aria-hidden />
@@ -443,7 +444,7 @@ export function ShapeContentsSection({
           type="button"
           disabled={!selectedItemId}
           onClick={() => selectedItemId && handleMove(selectedItemId, "down")}
-          aria-label="Move down"
+          aria-label={t("Move down")}
           className="rounded-[7px] border border-border bg-bg-1 p-1.5 text-fg-2 transition-colors hover:border-accent disabled:opacity-40"
         >
           <MoveDown size={14} aria-hidden />
@@ -452,7 +453,7 @@ export function ShapeContentsSection({
           type="button"
           disabled={!selectedItemId}
           onClick={() => selectedItemId && handleRemove(selectedItemId)}
-          aria-label="Delete"
+          aria-label={t("Delete")}
           className="rounded-[7px] border border-border bg-bg-1 p-1.5 text-fg-2 transition-colors hover:border-danger disabled:opacity-40"
         >
           <Trash2 size={14} aria-hidden />
@@ -476,7 +477,7 @@ export function ShapeContentsSection({
               {isGroup ? (
                 <button
                   type="button"
-                  aria-label={isExpanded ? "Collapse group" : "Expand group"}
+                  aria-label={isExpanded ? t("Collapse group") : t("Expand group")}
                   onClick={() => toggleExpanded(item.id)}
                   className="shrink-0 text-fg-muted"
                 >
@@ -496,7 +497,7 @@ export function ShapeContentsSection({
               )}
               {renamingId === item.id ? (
                 <input
-                  aria-label="Rename item"
+                  aria-label={t("Rename item")}
                   autoFocus
                   value={renameDraft}
                   onChange={(event) => setRenameDraft(event.target.value)}
@@ -524,7 +525,7 @@ export function ShapeContentsSection({
               )}
               <button
                 type="button"
-                aria-label="Toggle visibility"
+                aria-label={t("Toggle visibility")}
                 onClick={() => handleToggleVisibility(item)}
                 className="shrink-0 text-fg-muted transition-colors hover:text-fg-2"
               >
@@ -608,6 +609,7 @@ function GroupDetail({
     direction: "up" | "down",
   ) => void;
 }): JSX.Element {
+  const t = useT();
   const { transform } = group;
   const operators = group.operators ?? [];
   return (
@@ -683,7 +685,7 @@ function GroupDetail({
 
       <Field label="Merge mode">
         <select
-          aria-label="Merge mode"
+          aria-label={t("Merge mode")}
           value={group.mergeMode ?? "none"}
           onChange={(event) =>
             onMergeMode(group, event.target.value as MotionShapeMergeMode)
@@ -701,7 +703,7 @@ function GroupDetail({
       <div className="space-y-2">
         <div className="flex items-center gap-1.5">
           <select
-            aria-label="Add operator"
+            aria-label={t("Add operator")}
             value={pendingOperator}
             onChange={(event) =>
               onPendingOperatorChange(
@@ -718,12 +720,12 @@ function GroupDetail({
           </select>
           <button
             type="button"
-            aria-label="Add operator to group"
+            aria-label={t("Add operator to group")}
             onClick={() => onAddOperator(group)}
             className="flex shrink-0 items-center gap-1 rounded-[7px] border border-border bg-bg-2 px-2.5 py-2 text-[12px] font-medium text-fg-2 transition-colors hover:border-accent"
           >
             <Plus size={13} aria-hidden />
-            Add
+            {t("Add")}
           </button>
         </div>
 
@@ -774,6 +776,7 @@ function OperatorRow({
   onMoveDown: () => void;
   onRemove: () => void;
 }): JSX.Element {
+  const t = useT();
   const numericParams = Object.entries(operator).filter(
     ([key, value]) =>
       !RESERVED_OPERATOR_KEYS.includes(key) &&
@@ -794,7 +797,7 @@ function OperatorRow({
         </span>
         <button
           type="button"
-          aria-label="Move operator up"
+          aria-label={t("Move operator up")}
           disabled={isFirst}
           onClick={onMoveUp}
           className="text-fg-muted transition-colors hover:text-fg-2 disabled:opacity-40"
@@ -803,7 +806,7 @@ function OperatorRow({
         </button>
         <button
           type="button"
-          aria-label="Move operator down"
+          aria-label={t("Move operator down")}
           disabled={isLast}
           onClick={onMoveDown}
           className="text-fg-muted transition-colors hover:text-fg-2 disabled:opacity-40"
@@ -812,7 +815,7 @@ function OperatorRow({
         </button>
         <button
           type="button"
-          aria-label="Remove operator"
+          aria-label={t("Remove operator")}
           onClick={onRemove}
           className="text-fg-muted transition-colors hover:text-danger"
         >
@@ -850,6 +853,7 @@ function PathDetail({
     patch: Partial<Omit<MotionShapePathItem, "kind" | "id">>,
   ) => void;
 }): JSX.Element {
+  const t = useT();
   const inherits = item.style === undefined;
   const style = item.style;
   const fillColor =
@@ -877,7 +881,7 @@ function PathDetail({
     <>
       <Field label="Shape type">
         <select
-          aria-label="Shape type"
+          aria-label={t("Shape type")}
           value={item.shapeType}
           onChange={(event) =>
             onPatch(item, { shapeType: event.target.value as ShapeType })
@@ -930,12 +934,12 @@ function PathDetail({
       <label className="flex items-center gap-2 text-[12px] font-medium text-fg-2">
         <input
           type="checkbox"
-          aria-label="Inherit style"
+          aria-label={t("Inherit style")}
           checked={inherits}
           onChange={(event) => setInherit(event.target.checked)}
           className="h-3.5 w-3.5"
         />
-        Inherit group style
+        {t("Inherit group style")}
       </label>
 
       {!inherits && style ? (

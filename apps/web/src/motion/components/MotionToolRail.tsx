@@ -26,6 +26,7 @@ import {
 } from "../motion-layer-factory";
 import { useMotionStore, type MotionToolId } from "../stores/motion-store";
 import { Button, IconButton } from "./primitives";
+import { useT } from "@openreel/i18n/react";
 
 interface ToolDef {
   id: MotionToolId;
@@ -69,6 +70,7 @@ const ADD_MENU: ReadonlyArray<{
 ];
 
 export function MotionToolRail(): JSX.Element {
+  const t = useT();
   const activeTool = useMotionStore((state) => state.activeTool);
   const setActiveTool = useMotionStore((state) => state.setActiveTool);
   const activeCompositionId = useMotionStore((state) => state.activeCompositionId);
@@ -99,7 +101,7 @@ export function MotionToolRail(): JSX.Element {
 
   return (
     <nav
-      aria-label="Motion tools"
+      aria-label={t("Motion tools")}
       className="flex w-14 shrink-0 flex-col items-center gap-1.5 border-r border-border bg-bg-1 py-3.5"
     >
       {TOOL_GROUPS.map((group, groupIndex) => (

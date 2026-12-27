@@ -41,6 +41,7 @@ import {
   SwitchInput,
   TextInput,
 } from "./primitives";
+import { useT } from "@openreel/i18n/react";
 
 interface MotionSyncPanelProps {
   composition: MotionComposition;
@@ -55,6 +56,7 @@ export function MotionSyncPanel({
   composition,
   embedded = false,
 }: MotionSyncPanelProps): JSX.Element {
+  const t = useT();
   const [bpm, setBpm] = useState(composition.beatAnalysis?.bpm ?? 120);
   const [beatsPerBar, setBeatsPerBar] = useState(4);
   const [startTime, setStartTime] = useState(0);
@@ -196,7 +198,7 @@ export function MotionSyncPanel({
     <div className={embedded ? "" : "flex h-full min-h-0 flex-col"}>
       {embedded ? null : (
         <PanelHeader
-          title="Sync"
+          title={t("Sync")}
           icon={Music2}
           actions={
             <IconButton
@@ -215,8 +217,7 @@ export function MotionSyncPanel({
         >
           {(composition.audioClips ?? []).length === 0 ? (
             <ToolcraftText type="supporting" color="secondary" className="block rounded-md border border-dashed border-border bg-bg-2 px-3 py-3 text-[12px] leading-relaxed text-fg-muted">
-              Add audio from the Assets panel to score this scene. Audio is muxed
-              into the exported video.
+              {t("Add audio from the Assets panel to score this scene. Audio is muxed into the exported video.")}
             </ToolcraftText>
           ) : (
             <div className="space-y-2">
@@ -237,7 +238,7 @@ export function MotionSyncPanel({
                       onClick={() => selectAudioClip(audioClip.id)}
                       className="min-w-0 flex-1 truncate text-left text-[12.5px] font-semibold text-fg-2 hover:text-accent"
                     >
-                      {audioClip.name ?? "Audio"}
+                      {audioClip.name ?? t("Audio")}
                     </button>
                     <IconButton
                       icon={Trash2}
@@ -348,7 +349,7 @@ export function MotionSyncPanel({
           )}
         </Section>}
 
-        <Section title="Beat Grid" icon={RadioTower}>
+        <Section title={t("Beat Grid")} icon={RadioTower}>
           <div className="grid grid-cols-3 gap-2.5">
             <Field label="BPM">
               <NumberInput value={bpm} min={1} max={999} onChange={setBpm} />
@@ -381,11 +382,11 @@ export function MotionSyncPanel({
           />
         </Section>
 
-        <Section title="Waveform Detection" icon={Music2}>
+        <Section title={t("Waveform Detection")} icon={Music2}>
           {mediaSources.length === 0 ? (
             <EmptyState
               icon={Music2}
-              title="No waveform media"
+              title={t("No waveform media")}
               description="Import audio or video with waveform data to detect beat markers."
             />
           ) : (
@@ -425,7 +426,7 @@ export function MotionSyncPanel({
           {beatMarkers.length === 0 ? (
             <EmptyState
               icon={Zap}
-              title="No beat markers"
+              title={t("No beat markers")}
               description="Generate a beat grid or detect beats from waveform media."
             />
           ) : (
@@ -483,7 +484,7 @@ export function MotionSyncPanel({
           {composition.markers.length === 0 ? (
             <EmptyState
               icon={Flag}
-              title="No composition markers"
+              title={t("No composition markers")}
               description="Add timing markers at the playhead for cuts, reveals, voiceover notes, and sections."
             />
           ) : (

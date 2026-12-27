@@ -44,4 +44,4 @@ clip back; a dragged slider is one undo step; a 3D scene can be changed by hand 
 ## Not there yet
 
 - The window plays without sound.
-- The restored panels are in English only; the window's frame and the scene controls are translated.
+- Longer explanations in the restored panels are in English only; labels and buttons are translated.

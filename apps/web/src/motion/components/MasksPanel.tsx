@@ -64,6 +64,7 @@ import {
   SelectInput,
   SwitchInput,
 } from "./primitives";
+import { useT } from "@openreel/i18n/react";
 
 interface MasksPanelProps {
   composition: MotionComposition;
@@ -83,6 +84,7 @@ const MASK_ICON: Record<MotionMaskShape, typeof Square> = {
 };
 
 export function MasksPanel({ composition, embedded = false }: MasksPanelProps): JSX.Element | null {
+  const t = useT();
   const selectedLayerId = useMotionStore((state) => state.selectedLayerId);
   const selectedLayerIds = useMotionStore((state) => state.selectedLayerIds);
   const selectedLayer =
@@ -169,11 +171,11 @@ export function MasksPanel({ composition, embedded = false }: MasksPanelProps): 
     if (embedded) return null;
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PanelHeader title="Masks" icon={Scissors} />
+        <PanelHeader title={t("Masks")} icon={Scissors} />
         <div className="flex flex-1 items-center justify-center p-4">
           <EmptyState
             icon={Scissors}
-            title="Select a layer"
+            title={t("Select a layer")}
             description="Masks reveal or remove portions of a layer and render through the shared motion engine."
           />
         </div>
@@ -189,14 +191,14 @@ export function MasksPanel({ composition, embedded = false }: MasksPanelProps): 
 
   return (
     <div className={embedded ? "" : "flex h-full min-h-0 flex-col"}>
-      {embedded ? null : <PanelHeader title="Masks" icon={Scissors} />}
+      {embedded ? null : <PanelHeader title={t("Masks")} icon={Scissors} />}
       <div className={embedded ? "" : "min-h-0 flex-1 overflow-auto"}>
-        <Section title="Add Mask" icon={Plus}>
+        <Section title={t("Add Mask")} icon={Plus}>
           {maskTargetLayerIds.length > 1 ? (
             <div className="mb-2 rounded-md border border-accent/25 bg-accent-soft px-2.5 py-2">
               <ToolcraftText type="supporting" color="secondary">
-                New preset masks will be added to all {maskTargetLayerIds.length}{" "}
-                selected layers.
+                {t("New preset masks will be added to all")}{" "}{maskTargetLayerIds.length}{" "}
+                {t("selected layers.")}
               </ToolcraftText>
             </div>
           ) : null}
@@ -235,7 +237,7 @@ export function MasksPanel({ composition, embedded = false }: MasksPanelProps): 
             className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border bg-bg-2 px-3 py-2 text-[12px] font-semibold text-fg-2 transition-colors hover:border-accent hover:text-accent"
           >
             <Spline size={13} aria-hidden />
-            Draw mask (pen)
+            {t("Draw mask (pen)")}
           </button>
         </Section>
 
@@ -273,8 +275,7 @@ export function MasksPanel({ composition, embedded = false }: MasksPanelProps): 
           </div>
           {masks.length === 0 ? (
             <ToolcraftText type="supporting" color="secondary" className="block rounded-md border border-dashed border-border bg-bg-2 px-3 py-3 text-[12px] leading-relaxed text-fg-muted">
-              Add a mask to crop, reveal, or cut a layer while keeping the
-              original artwork editable.
+              {t("Add a mask to crop, reveal, or cut a layer while keeping the original artwork editable.")}
             </ToolcraftText>
           ) : (
             <div className="space-y-2">
@@ -323,6 +324,7 @@ function TrackMatteSection({
   selectedLayer: MotionLayer;
   replaceLayer: (nextLayer: MotionLayer) => void;
 }): JSX.Element {
+  const t = useT();
   const matte = selectedLayer.trackMatte;
   const sources = getAvailableMotionTrackMatteSources(
     composition,
@@ -343,7 +345,7 @@ function TrackMatteSection({
   };
 
   return (
-    <Section title="Track Matte" icon={Layers}>
+    <Section title={t("Track Matte")} icon={Layers}>
       <Field label="Source">
         <SelectInput
           value={matte?.sourceLayerId ?? ""}
@@ -429,6 +431,7 @@ function MaskCard({
   onRemove: () => void;
   onUpdate: (updater: (mask: MotionMask) => MotionMask) => void;
 }): JSX.Element {
+  const t = useT();
   const Icon = MASK_ICON[mask.shape];
   const getProperty = (property: MotionMaskPropertyName) =>
     getMotionMaskKeyframeProperty(mask.id, property);
@@ -517,7 +520,7 @@ function MaskCard({
             {mask.name}
           </span>
           <span className="block text-[10.5px] capitalize text-fg-muted">
-            {mask.mode} {mask.inverted ? "inverted" : "mask"}
+            {mask.mode} {mask.inverted ? t("inverted") : t("mask")}
           </span>
         </span>
         <div className="flex items-center gap-0.5">
@@ -613,7 +616,7 @@ function MaskCard({
           <Field label="Path">
             <div className="grid grid-cols-[minmax(0,1fr)_28px] items-center gap-1.5">
               <span className="truncate rounded-[7px] border border-border bg-bg-1 px-[10px] py-2 text-[12px] text-fg-muted">
-                {mask.pathPoints?.length ?? 0} vertices
+                {mask.pathPoints?.length ?? 0}{" "}{t("vertices")}
                 {(mask.pathKeyframes?.length ?? 0) > 0
                   ? ` · ${mask.pathKeyframes?.length} keys`
                   : ""}
