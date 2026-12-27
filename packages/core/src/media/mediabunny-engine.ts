@@ -68,8 +68,29 @@ const SUPPORTED_IMAGE_FORMATS = [
   "image/gif",
 ];
 
+/** Other names browsers and systems give the formats above. Chrome calls an iPhone voice memo "audio/x-m4a". */
+const MIME_ALIASES: Readonly<Record<string, string>> = {
+  "audio/x-m4a": "audio/mp4",
+  "audio/m4a": "audio/mp4",
+  "audio/x-wav": "audio/wav",
+  "audio/wave": "audio/wav",
+  "audio/vnd.wave": "audio/wav",
+  "audio/x-flac": "audio/flac",
+  "audio/x-aac": "audio/aac",
+  "audio/x-mp3": "audio/mpeg",
+  "audio/x-mpeg": "audio/mpeg",
+  "audio/opus": "audio/ogg",
+  "video/x-m4v": "video/mp4",
+  "video/matroska": "video/x-matroska",
+};
+
+function canonicalMimeType(mimeType: string): string {
+  const base = mimeType.split(";")[0].trim().toLowerCase();
+  return MIME_ALIASES[base] ?? base;
+}
+
 export function isSupportedFormat(mimeType: string): boolean {
-  const baseMimeType = mimeType.split(";")[0].trim();
+  const baseMimeType = canonicalMimeType(mimeType);
   return (
     SUPPORTED_VIDEO_FORMATS.includes(baseMimeType) ||
     SUPPORTED_AUDIO_FORMATS.includes(baseMimeType) ||
@@ -80,7 +101,7 @@ export function isSupportedFormat(mimeType: string): boolean {
 export function inferMediaType(
   mimeType: string,
 ): "video" | "audio" | "image" | null {
-  const baseMimeType = mimeType.split(";")[0].trim();
+  const baseMimeType = canonicalMimeType(mimeType);
   if (SUPPORTED_VIDEO_FORMATS.includes(baseMimeType)) return "video";
   if (SUPPORTED_AUDIO_FORMATS.includes(baseMimeType)) return "audio";
   if (SUPPORTED_IMAGE_FORMATS.includes(baseMimeType)) return "image";

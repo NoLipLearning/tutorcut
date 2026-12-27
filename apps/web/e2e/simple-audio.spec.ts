@@ -189,3 +189,31 @@ test("dropping an audio effect on a clip changes that clip", async ({ page }) =>
   await expect.poll(() => page.evaluate((id) => (window as any).__openreelE2E.project.getState().project.timeline.tracks
     .flatMap((t: any) => t.clips).find((c: any) => c.id === id).fade?.fadeOut ?? 0, music)).toBeCloseTo(1, 2);
 });
+
+test("a voice memo (M4A) comes in, and its sound has no dip or tick where the export joins its pieces", async ({ page }) => {
+  test.setTimeout(240_000);
+  await openEditor(page);
+  for (const rate of [48_000, 44_100]) {
+    const memo = join(dir, `memo-${rate}.m4a`);
+    const made = spawnSync(E2E_FFMPEG, ["-nostdin", "-y", "-f", "lavfi", "-i", `sine=f=300:r=${rate}:d=40`, "-af", "volume=2", "-ac", "2", "-c:a", "aac", "-b:a", "192k", memo]);
+    expect(made.status, String(made.stderr)).toBe(0);
+    await importInput(page).setInputFiles(memo);
+    await page.getByLabel(`Select media memo-${rate}.m4a`).waitFor({ timeout: 30_000 });
+    await page.evaluate(async (name) => {
+      const state = () => (window as any).__openreelE2E.project.getState();
+      const track = (label: string) => state().project.timeline.tracks.find((t: any) => t.name === label);
+      if (!track("Main").muted) await state().muteTrack(track("Main").id, true);
+      for (const clip of track("Dialogue").clips) await state().executeAction({ type: "clip/remove", params: { clipId: clip.id } });
+      await state().addClip(track("Dialogue").id, state().project.mediaLibrary.items.find((m: any) => m.name === name).id, 0);
+    }, `memo-${rate}.m4a`);
+    const { samples } = decode(await saveSound(page, "WAV"));
+    // Whatever is left after taking out a steady 300 Hz tone is a dip, a gap or a tick.
+    const c = 2 * Math.cos((2 * Math.PI * 300) / RATE);
+    let worst = 0, at = 0;
+    for (let i = RATE / 2; i < 39 * RATE; i++) {
+      const left = Math.abs(samples[i + 1] + samples[i - 1] - c * samples[i]);
+      if (left > worst) { worst = left; at = i / RATE; }
+    }
+    expect(worst, `${rate} Hz: worst break, at ${at.toFixed(3)} s`).toBeLessThan(5e-4);
+  }
+});

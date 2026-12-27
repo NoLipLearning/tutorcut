@@ -85,6 +85,8 @@ const FAILED_AUDIO_DECODE_RETRY_MS = 5000;
 // An extra zero sample would shift every sample when that range is reversed.
 const audioFrameCount = (seconds: number, sampleRate: number) => Math.max(1, Math.ceil(seconds * sampleRate - 1e-7));
 
+const DECODE_LEAD_IN_SECONDS = 0.1;
+
 type MediaBunnyAudioInput = {
   getPrimaryAudioTrack(): Promise<import("mediabunny").InputAudioTrack | null>;
   getAudioTracks(): Promise<import("mediabunny").InputAudioTrack[]>;
@@ -95,6 +97,8 @@ export class SegmentedAudioDecoder {
   private input: MediaBunnyAudioInput | null = null;
   private sink: InstanceType<typeof import("mediabunny").AudioBufferSink> | null = null;
   private initialized = false;
+  /** Sample rate of the track, 0 until initialized. */
+  sampleRate = 0;
 
   constructor(
     private readonly file: File | Blob,
@@ -130,6 +134,7 @@ export class SegmentedAudioDecoder {
         return false;
       }
 
+      this.sampleRate = audioTrack.sampleRate;
       this.sink = new AudioBufferSink(audioTrack);
       this.initialized = true;
       return true;
@@ -147,7 +152,10 @@ export class SegmentedAudioDecoder {
       return;
     }
 
-    for await (const wrapped of this.sink.buffers(startTime, endTime)) {
+    // AAC, MP3 and Opus blocks overlap: the first block after a jump is only half there. Decoding starts a little
+    // earlier and drops that part, so a file read in pieces has no dip where the pieces meet.
+    for await (const wrapped of this.sink.buffers(startTime > 0 ? Math.max(0, startTime - DECODE_LEAD_IN_SECONDS) : startTime, endTime)) {
+      if (startTime > 0 && wrapped.timestamp + wrapped.duration <= startTime) continue;
       yield wrapped;
     }
   }
@@ -1114,7 +1122,8 @@ export class AudioEngine {
       return false;
     }
 
-    if ((clipInfo.speed ?? 1) !== 1 || clipInfo.reversed || clipInfo.effects.some((effect) => effect.enabled && effect.type !== "pan")) {
+    // Sound at another rate is joined first and converted as one piece: converting each block alone leaves faint ticks.
+    if (decoder.sampleRate !== context.sampleRate || (clipInfo.speed ?? 1) !== 1 || clipInfo.reversed || clipInfo.effects.some((effect) => effect.enabled && effect.type !== "pan")) {
       let assembled: AudioBuffer | null = null;
       for await (const wrapped of decoder.buffers(rangeStart, rangeEnd)) {
         const overlapStart = Math.max(rangeStart, wrapped.timestamp);
