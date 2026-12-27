@@ -48,6 +48,12 @@ vi.mock("@openreel/core", async (importOriginal) => {
     },
   };
 });
+const safety = vi.hoisted(() => ({
+  assertRoomForExport: vi.fn(async () => undefined),
+  checkFinishedBlob: vi.fn(async () => undefined),
+  checkFinishedPath: vi.fn(async () => undefined),
+}));
+vi.mock("../export-safety", () => safety);
 vi.mock("../project-fonts", () => ({ ensureProjectFonts: async () => undefined }));
 vi.mock("../render-cache-service", () => ({ renderCacheService: { createExportFrameSource: () => null } }));
 vi.mock("../export-runner", () => ({ mimeForExt: () => "video/mp4", extForFormat: () => "mp4" }));
@@ -58,6 +64,7 @@ vi.mock("./export-queue-storage", () => ({
     finish: async () => 123,
     discard: async () => undefined,
   }),
+  readBrowserOutput: async () => new Blob(["x"]),
 }));
 vi.mock("../../stores/project-store", () => ({
   useProjectStore: {
@@ -128,6 +135,12 @@ describe("runExportJob isolation from the live preview", () => {
     hoisted.fail.current = true;
     await expect(runExportJob(job, snapshot, hooks)).rejects.toThrow("encoder crashed");
     expect(hoisted.calls).toEqual(["pause", "lock", "sync(snapshot)", "engine.exportVideo", "sync(live)", "unlock", "engine.dispose"]);
+  });
+
+  it("fails the job when the finished file is incomplete, and still restores the editor", async () => {
+    safety.checkFinishedBlob.mockRejectedValueOnce(new Error("The finished video has no sound."));
+    await expect(runExportJob(job, snapshot, hooks)).rejects.toThrow("no sound");
+    expect(hoisted.calls.slice(-3)).toEqual(["sync(live)", "unlock", "engine.dispose"]);
   });
 
   it("releases the job's engines when it fails before the export starts", async () => {

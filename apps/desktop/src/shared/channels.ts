@@ -38,6 +38,8 @@ export const CHANNELS = {
   exportSegmentsFail: "openreel:exportSegments:fail",
   exportSegmentsEvent: "openreel:exportSegments:event",
   exportCopyRun: "openreel:export:copyRun",
+  exportCheckFile: "openreel:export:checkFile",
+  exportFreeSpace: "openreel:export:freeSpace",
   exportProbeSource: "openreel:export:probeSource",
   exportProbeGopTypes: "openreel:export:probeGopTypes",
   exportProbeAudioSource: "openreel:export:probeAudioSource",

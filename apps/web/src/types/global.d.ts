@@ -841,6 +841,10 @@ declare global {
             sourceContentHash?: string;
           },
         ): Promise<{ frames: number }>;
+        /** Read a finished export back: length, picture and sound. Null when the check could not run. */
+        checkFile?(args: { path: string; durationSeconds: number; audioSeconds: number; frameRate: number }): Promise<import("@openreel/core").FinishedFileFacts | null>;
+        /** Free bytes where the file goes and where the export keeps its working files; null when unknown. */
+        freeSpace?(path?: string): Promise<{ destination: number | null; scratch: number | null }>;
         /** How ffmpeg decodes a source file's video: codec, pixel format and the colour tags it carries. */
         probeSource(path: string): Promise<{
           codec: string;

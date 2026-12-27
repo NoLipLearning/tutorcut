@@ -1,4 +1,4 @@
-import { cleanupTempOnQuit, sweepStaleTemp } from "./temp-dir";
+import { appTempDir, cleanupTempOnQuit, sweepStaleTemp } from "./temp-dir";
 import { warmEncoderProbe } from "./sidecar/encoder-probe";
 import { nativeDecodeService } from "./decode/native-decode";
 import { app, BrowserWindow, ipcMain, screen, shell, type IpcMainInvokeEvent } from "electron";
@@ -44,6 +44,8 @@ import {
   startAuroraSequenceSession,
 } from "./ipc/aurora";
 import { probeGopTypes, probeSource } from "./sidecar/probe-source";
+import { checkFinishedFile } from "./sidecar/check-finished-file";
+import { freeBytesFor } from "./project-manager/runner";
 import { probeAudioSource } from "./sidecar/smart-audio";
 import { getKeyStore } from "./ipc/keychain";
 import { getPluginFolderStore } from "./ipc/plugins";
@@ -481,6 +483,15 @@ app.whenReady().then(async () => {
   );
   handle(CHANNELS.exportSegmentsAudioFinish, z.object({ sessionId: z.string() }), segmentAudioFinish);
   handle(CHANNELS.exportSegmentsFail, z.object({ sessionId: z.string(), message: z.string() }), segmentWorkerFail);
+  handle(
+    CHANNELS.exportCheckFile,
+    z.object({ path: z.string().min(1), durationSeconds: z.number().nonnegative(), audioSeconds: z.number().nonnegative(), frameRate: z.number().positive() }),
+    checkFinishedFile,
+  );
+  handle(CHANNELS.exportFreeSpace, z.object({ path: z.string().min(1).optional() }), async ({ path: p }) => ({
+    destination: p ? await freeBytesFor(path.dirname(p)) : null,
+    scratch: await freeBytesFor(appTempDir()),
+  }));
   handle(CHANNELS.exportProbeSource, z.object({ path: z.string().min(1) }), ({ path: p }) => probeSource(p));
   handle(
     CHANNELS.exportProbeGopTypes,

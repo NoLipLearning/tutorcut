@@ -94,6 +94,7 @@ export type {
 
 export * from "./export/export-queue";
 export * from "./export/segment-plan";
+export * from "./export/finished-export";
 export * from "./export/stem-export";
 export * from "./export/zip";
 export { cloneProjectSnapshot } from "./export/project-snapshot";

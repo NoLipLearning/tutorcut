@@ -11,4 +11,5 @@ export * from "./zip";
 export * from "./gif-encoder";
 export * from "./image-sequence";
 export * from "./segment-plan";
+export * from "./finished-export";
 export * from "./yuv420-sdr";

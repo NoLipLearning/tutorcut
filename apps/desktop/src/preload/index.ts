@@ -168,6 +168,10 @@ contextBridge.exposeInMainWorld("openreel", {
     finishAudio: (jobId: string) => ipcRenderer.invoke(CHANNELS.exportFinishAudio, { jobId }),
     encodeDolbyAudio: (args: unknown) => ipcRenderer.invoke(CHANNELS.exportEncodeDolbyAudio, args),
     cancel: (jobId: string) => ipcRenderer.invoke(CHANNELS.exportCancel, { jobId }),
+    /** Read a finished export back: length, picture and sound. Null when the check could not run. */
+    checkFile: (args: unknown) => ipcRenderer.invoke(CHANNELS.exportCheckFile, args),
+    /** Free bytes where the file goes and where the export keeps its working files. */
+    freeSpace: (path?: string) => ipcRenderer.invoke(CHANNELS.exportFreeSpace, { path }),
     probeSource: (path: string) => ipcRenderer.invoke(CHANNELS.exportProbeSource, { path }),
     probeGopTypes: (path: string, startTime: number, frames: number) =>
       ipcRenderer.invoke(CHANNELS.exportProbeGopTypes, { path, startTime, frames }),

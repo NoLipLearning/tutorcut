@@ -18,13 +18,14 @@ import {
 } from "@openreel/core";
 import { reportExportLoudness } from "../export-loudness-report";
 import { ensureProjectFonts } from "../project-fonts";
+import { assertRoomForExport, checkFinishedBlob, checkFinishedPath } from "../export-safety";
 import { prepareObjectRemovalForExport } from "../export-object-removal";
 import { useProjectStore } from "../../stores/project-store";
 import { useTimelineStore } from "../../stores/timeline-store";
 import { mimeForExt, extForFormat } from "../export-runner";
 import { NativeFFmpegBackend } from "../native-ffmpeg-backend";
 import { renderCacheService } from "../render-cache-service";
-import { createBrowserOutputSink } from "./export-queue-storage";
+import { createBrowserOutputSink, readBrowserOutput } from "./export-queue-storage";
 import { ParallelExportCancelled, cancelParallelExport, tryParallelSegmentExport } from "./parallel-segment-export";
 
 export interface RunJobResult {
@@ -112,6 +113,8 @@ async function runParallelIfPossible(job: ExportJob, project: Project, settings:
       await fs.releaseTemp?.(path).catch(() => undefined);
       return null;
     }
+    hooks.onProgress(0.99, "Checking the finished video");
+    await checkFinishedPath(path, project, settings);
     return { output: { filename: job.outputName, bytes: 0, storage: "disk", path }, framesFromCache: 0, cacheFramesAvailable: false };
   } catch (error) {
     await fs.releaseTemp?.(path).catch(() => undefined);
@@ -160,6 +163,9 @@ async function runExportJobWith(engine: ExportEngine, job: ExportJob, project: P
     if (hooks.isCancelled()) throw new ExportJobCancelled();
   };
 
+  // Room for the finished video, plus the pieces and their join when it is rendered in segments.
+  await assertRoomForExport(project, settings, { scratchCopies: desktop && usesNativeEncoder(settings) ? 3 : 1, inBrowserStorage: true });
+  checkCancelled();
   await engine.initialize();
   checkCancelled();
   await ensureProjectFonts(project);
@@ -204,14 +210,22 @@ async function runExportJobWith(engine: ExportEngine, job: ExportJob, project: P
       writable = await createDiskWritable(path);
     }
     restoreFactory = () => setEncoderBackendFactory(() => new NativeFFmpegBackend(() => path));
-    finish = async () => ({ filename: job.outputName, bytes: 0, storage: "disk", path });
+    finish = async () => {
+      await checkFinishedPath(path, project, settings);
+      return { filename: job.outputName, bytes: 0, storage: "disk", path };
+    };
     discard = async () => {
       await fs.releaseTemp?.(path).catch(() => undefined);
     };
   } else {
     const sink = await createBrowserOutputSink(job.id, ext, mimeForExt(ext));
     writable = sink.writable;
-    finish = async () => ({ filename: job.outputName, bytes: await sink.finish(), storage: "browser" });
+    finish = async () => {
+      const bytes = await sink.finish();
+      const file = await readBrowserOutput(job.id, ext);
+      if (file) await checkFinishedBlob(file, project, settings);
+      return { filename: job.outputName, bytes, storage: "browser" };
+    };
     discard = () => sink.discard();
   }
 
@@ -276,6 +290,7 @@ async function runExportJobWith(engine: ExportEngine, job: ExportJob, project: P
       hooks.onProgress(step.value.progress, step.value.phase);
       await yieldToMain();
     }
+    hooks.onProgress(0.99, "Checking the finished video");
     const output = await finish();
     return { output, framesFromCache, cacheFramesAvailable: Boolean(frameSource), ...(smartRender ? { smartRender } : {}), ...(sourceMedia ? { sourceMedia } : {}) };
   } catch (error) {

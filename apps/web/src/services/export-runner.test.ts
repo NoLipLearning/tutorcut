@@ -25,8 +25,17 @@ const { mockEngine, getExportEngineMock } = vi.hoisted(() => {
 });
 
 vi.mock("@openreel/core", () => ({
+  DEFAULT_VIDEO_SETTINGS: {},
   getExportEngine: getExportEngineMock,
 }));
+
+// The checks themselves are tested in export-safety.test.ts and packages/core finished-export.test.ts.
+const safety = vi.hoisted(() => ({
+  assertRoomForExport: vi.fn(async () => undefined),
+  checkFinishedBlob: vi.fn(async () => undefined),
+  checkFinishedPath: vi.fn(async () => undefined),
+}));
+vi.mock("./export-safety", () => safety);
 
 function fakeProject(): Project {
   return {
@@ -213,6 +222,46 @@ describe("useExportRunner", () => {
     expect(first.abort).toHaveBeenCalledOnce();
     await act(async () => { result.current.beginExport(); await result.current.runExport({}, "mp4", fakeStream()); });
     expect(result.current.state.complete).toBe(true);
+  });
+
+  it("does not start encoding when the disk is too full", async () => {
+    safety.assertRoomForExport.mockRejectedValueOnce(new Error("Not enough disk space for this export."));
+    mockEngine.exportVideo.mockClear();
+    const { result } = renderHook(() => useExportRunner({ project: fakeProject() }));
+    await act(async () => { await expect(result.current.runExport({}, "mp4", fakeStream())).rejects.toThrow("Not enough disk space"); });
+    expect(mockEngine.exportVideo).not.toHaveBeenCalled();
+  });
+
+  it("does not say Saved when the finished desktop file fails its check", async () => {
+    const w = window as unknown as { openreel?: unknown; __openreelExportPath?: string };
+    w.openreel = { platform: "desktop" };
+    w.__openreelExportPath = "/tmp/movie.mp4";
+    safety.checkFinishedPath.mockRejectedValueOnce(new Error("The finished video has no sound."));
+    mockEngine.exportVideo.mockImplementation(() => successGenerator());
+    try {
+      const { result } = renderHook(() => useExportRunner({ project: fakeProject() }));
+      await act(async () => { await expect(result.current.runExport({}, "mp4", fakeStream())).rejects.toThrow("no sound"); });
+      expect(result.current.state.complete).toBe(false);
+    } finally {
+      delete w.openreel;
+      delete w.__openreelExportPath;
+    }
+  });
+
+  it("checks a browser download before handing it over", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    safety.checkFinishedBlob.mockRejectedValueOnce(new Error("The finished video is shorter than your project."));
+    mockEngine.exportVideo.mockImplementation(async function* (_p: unknown, _s: unknown, writable: FileSystemWritableFileStream) {
+      yield { phase: "rendering", progress: 0.5 };
+      await writable.write(new Uint8Array([1, 2, 3]));
+      await writable.close();
+      return { success: true } as ExportResult;
+    });
+    const writable = await createDownloadWritable("movie.mp4", "video/mp4", { delivery: "download" });
+    const { result } = renderHook(() => useExportRunner({ project: fakeProject() }));
+    await act(async () => { await expect(result.current.runExport({}, "mp4", writable)).rejects.toThrow("shorter than your project"); });
+    expect(click).not.toHaveBeenCalled();
+    click.mockRestore();
   });
 
   it("does not report success or revive progress after a cancelled delayed export", async () => {
