@@ -577,7 +577,7 @@ const TRANSITION_CATEGORIES: TransitionCategory[] = [
 ];
 
 const transitionCategory = (type: TransitionType): TransitionCategory => {
-  if (type === "stripWhip" || type === "lightBurst") return "Hyperjumper Style";
+  if (type === "stripWhip" || type === "lightBurst" || type === "tornSmear") return "Hyperjumper Style";
   if (
     type === "crossfade" ||
     type === "dipToBlack" ||
@@ -719,6 +719,22 @@ const TRANSITIONS: TransitionDef[] = [
     params: { direction },
     duration: 0.27,
   })),
+  {
+    id: "torn-smear",
+    type: "tornSmear",
+    label: "Torn Smear",
+    description: "The picture is dragged into wide color patches with shredded ends, and the next shot rips in",
+    params: { direction: "left" },
+    duration: 0.3,
+  },
+  {
+    id: "torn-smear-down",
+    type: "tornSmear",
+    label: "Torn Smear Down",
+    description: "Torn Smear from top to bottom, with smaller patches",
+    params: { direction: "down", patch: 0.25 },
+    duration: 0.3,
+  },
   {
     id: "light-burst",
     type: "lightBurst",

@@ -232,6 +232,30 @@ fn shade(pos: vec2f) -> vec4f {
   return acc / 32.0;
 }`,
 
+  // a.x where the shots meet px, a.y patch length px, a.z share of a patch that is really its own picture, a.w start of the first patch px,
+  // b.x softness across px, b.y rows, b.z 1 = up or down, b.w 1 = the new shot comes from the end; aux: per row [tear px, step px]
+  tornSmear: /* wgsl */ `
+fn shade(pos: vec2f) -> vec4f {
+  let v = u.b.z > 0.5;
+  let along = select(pos.x, pos.y, v);
+  let across = select(pos.y, pos.x, v);
+  let span = select(u.size.x, u.size.y, v);
+  let wide = select(u.size.y, u.size.x, v);
+  let row = i32(clamp(ceil(across / wide * u.b.y - 0.001) - 1.0, 0.0, u.b.y - 1.0));
+  let tear = aux[row * 2];
+  let first = u.a.w + tear;
+  let start = first + floor((along - first) / u.a.y) * u.a.y;
+  let source = clamp(start + (along - start) * u.a.z + aux[row * 2 + 1], 0.5, span - 0.5);
+  let fresh = (along - u.a.x - tear) * u.b.w >= 0.0;
+  var acc = vec4f(0.0);
+  for (var i = 0; i < 8; i = i + 1) {
+    let y = clamp(across + u.b.x * ((f32(i) + 0.5) / 8.0 - 0.5), 0.5, wide - 0.5);
+    let at = select(vec2f(source, y), vec2f(y, source), v);
+    acc = acc + select(sa(at), sb(at), fresh);
+  }
+  return acc / 8.0;
+}`,
+
   // The hyper-light-burst effect (hyper-effects.ts) on the outgoing shot, then backwards on the incoming one (flag 1).
   // a.xy centre px, a.z amount, a.w stretch
   lightBurst: /* wgsl */ `

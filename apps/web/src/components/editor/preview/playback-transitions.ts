@@ -1,11 +1,21 @@
 import type { Clip } from "@openreel/core";
-import { renderTransitionCanvas, type TrackTransition } from "./canvas-renderers";
+import { clipFillsFrameAsIs } from "@openreel/core/video/transition-side";
+import { drawFrameWithTransform, renderTransitionCanvas, type TrackTransition } from "./canvas-renderers";
 import { DEFAULT_TRANSFORM, type ClipTransform } from "./types";
 
 export interface PlaybackLayer {
   clip: Clip;
   transform: ClipTransform;
   frame: ImageBitmap | HTMLCanvasElement | OffscreenCanvas;
+}
+
+/** A side laid out on the canvas like the clip itself, so that a zoomed or moved clip does not jump when its transition starts. */
+function place({ frame, transform }: PlaybackLayer, createBlank: () => HTMLCanvasElement): PlaybackLayer["frame"] {
+  if (clipFillsFrameAsIs(transform)) return frame;
+  const canvas = createBlank(), context = canvas.getContext("2d");
+  if (!context) return frame;
+  drawFrameWithTransform(context, frame, transform, canvas.width, canvas.height);
+  return canvas;
 }
 
 /**
@@ -28,13 +38,14 @@ export async function blendPlaybackTransitions(
     const first = frames.find(layer => layer.clip.id === clipA.id);
     const second = clipB ? frames.find(layer => layer.clip.id === clipB.id) : null;
     if (!first || (clipB && !second)) continue;
-    const other = second?.frame ?? (blank ??= createBlank());
+    const shown = place(first, createBlank);
+    const other = second ? place(second, createBlank) : (blank ??= createBlank());
     const fadeIn = !clipB && info.edge === "in";
     try {
       const surface = await renderTransitionCanvas(
         info,
-        fadeIn ? other : first.frame,
-        fadeIn ? first.frame : other,
+        fadeIn ? other : shown,
+        fadeIn ? shown : other,
       );
       // The transition engine reuses one surface. Preserve its pixels before
       // another track renders a transition on the same sequence frame.

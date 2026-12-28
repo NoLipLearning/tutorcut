@@ -101,7 +101,7 @@ export interface HyperShot {
   readonly frames: number;
   readonly pieces: readonly HyperPiece[];
   /** How this shot arrives. */
-  readonly cut: { readonly type: "stripWhip" | "lightBurst"; readonly frames: number; readonly params: Record<string, unknown> } | null;
+  readonly cut: { readonly type: "stripWhip" | "lightBurst" | "tornSmear"; readonly frames: number; readonly params: Record<string, unknown> } | null;
   readonly words: { readonly text: string; readonly look: HyperWordLook; readonly start: number; readonly frames: number } | null;
 }
 
@@ -403,6 +403,7 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
       } else if (room >= F(0.2) && slot.role !== "hook") {
         const roll = random(), light = moment.light ? 0.4 : 0.22;
         if (roll < light && !options.softer) cut = { type: "lightBurst", frames: Math.min(room, F(0.33)), params: { hold: 0.2, center: { x: moment.light?.x ?? 0.5, y: moment.light?.y ?? 0.45 } } };
+        else if (roll < light + 0.16 && !options.softer) cut = { type: "tornSmear", frames: Math.min(room, F(0.3)), params: { direction: roll < light + 0.08 ? "left" : "right", length: 0.8, patch: 0.4, tear: 0.7 } };
         else if (roll < light + 0.38) cut = { type: "stripWhip", frames: Math.min(room, F(0.2 + random() * 0.1)), params: { direction: ["left", "right", "up", "down"][Math.floor(random() * 4)] } };
       }
       if (!onBlack) {

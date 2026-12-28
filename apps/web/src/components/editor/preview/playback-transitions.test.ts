@@ -104,4 +104,14 @@ describe("track transitions in playback", () => {
     expect(renderTransitionCanvas).toHaveBeenCalledTimes(2);
     expect(await blendPlaybackTransitions(sources, [], 1, blank, vi.fn())).toBe(sources);
   });
+
+  it("lays a zoomed clip out before the blend and leaves plain ones alone", async () => {
+    const a = layer(clip("a", 0)), b = { ...layer(clip("b", 1)), transform: { ...DEFAULT_TRANSFORM, scale: { x: 2, y: 2 } } };
+    const canvas = { width: 64, height: 36, getContext: () => new Proxy({}, { get: () => () => undefined, set: () => true }) } as unknown as HTMLCanvasElement;
+    vi.mocked(renderTransitionCanvas).mockResolvedValue(canvas);
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ close: vi.fn() })));
+    const info = transition(a.clip, b.clip);
+    await blendPlaybackTransitions([a, b], [info], 1, () => canvas, cleanup => cleanup());
+    expect(renderTransitionCanvas).toHaveBeenCalledWith(info.info, a.frame, canvas);
+  });
 });

@@ -7,6 +7,8 @@ import type { MotionAsset, MotionComposition } from "./types";
  * Units: one person is about 2 tall, the floor is at y = 0, the camera looks towards -z. `motion-stage-renderer.ts` draws it.
  */
 export type StageVector = readonly [x: number, y: number, z: number];
+/** What a wall or floor is made of. */
+export type StageSurface = "plain" | "plaster" | "brick" | "planks";
 export type StageEase = "linear" | "smooth" | "in" | "out" | "hold";
 
 /** Where the camera is at a moment of the scene; between two keys it glides with the ease of the second. */
@@ -42,6 +44,8 @@ export interface StageItem {
   readonly depth?: number;
   /** Colors of that thickness, front to back. Left out, it is a dark shade of the item. */
   readonly edge?: readonly string[];
+  /** How far the back is shifted from the front, sideways and up, so the thickness shows from the front. */
+  readonly lean?: readonly [x: number, y: number];
   /** Degrees the item curves around the viewer; its ends come closer. */
   readonly bend?: number;
   /** How far the middle rises above the ends, in item heights. */
@@ -57,6 +61,20 @@ export interface StageItem {
   readonly move?: { readonly to: StageVector; readonly start: number; readonly end: number; readonly ease?: StageEase };
   /** How much it rocks, in degrees. */
   readonly sway?: number;
+  readonly surface?: StageSurface;
+  /** 0 to 1: how deep the bumps and joints of the surface are. */
+  readonly relief?: number;
+  /** Makes the item a cut gem in `color`, `height` tall. It turns, bends what is behind it and glints. */
+  readonly gem?: StageGem;
+}
+
+export interface StageGem {
+  /** Turns per second. */
+  readonly spin: number;
+  /** 0 to 1: how much of the scene shows through. */
+  readonly clear: number;
+  /** 0 to 1. */
+  readonly glints: number;
 }
 
 export interface StageLight {
@@ -73,12 +91,14 @@ export interface StageLight {
   /** 0 to 1: how much of the light the flicker takes away. */
   readonly flicker?: number;
   readonly flickerEvery?: number;
+  /** 0 to 1: how blurred a thrown picture is, and how unevenly it ends. */
+  readonly softness?: number;
 }
 
 export interface StageDebris {
-  readonly kind: "lines" | "shards" | "rain" | "dust";
+  readonly kind: "lines" | "shards" | "rain" | "dust" | "sparks";
   readonly amount: number;
-  /** Units per second: towards the camera, or down for rain. */
+  /** Units per second: towards the camera, or down for rain. For sparks: how many times a second they jump. */
   readonly speed: number;
   readonly colors: readonly string[];
 }
@@ -96,6 +116,10 @@ export interface StageRecipe {
   readonly light: number;
   readonly blur: number;
   readonly shake: number;
+  /** Color of the letters, where the scene has its own. Empty: white. */
+  readonly letters?: string;
+  /** How many lines the words are split into. 0: as many as fit. */
+  readonly lines?: number;
 }
 
 export interface MotionStage {
@@ -110,7 +134,7 @@ export interface MotionStage {
   readonly mistColor?: string;
   readonly ambient?: number;
   readonly ambientColor?: string;
-  readonly floor?: { readonly kind: "plain" | "mirror" | "tiles"; readonly color: string };
+  readonly floor?: { readonly kind: "plain" | "mirror" | "tiles"; readonly color: string; readonly surface?: StageSurface; readonly relief?: number };
   readonly items: readonly StageItem[];
   readonly lights: readonly StageLight[];
   readonly debris?: readonly StageDebris[];
@@ -122,6 +146,10 @@ export interface MotionStage {
   readonly glow?: number;
   readonly rays?: number;
   readonly raysFrom?: StageVector;
+  /** 0 to 1: broad shafts of light hanging in the air below `raysFrom`. They grow with the distance to what the camera looks at. */
+  readonly beams?: number;
+  /** Strong light keeps the drawing of what it falls on instead of burning it to white. Left out, it does. */
+  readonly keepDrawing?: boolean;
   readonly grain?: number;
   readonly vignette?: number;
   /** Turns of the color wheel per second for every light. */
@@ -203,7 +231,7 @@ export function stageLightAt(stage: MotionStage, index: number, frame: number): 
   if (!flicker) return light.strength;
   const roll = stageRandom(stage.seed + index * 31, Math.floor(frame / Math.max(1, light.flickerEvery ?? 2)), 5);
   // Mostly bright, now and then nearly out, and sometimes far too bright.
-  const level = roll < 0.3 ? 0.12 + roll : roll > 0.86 ? 1.7 : 0.75 + 0.5 * roll;
+  const level = roll < 0.34 ? 0.02 + roll * 0.7 : roll > 0.84 ? 1.7 + (roll - 0.84) * 6 : 0.55 + 0.7 * roll;
   return light.strength * mix(1, level, flicker);
 }
 
@@ -225,6 +253,7 @@ export const STAGE_PRESETS = [
   { id: "disco-title", label: "Disco Title", description: "Words on a mirror floor of lit tiles while the room runs through the rainbow", pictures: false, words: true },
   { id: "bent-words", label: "Bent Words", description: "Thick white words with rainbow edges, curved around the camera and waving", pictures: true, words: true },
   { id: "deep-collage", label: "Deep Collage", description: "A cut-out, props and a painting at different depths, with a slow push and focus blur", pictures: true, words: false },
+  { id: "glass-gem", label: "Glass Gem", description: "A big cut gem turns and glints, and the picture behind it bends inside", pictures: true, words: false },
   { id: "light-tunnel", label: "Light Tunnel", description: "Thin lines and debris rush past from one bright point", pictures: false, words: false },
 ] as const;
 export type StagePresetId = (typeof STAGE_PRESETS)[number]["id"];
@@ -246,6 +275,8 @@ export interface StageIngredients {
   readonly light?: number;
   readonly blur?: number;
   readonly shake?: number;
+  readonly letters?: string;
+  readonly lines?: number;
 }
 
 const shape = (asset: MotionAsset | undefined) => (asset?.width && asset.height ? asset.width / asset.height : undefined);
@@ -260,6 +291,7 @@ export function buildStage(preset: StagePresetId, given: StageIngredients): Moti
     recipe: {
       cast: given.cast.map((asset) => asset.id), pictures: given.pictures.map((asset) => asset.id), words: given.words ?? "", color: given.color ?? "",
       every: Math.max(1, Math.round(given.every ?? 2)), duration: given.duration, light, blur, shake,
+      letters: given.letters ?? "", lines: Math.max(0, Math.round(given.lines ?? 0)),
     },
   };
 }
@@ -280,13 +312,13 @@ function plainStage(preset: StagePresetId, given: StageIngredients): MotionStage
     case "projector-stage": {
       const spots: readonly StageVector[] = [[0, 0, 0], [-1.9, 0, -1.2], [2, 0, -1.5], [-3.7, 0, -2.8], [3.9, 0, -3], [0.6, 0, -3.6]];
       return {
-        ...base, background: color ?? "#050506", mist: 0.25, mistColor: "#0b0d12", ambient: 0.05, floor: { kind: "plain", color: "#8a8784" },
+        ...base, background: color ?? "#050506", mist: 0.25, mistColor: "#0b0d12", ambient: 0.05, floor: { kind: "plain", color: "#8a8784", surface: "planks", relief: 0.4 },
         items: [
-          { id: "wall", name: "Wall", position: [0, -0.2, -5.4], height: 10, aspect: 3, look: "lit", color: "#8d8a86", shadow: false },
+          { id: "wall", name: "Wall", position: [0, -0.2, -5.4], height: 10, aspect: 3, look: "lit", color: "#8d8a86", shadow: false, surface: "plaster", relief: 0.7 },
           ...cast.slice(0, spots.length).map((asset, i) => stand(asset, i, [spots[i][0] * side, 0, spots[i][2]], 2.1 + roll(20 + i) * 0.35, { rotation: [0, -spots[i][0] * side * 5, 0] })),
         ],
         lights: [
-          { color: "#ffffff", strength: 1100, position: [1.8 * side, 2.4, 8.5 * Math.min(back, 1.4)], target: [0, 1.7, -1.5], angle: 29, shadow: true, assets: ids, every, flicker: 0.85, flickerEvery: every },
+          { color: "#ffffff", strength: 1900, position: [1.8 * side, 2.4, 8.5 * Math.min(back, 1.4)], target: [0, 1.7, -1.5], angle: 29, shadow: true, assets: ids, every, flicker: 0.85, flickerEvery: every, softness: 0.4 },
           { color: "#ffe2c0", strength: 90, position: [-4.5 * side, 5, 1], target: [0, 1, -1], angle: 34, shadow: true, flicker: 0.6, flickerEvery: 3 },
         ],
         debris: [{ kind: "dust", amount: 0.3, speed: 0.15, colors: ["#ffffff"] }],
@@ -294,7 +326,7 @@ function plainStage(preset: StagePresetId, given: StageIngredients): MotionStage
           { time: 0, position: [-1.2 * side, 1.05, 4.5 * back], target: [-0.2 * side, 1.2, -0.6], fov: 38, focus: 4.6 * back },
           { time: duration, position: [0.9 * side, 1.4, 5.7 * back], target: [0.25 * side, 1.25, -0.8], fov: 38, focus: 5.8 * back, ease: "linear" },
         ],
-        blur: 0.35, glow: 0.35, rays: 0.15, raysFrom: [0, 5.5, -3],
+        blur: 0.35, glow: 0.35, rays: 0.15, raysFrom: [2.6 * side, 8, -2.5], beams: 0.6, vignette: 0.8,
       };
     }
     case "giant-and-watcher": {
@@ -371,24 +403,43 @@ function plainStage(preset: StagePresetId, given: StageIngredients): MotionStage
         return lines;
       }, []);
       const tallScreen = wide < 1;
-      let most = tallScreen ? 6 : 13, rows = split(most);
-      while (rows.length > (tallScreen ? 5 : 3)) rows = split(++most);
+      const wanted = Math.min(8, Math.max(0, Math.round(given.lines ?? 0)));
+      let most = wanted ? 1 : tallScreen ? 6 : 13, rows = split(most);
+      while (rows.length > (wanted || (tallScreen ? 5 : 3))) rows = split(++most);
       const long = Math.max(...rows.map((row) => row.length)), tall = Math.min(tallScreen ? 2.7 : 2.4, 14 / long), edge = color ? [color, "#ffffff", color] : ["#ff2fd0", "#ff2a3c", "#ffd21f", "#2fff7a", "#17e6ff", "#3a3cff"];
       return {
         ...base, background: "#020204", mist: 0.1, mistColor: "#101830", ambient: 0.3,
         items: [
           ...(ids.length ? [{ id: "backdrop", name: "Backdrop", assets: ids, every: every * 4, bend: 110, aspect: shape(pictures[0]), position: [0, -9.5, -9] as StageVector, height: Math.max(19, 31 * Math.max(1, wide / 1.78) / (shape(pictures[0]) ?? 1.78)), look: "glow" as const, strength: 0.3, shadow: false }] : []),
           ...cast.slice(0, 1).map((asset, i) => stand(asset, i, [0, -2.6, -2.2], 5.4, { sway: 1.5 })),
-          ...rows.map((row, i): StageItem => ({ id: `row-${i}`, name: row, words: row, position: [0, (rows.length - 1) * tall * 0.6 - i * tall * 1.2 - tall * 0.5, 0], rotation: [0, 0, (i % 2 ? 2 : -2) * side], height: tall, depth: 0.8, edge,
-            bend: 95, arch: rows.length < 3 && i % 2 ? -0.22 : 0.3, wave: 0.09, look: "glow", strength: 0.92, color: "#ffffff", shadow: false })),
+          ...rows.map((row, i): StageItem => ({ id: `row-${i}`, name: row, words: row, position: [0, (rows.length - 1) * tall * 0.6 - i * tall * 1.2 - tall * 0.5, 0], rotation: [0, 0, (i % 2 ? 2 : -2) * side], height: tall, depth: 0.8, edge, lean: [0, -0.2 * tall],
+            bend: 95, arch: rows.length < 3 && i % 2 ? -0.22 : 0.3, wave: 0.09, look: "glow", strength: 0.92, color: given.letters || "#ffffff", shadow: false })),
         ],
         lights: [{ color: "#ffffff", strength: 160, position: [2 * side, 4, 6], target: [0, 0.4, -1.6], angle: 32 }, { color: edge[0], strength: 90, position: [-4 * side, 1, 1], target: [0, 0.4, -1.6], angle: 40, flicker: 0.6, flickerEvery: 2 }],
-        debris: [{ kind: "dust", amount: 0.5, speed: 0.5, colors: ["#ffffff"] }],
+        debris: [{ kind: "dust", amount: 0.5, speed: 0.5, colors: ["#ffffff"] }, { kind: "sparks", amount: 0.5, speed: 12, colors: ["#ffffff"] }],
         camera: [
           { time: 0, position: [-3.4 * side, -2.4, 7.2 * back], target: [-0.2 * side, 0.1, 0], fov: 52, roll: -7 * side, focus: 7 * back },
           { time: duration, position: [2.6 * side, 2, 5.8 * back], target: [0.2 * side, 0, 0], fov: 56, roll: 5 * side, focus: 5.2 * back, ease: "smooth" },
         ],
         blur: 0.2, glow: 0.22, rays: 0.12, raysFrom: [0, 5, -8],
+      };
+    }
+    case "glass-gem": {
+      const tone = color ?? "#17b56c", height = 1.9;
+      return {
+        ...base, background: "#04070a", mist: 0.06, mistColor: "#101a22", ambient: 0.35,
+        items: [
+          ...(ids.length ? [{ id: "backdrop", name: "Backdrop", assets: ids, every: every * 6, aspect: shape(pictures[0]), position: [0, -7, -9] as StageVector, height: Math.max(17, 26 * Math.max(1, wide / 1.78) / (shape(pictures[0]) ?? 1.78)), look: "glow" as const, strength: 0.6, shadow: false }] : []),
+          ...cast.slice(0, 4).map((asset, i) => stand(asset, i, [(i % 2 ? -1 : 1) * side * (2.7 + Math.floor(i / 2) * 1.5), -0.2, -1.5 - i * 0.8], 2.4, { sway: 2 })),
+          { id: "gem", name: "Gem", position: [0, 0, 0], height, rotation: [10, 0, -9 * side], look: "glow", color: tone, shadow: false, gem: { spin: 0.22, clear: 0.55, glints: 0.8 } },
+        ],
+        lights: [{ color: "#ffffff", strength: 160, position: [3 * side, 5, 6], target: [0, 1, -1], angle: 36, shadow: true }, { color: tone, strength: 90, position: [0, 1, 1], target: [0, 1, -6], angle: 60 }],
+        debris: [{ kind: "dust", amount: 0.4, speed: 0.4, colors: ["#ffffff", tone] }],
+        camera: [
+          { time: 0, position: [-1.1 * side, 1.9, 7.4 * back], target: [0, height * 0.5, 0], fov: 36 },
+          { time: duration, position: [0.8 * side, 1.4, 5.2 * back], target: [0, height * 0.52, 0], fov: 36, ease: "linear" },
+        ],
+        blur: 0.35, glow: 0.5, rays: 0.1, raysFrom: [2 * side, 5, -8],
       };
     }
     case "light-tunnel": {

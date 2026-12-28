@@ -35,7 +35,8 @@ vec4 discSoft(vec2 p, float r, float turn, float soft) {
   float sum = 0.0, sq = 0.0; vec2 g = vec2(0.0);
   for (int i = 0; i < 32; i++) {
     float t = float(i) * 2.399963229728653 + turn; vec2 at = vec2(cos(t), sin(t)) * sqrt((float(i) + 0.5) / 32.0);
-    float l = soft <= 0.0 ? lumAt(p + at * r) : softLum(p + at * r, soft);
+    vec2 q = p + at * r, a = vec2(cos(t), sin(t)) * soft, b = vec2(-a.y, a.x);
+    float l = soft <= 0.0 ? lumAt(q) : (lumAt(q) * 2.0 + lumAt(q + a) + lumAt(q - a) + lumAt(q + b) + lumAt(q - b)) / 6.0;
     sum += l; g += l * at; sq += l * l;
   }
   sum /= 32.0;
@@ -203,10 +204,13 @@ const BODY: Record<HyperEffectType, string> = {
   }
   // Mostly wide soft bands; thin lines only here and there.
   float some = smoothT(0.55, 0.75, noise(lane * 0.7 + 30.0, u_seed + 3.0)), fine = noise(lane * thin, u_seed + 1.0);
-  float side = noise(lane, u_seed + 2.0) * 0.7 + noise(lane * 3.0, u_seed + 4.0) * 0.3 + (fine - 0.5) * some;
+  float side = noise(lane, u_seed + 2.0) * 0.7 + noise(lane * 3.0, u_seed + 4.0) * 0.3 + (fine - 0.5) * some * (1.0 - u_soft);
   vec3 sharp = px(c + to * h), o = sharp;
-  float wide = beyond * (1.0 - some * 0.8) * 0.018 * u_streaks;
-  if (wide > 0.0) { o = sharp * 0.25; for (int i = 1; i < 4; i++) { vec2 d = across * wide * float(i) / 3.0 * 1.6; o += (px(c + (to + d) * h) + px(c + (to - d) * h)) * (i == 1 ? 0.18 : i == 2 ? 0.125 : 0.07); } }
+  float wide = beyond * (1.0 - some * 0.8) * 0.018 * u_streaks, blurred = u_soft * 0.075 * mix(0.25, 1.0, beyond);
+  if (blurred > 0.0) {
+    o = vec3(0.0);
+    for (int i = 0; i < 24; i++) { float t = float(i) * 2.399963229728653; o += softPx(c + to * h + vec2(cos(t), sin(t)) * sqrt((float(i) + 0.5) / 24.0) * blurred * h, blurred * h * 0.2) / 24.0; }
+  } else if (wide > 0.0) { o = sharp * 0.25; for (int i = 1; i < 4; i++) { vec2 d = across * wide * float(i) / 3.0 * 1.6; o += (px(c + (to + d) * h) + px(c + (to - d) * h)) * (i == 1 ? 0.18 : i == 2 ? 0.125 : 0.07); } }
   float l = lum(o);
   vec3 hot = neon(l * u_bands * 0.7 + u_hue + (side - 0.5) * u_streaks * beyond * 1.3) * mix(0.6, 1.0, smoothT(0.0, 0.08, l));
   hot = mix(hot, vec3(1.0), smoothT(0.8, 0.93, l));
@@ -215,7 +219,7 @@ const BODY: Record<HyperEffectType, string> = {
   return mix(o, vec3(1.0), clamp(shine * 1.1, 0.0, 1.0));`,
   "hyper-relief": `
   vec4 d = discSoft(p, h * u_smooth + 0.5, 0.0, h * u_smooth * 0.17 + 0.5);
-  float slope = (d.y * 0.6 + d.z * 0.8) * u_depth * 0.16, v = 0.3 + 0.4 * d.x - slope * 0.8 / (1.0 + abs(slope) * 9.0) + clamp(softLum(p, h * 0.002) - d.x, -0.09, 0.09) * 0.7;
+  float slope = (d.y * 0.6 + d.z * 0.8) * u_depth * 0.16, v = 0.3 + 0.4 * d.x - slope * 0.8 / (1.0 + abs(slope) * 9.0) + clamp((u_smooth > 0.06 ? discSoft(p, h * u_smooth * 0.22, 0.0, h * u_smooth * 0.05).x : softLum(p, h * 0.002)) - d.x, -0.09, 0.09) * 0.7;
   if (u_edge > 0.0) {
     // Black only where the picture is dark over a large area, sooner toward the edges of the frame, with a finely torn rim.
     vec2 m = abs((p + 0.5) / u_resolution - 0.5) * 2.0;
@@ -254,7 +258,19 @@ const BODY: Record<HyperEffectType, string> = {
       for (int i = 0; i < 8; i++) {
         if (float(i) >= u_clusters) break;
         float k = u_seed + 400.0 + float(i) * 13.0, tall = max(1.0, rnd(h / 540.0 * (1.0 + 3.0 * hashF(k, u_step, 91)))), high = h * mix(0.03, 0.16, hashF(k, u_step, 92));
-        float y = p.y - hashF(k, u_step, 93) * h, x = p.x - hashF(k, u_step, 94) * w, reach = w * mix(0.12, 0.5, u_length) * mix(0.5, 1.3, hashF(k, u_step, 95));
+        vec2 home = vec2(hashF(k, u_step, 94), hashF(k, u_step, 93));
+        if (u_near > 0.0) {
+          // Of a few places around the center, the one with the hardest edge in the picture: that is mostly the outline.
+          float best = -1.0, r = h * 0.03; vec2 found = vec2(0.0);
+          for (int j = 0; j < 7; j++) {
+            float b = k + float(j) * 97.0;
+            vec2 one = clamp(vec2(u_cx, u_cy) + (vec2(hashF(b, u_step, 101), hashF(b, u_step, 102)) - 0.5) * vec2(0.7, 0.9), 0.0, 1.0), q = one * vec2(w, h);
+            float hard = abs(lumAt(q + vec2(r, 0.0)) - lumAt(q - vec2(r, 0.0))) + abs(lumAt(q + vec2(0.0, r)) - lumAt(q - vec2(0.0, r)));
+            if (hard > best) { best = hard; found = one; }
+          }
+          home = mix(home, found, u_near);
+        }
+        float y = p.y - home.y * h, x = p.x - home.x * w, reach = w * (0.03 + 0.53 * u_length) * mix(0.5, 1.3, hashF(k, u_step, 95));
         if (abs(y) < high) {
           float row = floor(y / tall), id = k * 7.0 + row, thick = hashF(id, u_step, 81), from = (hashF(id, u_step, 83) * 2.0 - 1.0) * reach, len = reach * mix(0.15, 1.0, hashF(id, u_step, 84));
           if (thick < 0.95 * (1.0 - abs(y) / high) + 0.1 && x > from - len && x < from + len && hashF(id, floor(x / (w * 0.05)), 85) > 0.12) {
@@ -297,10 +313,10 @@ const BODY: Record<HyperEffectType, string> = {
     if (hashF(k, u_frame, 44) < u_dust) spot = max(spot, 1.0 - smoothT(r * 0.6, r, length(p - at)));
   }
   vec3 tint = mix(vec3(1.0), vec3(1.0, 0.7, 0.38), min(1.0, u_warmth * 1.5)), raw = mix(c, vec3(l), min(1.0, u_warmth * 1.2));
-  // Deeper darks the warmer it is; the bright start is rolled off, so the picture never burns away.
-  raw = max(vec3(0.0), mix(raw, (raw - 0.4) * 1.6 + 0.36, min(1.0, u_warmth))) * tint * u_gain;
+  // Dark pictures stay dark: the contrast is always there, and more of it the warmer it is. The bright start is rolled off.
+  raw = max(vec3(0.0), mix(raw, (raw - 0.4) * 1.45 + 0.4, mix(0.5, 1.0, min(1.0, u_warmth)))) * tint * u_gain;
   vec3 pic = 1.0 - exp(-raw * 1.7);
-  vec3 v = (pic * (1.0 - spot * 0.85) + 0.05 * tint) * lit + wall * tint;
+  vec3 v = (pic * (1.0 - spot * 0.85) + 0.03 * min(1.5, u_gain) * tint) * lit + wall * tint;
   return mix(own, clamp(v, 0.0, 1.0), u_amount);`,
   "hyper-quick": `
   return own;`,
@@ -333,7 +349,16 @@ const BODY: Record<HyperEffectType, string> = {
   }
   float l = softLum(p, 1.0);
   vec3 tint = vec3(u_c0, u_c1, u_c2), base = mix(own * u_keep, tint * smoothT(0.2, 0.55, l) * 0.9, min(1.0, u_fill * 1.5));
-  return mix(own, clamp(mix(base + tint * halo, vec3(1.0), max(line, min(1.0, u_fill * 2.0) * smoothT(0.55, 0.72, l))), 0.0, 1.0), u_amount);`,
+  float white = max(line, min(1.0, u_fill * 2.0) * smoothT(0.55, 0.72, l));
+  vec3 c = clamp(mix(base + tint * halo, vec3(1.0), white), 0.0, 1.0);
+  if (u_rings > 0.0) {
+    // Fine lines that follow the soft shape of the figure and spread from it, like light waves crossing.
+    float big = disc(p, h * 0.13, 0.7).x, away = length(vec2(p.x - w * 0.5, (p.y - h * 0.5) * 1.15)) / h;
+    float wave = cos((away * 52.0 + big * 15.0) * TAU) * 0.6 + cos((away * 41.0 - big * 22.0) * TAU) * 0.4;
+    float ring = smoothT(0.05, 0.75, wave) * u_rings * (1.0 - white) * mix(1.0, 0.35, smoothT(0.35, 1.0, away)), kind = smoothT(0.35, 0.65, noise(p / (h * 0.28), 77.0));
+    c = clamp(c + mix(vec3(1.0, 0.03, 0.14), vec3(0.52, 0.08, 1.0), kind) * ring, 0.0, 1.0);
+  }
+  return mix(own, c, u_amount);`,
   "hyper-cutout": `
   return own;`,
   "spot-hide": `${SPOT}
