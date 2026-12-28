@@ -75,6 +75,11 @@ export interface SceneRequest {
   readonly shake?: number;
   readonly letters?: string;
   readonly lines?: number;
+  /** For scenes made of pieces, as in StageIngredients. */
+  readonly pieces?: number;
+  readonly moment?: number;
+  readonly pointX?: number;
+  readonly pointY?: number;
   readonly duration?: number;
   readonly startTime?: number;
   readonly trackId?: string;
@@ -89,8 +94,8 @@ const known = (ids: readonly string[] = []) => ids.flatMap((id) => { const item 
 /** Adds a scene at the playhead and selects it. One undo step (cut-outs stay in the project's media). */
 export async function addScene(request: SceneRequest, onProgress?: (done: number) => void): Promise<SequenceEditResult> {
   const sorted = request.cast || request.pictures ? { cast: known(request.cast), pictures: known(request.pictures) } : await sortForScene(request.mediaIds ?? mediaForScene(), onProgress);
-  const { width, height, frameRate } = useProjectStore.getState().project.settings, { preset, startTime, trackId, words, color, every, light, blur, shake, letters, lines } = request;
-  const plain = createStageComposition(preset, { ...sorted, words, color, every, light, blur, shake, letters, lines, seed: request.seed ?? 1 + Math.floor(Math.random() * 999_983), duration: request.duration ?? 4, width, height, frameRate });
+  const { width, height, frameRate } = useProjectStore.getState().project.settings, { preset, startTime, trackId, words, color, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY } = request;
+  const plain = createStageComposition(preset, { ...sorted, words, color, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, seed: request.seed ?? 1 + Math.floor(Math.random() * 999_983), duration: request.duration ?? 4, width, height, frameRate });
   const composition = request.stage || request.add ? { ...plain, layers: plain.layers.map((layer) => (layer.type === "scene3d" && layer.stage ? { ...layer, stage: ((stage: MotionStage): MotionStage => ({ ...stage, items: [...stage.items, ...(request.add ?? []).map((item, index) => ({ ...item, id: `added-${index}` }))] }))({ ...layer.stage, ...request.stage }) } : layer)) } : plain;
   const done = await commitSequenceEdit("Add 3D scene", (project) => insertScene(project, composition, { trackId, startTime: startTime ?? useTimelineStore.getState().playheadPosition }));
   if (done.ok && done.clipId) {

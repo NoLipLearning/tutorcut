@@ -2,13 +2,16 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Button, Input, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Slider } from "@openreel/ui";
 import { MoveHorizontal, RotateCcw, Shuffle } from "lucide-react";
 import { sceneOfClip } from "@openreel/core";
+import { SCENE_EXTRAS } from "@openreel/core/motion/motion-stage-scenes";
 import { STAGE_PRESETS, stageOf, type StagePresetId } from "@openreel/core/motion/motion-stage";
 import { useT } from "@openreel/i18n/react";
 import { useProjectStore } from "../../../stores/project-store";
 import { toast } from "../../../stores/notification-store";
 import type { SceneChange } from "../../../services/scenes/scenes";
 
-type Simple = "every" | "light" | "blur" | "shake" | "lines";
+type Simple = "every" | "light" | "blur" | "shake" | "lines" | "pieces" | "moment" | "pointX" | "pointY";
+/** Where a control stands until it is moved. */
+const USUAL: Partial<Record<Simple, number>> = { pieces: 1, moment: 0.3, pointX: 0.5, pointY: 0.45 };
 
 /** The simple controls of a 3D scene: what is in it, what it says, its color, and how lively it is. */
 export function SceneSection({ clipId }: { readonly clipId: string }) {
@@ -36,7 +39,7 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
   };
   const busy = work !== null, length = clip.duration * Math.abs(clip.speed ?? 1);
   const slider = (key: Simple, label: string, min: number, max: number, step: number, show: (value: number) => string) => {
-    const value = draft[key] ?? recipe[key] ?? 0;
+    const value = draft[key] ?? recipe[key] ?? USUAL[key] ?? 0;
     return (
       <div className="flex items-center gap-2 text-xs">
         <Label className="w-24 shrink-0">{t(label)}</Label>
@@ -45,6 +48,7 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
       </div>
     );
   };
+  const extras = SCENE_EXTRAS[stage.preset] ?? [];
   const percent = (value: number) => `${Math.round(value * 100)}%`;
   if (stage.edited) {
     return (
@@ -70,8 +74,8 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
             onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} onBlur={() => { if (words !== recipe.words) void change({ words }); }} />
         </div>
       )}
-      {stage.preset === "bent-words" && <>
-        {slider("lines", "Lines", 0, 6, 1, (value) => (value ? String(value) : t("Auto")))}
+      {(stage.preset === "bent-words" || stage.preset === "magnetic-alphabet") && <>
+        {stage.preset === "bent-words" && slider("lines", "Lines", 0, 6, 1, (value) => (value ? String(value) : t("Auto")))}
         <div className="flex items-center justify-between text-xs">
           <Label htmlFor={`${id}-letters`}>{t("Letter color")}</Label>
           <input key={recipe.letters} id={`${id}-letters`} type="color" defaultValue={recipe.letters || "#ffffff"} disabled={busy} className="h-7 w-10 cursor-pointer rounded border border-border bg-transparent"
@@ -101,6 +105,10 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
             onBlur={(event) => { const { value } = event.currentTarget; if (value !== (recipe.color || "#ffffff")) void change({ color: value }); }} />
         </div>
       </div>
+      {extras.includes("pieces") && slider("pieces", "Pieces", 0.25, 2, 0.05, percent)}
+      {extras.includes("moment") && slider("moment", "When it happens", 0, 1, 0.05, percent)}
+      {extras.includes("point") && slider("pointX", "Point across", 0, 1, 0.01, percent)}
+      {extras.includes("point") && slider("pointY", "Point down", 0, 1, 0.01, percent)}
       {slider("every", "New picture", 1, 30, 1, (value) => t("{count} fr", { count: String(value) }))}
       {slider("light", "Light", 0, 2, 0.05, percent)}
       {slider("blur", "Focus blur", 0, 2, 0.05, percent)}
