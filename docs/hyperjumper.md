@@ -8,6 +8,8 @@ A folder of effects, transitions and word looks. All of them are pure functions 
 - **Transitions**: Whip Strip, Light Burst and Torn Smear (with the Rupture versions: paper, paint, reality), `hyper-transitions.ts` (canvas) and `transition-gpu-shaders.ts` (WebGPU).
 - **Word looks**: Type Streak, Word Swarm and Blink Card, `packages/core/src/text/text-copies.ts`.
 - **Light Flicker** (`hyper-flicker`) and **Neon Outline** (`hyper-outline`) are effects too; the exports count their flashes and warn about fast ones.
+- **Liquid Pull** (`hyper-pull`) drags the inside of a face or a picture sideways in long wet streaks, a new way in every burst. "Pull length" and "Streaks" set how far and how stringy, "Bulge" bends the picture on the way. Ready-made: **Face Stretch** (only the person) and **Wet Streaks** (the whole picture). "Shuffle" next to the seed gives another pull.
+- **Lens Flare** has "Streaks" (a star of light) and "Rainbow" (a colored ring). Projects made before keep the flare they had.
 - **Light Threads** (`hyper-threads`) and **Word Glow** (`hyper-word-glow`) are in `hyper-glow-effects.ts`. They and Neon Outline add light, so on a cut-out they also show beside it, not only on it (`hyperAddsLight`).
 - **Quick Changes** (`hyper-quick`): short bursts in which the look changes many times a second. It has no picture code of its own: `resolveQuickChanges` turns it into the look of the moment (`hyper-quick-looks.ts`), in preview and export alike, so its GLSL body is empty on purpose.
 - **Flick through these** (right-click several pictures in the media bin), **sound looks** (Slowed, Blown Out, in the clip's Audio tab) and the **Hyperjumper titles** (Text panel): `apps/web/src/services/hyper-edit/quick-tools.ts`. Each is one undo.

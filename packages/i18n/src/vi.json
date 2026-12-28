@@ -8201,5 +8201,7 @@
   "{name} could not be loaded. Choose another title font.": "Không thể tải {name}. Hãy chọn phông tiêu đề khác.",
   "Select titles, shapes or graphics first.": "Trước tiên hãy chọn tiêu đề, hình hoặc đồ họa.",
   "There are no titles, shapes or graphics yet.": "Chưa có tiêu đề, hình hay đồ họa nào.",
-  "{count} titles, shapes and graphics now use this theme.": "{count} tiêu đề, hình và đồ họa hiện dùng chủ đề này."
+  "{count} titles, shapes and graphics now use this theme.": "{count} tiêu đề, hình và đồ họa hiện dùng chủ đề này.",
+  "Soft light and haze": "Ánh sáng dịu và sương mờ",
+  "Soft light (black is see-through)": "Ánh sáng dịu (màu đen trong suốt)"
 }

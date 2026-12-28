@@ -68,6 +68,7 @@ export function hyperQuickLook(moment: QuickMoment, random: () => number, paint:
     ["hyper-rays", moment.light ? 2.2 : 0.7, () => ({ amount: 100, rayR: paint.tint[0], rayG: paint.tint[1], rayB: paint.tint[2], length: 80, seed: seed(), ...center })],
     ["hyper-invert", 1.3, () => ({ amount: 100, ...scope })],
     ["hyper-drift", 1.2, () => ({ amount: 100, shift: 120 + random() * 320, line: 3 + Math.floor(random() * 14), seed: seed() })],
+    ["hyper-pull", person ? 2.4 : 1, () => ({ amount: 100, long: 30 + random() * 90, streaks: 30 + random() * 65, bulge: person ? 40 + random() * 60 : 20, often: 100, rate: 0, seed: seed(), ...(person?.clean && chance(0.5) ? { onlyOn: "subject" } : {}) })],
     ["hyper-light-burst", moment.light ? 1.6 : 0.8, () => ({ amount: 55 + random() * 30, ...center })],
     ["hyper-outline", 1.4, () => ({ amount: 100, keep: chance(0.5) ? 0 : 35, width: 5 + random() * 8, ...tint })],
     ["hyper-tv", 1, () => ({ amount: 100, split: 24 + random() * 40, seed: seed() })],

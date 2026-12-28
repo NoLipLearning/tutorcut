@@ -8201,5 +8201,7 @@
   "{name} could not be loaded. Choose another title font.": "{name} n'a pas pu être chargée. Choisissez une autre police de titre.",
   "Select titles, shapes or graphics first.": "Sélectionnez d'abord des titres, des formes ou des graphismes.",
   "There are no titles, shapes or graphics yet.": "Il n'y a pas encore de titres, de formes ni de graphismes.",
-  "{count} titles, shapes and graphics now use this theme.": "{count} titres, formes et graphismes utilisent maintenant ce thème."
+  "{count} titles, shapes and graphics now use this theme.": "{count} titres, formes et graphismes utilisent maintenant ce thème.",
+  "Soft light and haze": "Lumière douce et brume",
+  "Soft light (black is see-through)": "Lumière douce (le noir est transparent)"
 }

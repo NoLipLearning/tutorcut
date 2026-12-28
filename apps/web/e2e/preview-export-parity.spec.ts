@@ -13,6 +13,8 @@ const CHUNKS = 4;
 const TIME = 0.5;
 /** Mean absolute 0-255 difference allowed. Resizing and colour rounding alone cost up to about 1.5. */
 const LIMIT = 3;
+/** Quick Changes shows whichever look its seed picks. At this moment that is a Melt with many hard color edges, and a clip scaled up threefold has them a hair apart in the smaller preview. At the same size they are equal. */
+const LIMITS: Readonly<Record<string, number>> = { "hyper-quick": 6 };
 /** These read a clock or a random source, so two renders of one instant are never pixel-equal. */
 const RANDOM = new Set(["grain"]);
 /** The classic effects with a value that clearly shows. Pro effects take theirs from their own parameter spec. */
@@ -136,15 +138,15 @@ for (const target of ["video", "title", "scaled video", "scaled title"] as const
         rows.push({ type, target, ...(await compare(page, type)) });
         await page.evaluate(async ([id, fx]) => (window as any).__openreelE2E.project.getState().removeVideoEffect(id, fx), [clipId, added] as const);
       }
-      console.log(`base ${base.mad.toFixed(2)}\n${rows.map((r) => `${r.mad > LIMIT ? "DIFF" : "ok  "} ${target} ${r.type.padEnd(28)} ${r.mad.toFixed(2)} (effect changes picture by ${r.acts.toFixed(2)})`).join("\n")}`);
+      console.log(`base ${base.mad.toFixed(2)}\n${rows.map((r) => `${r.mad > (LIMITS[r.type] ?? LIMIT) ? "DIFF" : "ok  "} ${target} ${r.type.padEnd(28)} ${r.mad.toFixed(2)} (effect changes picture by ${r.acts.toFixed(2)})`).join("\n")}`);
       expect(base.mad, "with no effect").toBeLessThan(LIMIT);
-      expect(rows.filter((r) => !(r.mad <= LIMIT)).map((r) => `${r.type} ${r.mad.toFixed(2)}`)).toEqual([]);
+      expect(rows.filter((r) => !(r.mad <= (LIMITS[r.type] ?? LIMIT))).map((r) => `${r.type} ${r.mad.toFixed(2)}`)).toEqual([]);
     });
   }
 }
 
-/** Drawn per pixel or per row of the frame (edges, dots, grain, TV lines, row glitches, the bumps of a wall), so their fine texture follows the export size. */
-const FINE_TEXTURE = new Set(["noise", "halftone", "find-edges", "color-emboss", "vr-digital-glitch", "hyper-drift", "hyper-tv", "hyper-plaster"]);
+/** Drawn per pixel or per row of the frame (edges, dots, grain, TV lines, row glitches, the bumps of a wall, thin wet streaks, the narrow bands Quick Changes picks at this moment), so their fine texture follows the export size. */
+const FINE_TEXTURE = new Set(["noise", "halftone", "find-edges", "color-emboss", "vr-digital-glitch", "hyper-drift", "hyper-tv", "hyper-plaster", "hyper-pull", "hyper-quick"]);
 const FINE_TEXTURE_LIMIT = 12;
 
 /** The same project exported larger or smaller than it was edited must look the same, only sharper or softer. */

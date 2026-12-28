@@ -8,8 +8,9 @@ import type { TimeRange } from "./time-ranges";
  * 6: a transition keeps each clip's zoom, position and crop, and works on groups and 3D scenes.
  * 7: an effect that opens the picture inside a person shows the track below there, not the old picture.
  * 8: softer shadows and light beams in 3D scenes, Torn Smear with pieces, new kinds of Neon Outline and Old Projector.
+ * 11: Light Flicker keeps near-white white, bent sparks around words, streaks and a rainbow ring on the Lens Flare.
  */
-export const RENDER_PIXEL_VERSION = 10;
+export const RENDER_PIXEL_VERSION = 11;
 
 /** Two independent 53-bit cyrb53 passes: 106 bits, 27 hex chars. Not cryptographic; collisions are accidental-only. */
 export function hashString(input: string): string {

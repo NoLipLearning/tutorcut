@@ -9,7 +9,7 @@ import { useProjectStore } from "../../../stores/project-store";
 import { toast } from "../../../stores/notification-store";
 import type { SceneChange } from "../../../services/scenes/scenes";
 
-type Simple = "every" | "light" | "blur" | "shake" | "lines" | "pieces" | "moment" | "pointX" | "pointY";
+type Simple = "every" | "light" | "blur" | "shake" | "wash" | "lines" | "pieces" | "moment" | "pointX" | "pointY";
 /** Where a control stands until it is moved. */
 const USUAL: Partial<Record<Simple, number>> = { pieces: 1, moment: 0.3, pointX: 0.5, pointY: 0.45 };
 
@@ -129,6 +129,7 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
           <Switch id={`${id}-opening`} checked={!!recipe.opening} disabled={busy} onCheckedChange={(opening) => void change({ opening })} />
         </div>
       )}
+      {slider("wash", "Soft light and haze", 0, 1, 0.05, percent)}
       {slider("blur", "Focus blur", 0, 2, 0.05, percent)}
       {slider("shake", "Camera shake", 0, 3, 0.05, percent)}
       {Math.abs(length - recipe.duration) > 0.05 && (

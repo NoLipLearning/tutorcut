@@ -70,11 +70,12 @@ export const HYPER_WORD_GLOW: HyperParts = {
     near /= nears; wide /= wides;
     let spark = 0;
     if (u.sparks > 0) {
-      const cell = u.sparkSize * 6, cx = Math.floor(x / cell), cy = Math.floor(y / cell), roll = hash(cx + u.step * 57, cy, u.seed + 81);
-      if (roll < u.sparks * 0.35 * smooth(0.004, 0.09, wide)) {
-        // A bent hair of light, never leaving its own square.
-        const px = x - (cx + 0.5) * cell, py = y - (cy + 0.5) * cell, turn = hash(cx, cy + u.step * 31, u.seed + 82) * TAU, a = px * Math.cos(turn) + py * Math.sin(turn), b = py * Math.cos(turn) - px * Math.sin(turn), r = u.sparkSize;
-        spark = (1 - smooth(r * 0.12, r * 0.12 + Math.max(1, r * 0.25), Math.abs(b - Math.sin((a / r) * 2) * r * 0.45))) * (1 - smooth(r * (0.5 + roll * 3), r * 2.2, Math.abs(a)));
+      const cell = u.sparkSize * 9, cx = Math.floor(x / cell), cy = Math.floor(y / cell), roll = hash(cx + u.step * 57, cy, u.seed + 81);
+      if (roll < u.sparks * 0.7 * smooth(0.015, 0.16, near)) {
+        // A thin bent wisp of light, thinner toward its ends, never leaving its own square.
+        const px = x - (cx + 0.5) * cell, py = y - (cy + 0.5) * cell, turn = hash(cx, cy + u.step * 31, u.seed + 82) * TAU, a = px * Math.cos(turn) + py * Math.sin(turn), b = py * Math.cos(turn) - px * Math.sin(turn), r = u.sparkSize,
+        along = Math.abs(a) / (r * (1.6 + 2.2 * hash(cx, cy, u.step + 83))), thin = r * 0.09 * (1 - along);
+        spark = along >= 1 ? 0 : (1 - smooth(thin, thin + Math.max(0.9, r * 0.13), Math.abs(b - Math.sin(a / (r * 0.9) + roll * 90) * r * 0.55 * (1 - along * 0.6)))) * (1 - along * along);
       }
     }
     const soft = (1 - Math.exp(-wide * 5)) * u.power, close = near * 1.7 * u.white * u.power + spark * 1.8;
@@ -91,11 +92,11 @@ float turnedLum(vec2 p, vec2 a) { vec2 b = vec2(-a.y, a.x); return (lumAt(p) * 2
   }
   near /= nears; wide /= wides;
   if (u_sparks > 0.0) {
-    float cell = u_sparkSize * 6.0; vec2 c = floor(p / cell); float roll = hashU(int(c.x) + int(u_step) * 57, int(c.y), int(u_seed) + 81);
-    if (roll < u_sparks * 0.35 * smoothT(0.004, 0.09, wide)) {
-      // A bent hair of light, never leaving its own square.
-      vec2 q = p - (c + 0.5) * cell; float turn = hashU(int(c.x), int(c.y) + int(u_step) * 31, int(u_seed) + 82) * TAU, a = q.x * cos(turn) + q.y * sin(turn), b = q.y * cos(turn) - q.x * sin(turn), r = u_sparkSize;
-      spark = (1.0 - smoothT(r * 0.12, r * 0.12 + max(1.0, r * 0.25), abs(b - sin(a / r * 2.0) * r * 0.45))) * (1.0 - smoothT(r * (0.5 + roll * 3.0), r * 2.2, abs(a)));
+    float cell = u_sparkSize * 9.0; vec2 c = floor(p / cell); float roll = hashU(int(c.x) + int(u_step) * 57, int(c.y), int(u_seed) + 81);
+    if (roll < u_sparks * 0.7 * smoothT(0.015, 0.16, near)) {
+      // A thin bent wisp of light, thinner toward its ends, never leaving its own square.
+      vec2 q = p - (c + 0.5) * cell; float turn = hashU(int(c.x), int(c.y) + int(u_step) * 31, int(u_seed) + 82) * TAU, a = q.x * cos(turn) + q.y * sin(turn), b = q.y * cos(turn) - q.x * sin(turn), r = u_sparkSize, along = abs(a) / (r * (1.6 + 2.2 * hashU(int(c.x), int(c.y), int(u_step) + 83))), thin = r * 0.09 * (1.0 - along);
+      spark = along >= 1.0 ? 0.0 : (1.0 - smoothT(thin, thin + max(0.9, r * 0.13), abs(b - sin(a / (r * 0.9) + roll * 90.0) * r * 0.55 * (1.0 - along * 0.6)))) * (1.0 - along * along);
     }
   }
   float soft = (1.0 - exp(-wide * 5.0)) * u_power, close = near * 1.7 * u_white * u_power + spark * 1.8;

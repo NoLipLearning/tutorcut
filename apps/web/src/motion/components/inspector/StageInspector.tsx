@@ -8,7 +8,7 @@ import { Camera, Copy, Lightbulb, Plus, SlidersHorizontal, Trash2, Users } from 
 import { ColorSelector, Field, NumberInput, Section, Slider } from "../primitives";
 
 const EASES: ReadonlyArray<readonly [StageEase, string]> = [["smooth", "Smooth"], ["linear", "Steady"], ["in", "Speeds up"], ["out", "Slows down"], ["hold", "Jump"]];
-const LOOKS: ReadonlyArray<readonly [NonNullable<StageItem["look"]>, string]> = [["lit", "Lit by the lights"], ["glow", "Glows by itself"], ["shape", "Flat color"]];
+const LOOKS: ReadonlyArray<readonly [NonNullable<StageItem["look"]>, string]> = [["lit", "Lit by the lights"], ["glow", "Glows by itself"], ["shape", "Flat color"], ["light", "Soft light (black is see-through)"]];
 const FLOORS: ReadonlyArray<readonly [string, string]> = [["none", "No floor"], ["plain", "Plain"], ["mirror", "Mirror"], ["tiles", "Tiles"]];
 const SURFACES: ReadonlyArray<readonly [StageSurface, string]> = [["plain", "Smooth surface"], ["plaster", "Plaster"], ["concrete", "Concrete"], ["brick", "Brick"], ["canvas", "Canvas"], ["stone", "Volcanic stone"], ["planks", "Planks"]];
 const named = (looks: ReadonlyArray<{ readonly id: string; readonly label: string }>) => looks.map((look) => [look.id, look.label] as const);
@@ -90,7 +90,7 @@ export function StageInspector({ layer: { stage }, assets, time, onSeek, onChang
   const addItem = (next: Omit<StageItem, "id">) => { set({ items: [...stage.items, { ...next, id: `item-${crypto.randomUUID().slice(0, 8)}` }] }); setItemAt(stage.items.length); };
   const pictures = assets.filter((asset) => asset.type === "image" || asset.type === "video");
   const small = "h-7 gap-1.5 px-2 text-[11px]";
-  const amount = (label: string, id: "ambient" | "mist" | "blur" | "glow" | "rays" | "beams" | "grain" | "vignette" | "shake", max = 1) => (
+  const amount = (label: string, id: "ambient" | "mist" | "blur" | "glow" | "rays" | "beams" | "wash" | "grain" | "vignette" | "shake", max = 1) => (
     <Field key={id} label={t(label)}><Slider value={stage[id] ?? 0} max={max} onChange={(value) => set({ [id]: value })} /></Field>
   );
   return (
@@ -210,6 +210,7 @@ export function StageInspector({ layer: { stage }, assets, time, onSeek, onChang
         {amount("Mist", "mist")}
         {amount("Focus blur", "blur")}
         {amount("Glow", "glow")}
+        {amount("Soft light and haze", "wash")}
         <label className="flex items-center justify-between text-xs">{t("Keep drawing in bright light")}<Switch checked={stage.keepDrawing !== false} onCheckedChange={(keepDrawing) => set({ keepDrawing })} /></label>
         <Pick label="Strong light" value={!stage.detail ? "none" : STAGE_DETAIL_LOOKS.find(({ light: one }) => Object.entries(one).every(([key, value]) => stage.detail![key as keyof StageDetailLight] === value))?.id ?? ""} options={[["none", "As the lights are"], ...named(STAGE_DETAIL_LOOKS)]} onChange={(id) => set({ detail: STAGE_DETAIL_LOOKS.find((look) => look.id === id)?.light })} />
         {stage.detail && <>

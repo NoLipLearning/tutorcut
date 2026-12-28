@@ -18,7 +18,7 @@ import type { ProEffectParamSpec, ProEffectSpec, ResolvedProParams } from "./pro
 export const HYPER_EFFECT_TYPES = [
   "hyper-melt", "hyper-burn", "hyper-one-color", "hyper-blocks", "hyper-tv", "hyper-drift", "hyper-lens", "hyper-light-burst",
   "hyper-stretch", "hyper-relief", "hyper-band", "hyper-fractal", "hyper-rays", "hyper-projector", "hyper-invert", "hyper-holy-glow", "hyper-cutout",
-  "hyper-flicker", "hyper-outline", "hyper-quick", ...HYPER_LIGHT_TYPES,
+  "hyper-flicker", "hyper-outline", "hyper-quick", "hyper-pull", ...HYPER_LIGHT_TYPES,
   // Not Hyperjumper looks: spots that motion tracking moves along. They only share this drawing code.
   "spot-hide", "spot-light",
 ] as const;
@@ -103,6 +103,9 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
       choice("direction", "Direction", [["mixed", "Both ways"], ["cw", "Clockwise"], ["ccw", "Counterclockwise"]]), ...seeded))]),
   "hyper-quick": spec("hyper-quick", "Quick Changes", "A burst of strong looks, a new one every few frames, then a rest on the plain picture", [
     strength(), rate(10), num("burst", "Burst length", 0.2, 10, 0.1, 1, "s"), num("rest", "Rest length", 0, 10, 0.1, 1, "s"), toggle("softer", "Softer, no hard flashes", false), ...seeded]),
+  "hyper-pull": spec("hyper-pull", "Liquid Pull", "Drags the inside of a face or a picture sideways in long wet streaks, in bursts", [
+    strength(), num("long", "Pull length", 5, 150, 1, 60, "%"), num("streaks", "Streaks", 0, 100, 1, 55, "%"), num("bulge", "Bulge", 0, 100, 1, 40, "%"), num("often", "How often", 0, 100, 1, 75, "%"),
+    choice("way", "Direction", [["mixed", "Both ways"], ["right", "To the right"], ["left", "To the left"]]), rate(9), ...seeded]),
   ...(Object.fromEntries(HYPER_LIGHT_TYPES.map((type) => [type, spec(type, HYPER_LIGHT[type].label, HYPER_LIGHT[type].description, HYPER_LIGHT[type].params)])) as Record<HyperLightType, ProEffectSpec>),
   "spot-hide": { ...spec("spot-hide", "Hide a Spot", "Blurs, pixelates or covers one part of the picture, such as a face or a number plate", [
     strength(), ...spot, choice("style", "Style", [["blur", "Blur"], ["pixels", "Pixels"], ["solid", "One color"]]), num("size", "Blur size", 5, 100, 1, 45, "%"),
@@ -125,6 +128,8 @@ export const HYPER_PRESETS: readonly { readonly id: string; readonly type: Hyper
   { id: "hyper-neon-glow", type: "hyper-holy-glow", label: "Neon Glow", description: "A wide, strong glow in the picture's own colors", params: { amount: 100, rays: 0, size: 70, level: 8 } },
   { id: "hyper-neon-rings", type: "hyper-outline", label: "Neon Rings", description: "A neon outline with fine red and purple lines spreading from it, for one or two frames", params: { rings: 85, fill: 60, glow: 40 } },
   { id: "hyper-neon-lines", type: "hyper-rays", label: "Neon Lines", description: "Clusters of sharp neon lines and small boxes behind the person", params: { mode: "lines", onlyOn: "background" } },
+  { id: "hyper-pull-face", type: "hyper-pull", label: "Face Stretch", description: "A person's face slides and stretches sideways, a new way every few frames", params: { long: 45, bulge: 70, often: 85, rate: 12, onlyOn: "subject" } },
+  { id: "hyper-pull-smear", type: "hyper-pull", label: "Wet Streaks", description: "The whole picture is dragged into long thin streaks", params: { long: 130, streaks: 90, bulge: 20, often: 100, rate: 12 } },
   { id: "hyper-wild-light", type: "hyper-flicker", label: "Wild Light", description: "The light jumps from nearly black to nearly white, almost every frame", params: { amount: 100, pattern: "burst", rate: 30, dark: 12, bright: 550, lines: 80 } },
   { id: "hyper-threads-red", type: "hyper-threads", label: "Red Threads", description: "Red glowing threads that slide over a dark shot", params: {} },
   { id: "hyper-threads-grid", type: "hyper-threads", label: "Laser Grid", description: "Thick red beams in front, thin ones behind, crossing each other", params: { pattern: "grid", count: 7, width: 12, glow: 90, wave: 0, angle: 9, slide: 4, vary: 90, depth: 80, power: 140, white: 5 } },
@@ -248,8 +253,13 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
     case "hyper-flicker": {
       const step = stepOf(p), since = n(p, "rate") > 0 ? timeOf(p) * n(p, "rate") - step : 0, dark = pct("dark"), bright = pct("bright");
       const roll = hash(seedOf(p), step, 61), at = p.pattern === "blink" ? (step + seedOf(p)) % 2 : p.pattern === "hit" ? 1 - Math.min(1, Math.max(0, since)) : roll;
-      if (p.pattern === "burst") return { whites: p.whites === false ? 0 : 1, lines: pct("lines"), gain: 1 + (burstLight(seedOf(p), step, dark, bright) - 1) * amount };
-      return { whites: p.whites === false ? 0 : 1, lines: pct("lines"), gain: 1 + (dark + (bright - dark) * at - 1) * amount };
+      if (p.pattern === "burst") return { white: 0.55, whites: p.whites === false ? 0 : 1, lines: pct("lines"), gain: 1 + (burstLight(seedOf(p), step, dark, bright) - 1) * amount };
+      return { white: 0.72, whites: p.whites === false ? 0 : 1, lines: pct("lines"), gain: 1 + (dark + (bright - dark) * at - 1) * amount };
+    }
+    case "hyper-pull": {
+      const step = stepOf(p), since = n(p, "rate") > 0 ? timeOf(p) * n(p, "rate") - step : 1, eased = 1 - (1 - Math.min(1, Math.max(0, since))) ** 2;
+      // It keeps sliding while one burst holds; between bursts the picture is plain. The first moment always pulls.
+      return { pull: (step === 0 ? pct("often") > 0 : hash(seedOf(p), step, 91) < pct("often")) ? amount * mix(0.6, 1, eased) : 0, long: pct("long"), streaks: pct("streaks"), bulge: pct("bulge"), way: p.way === "right" ? 1 : p.way === "left" ? -1 : 0, step, seed: seedOf(p) };
     }
     case "hyper-outline":
       return { amount, width: n(p, "width"), glow: n(p, "glow"), level: pct("level"), keep: pct("keep"), fill: pct("fill"), rings: pct("rings"), ...colorOf(p, "tint", "c") };
@@ -586,6 +596,17 @@ const SHADE: Record<HyperEffectType, Shade> = {
       return mix(own[k], clamp(v, 0, 1), u.amount);
     }) as Pixel;
   },
+  "hyper-pull": (x, y, own, fetch, w, h, u) => {
+    if (u.pull <= 0) return [own[0], own[1], own[2]];
+    const t = u.step * 5.7, big = u.bulge * u.pull * h;
+    const qx = x + (noise((x / h) * 2.2 + 40, (y / h) * 2.2 + t, u.seed + 1) - 0.5) * big * 0.42, qy = y + (noise((x / h) * 2.6 + 40, (y / h) * 2.6 + t, u.seed + 2) - 0.5) * big * 0.24, v = qy / h + 8;
+    // Which rows are caught, how hard each one is, and which way it goes.
+    const caught = smooth(0.36, 0.56, noise(v * 3.4, t, u.seed + 3) * 0.75 + noise(v * 10, t, u.seed + 4) * 0.25), hair = noise(v * 140, t, u.seed + 5) * 0.55 + noise(v * 38, t, u.seed + 6) * 0.45;
+    const lean = u.way !== 0 ? u.way : clamp((noise(v * 1.9, t, u.seed + 7) - 0.5) * 10, -1, 1), pull = u.pull * caught * Math.abs(lean) * mix(1, 0.25 + hair, u.streaks), way = lean < 0 ? -1 : 1;
+    // From a point inside the picture on, one thin slice of it is drawn out over the length of the pull; the rest is pushed along.
+    const at = w * (0.2 + 0.6 * noise(v * 1.4, t, u.seed + 8)), d = (qx - at) * way, long = u.long * w * mix(1, 0.4 + 1.2 * hair, u.streaks), k = 0.985 * Math.min(1, pull);
+    return fetch(at + (d <= 0 ? d : d < long ? d * (1 - k) : d - long * k) * way, qy).slice(0, 3) as Pixel;
+  },
   "hyper-quick": (_x, _y, own) => [own[0], own[1], own[2]],
   "hyper-invert": (_x, _y, own, _f, _w, _h, u) => blend(own, [1 - own[0], 1 - own[1], 1 - own[2]], u.amount),
   "hyper-holy-glow": (x, y, own, fetch, w, h, u) => {
@@ -606,9 +627,10 @@ const SHADE: Record<HyperEffectType, Shade> = {
     return [0, 1, 2].map((k) => clamp(1 - (1 - own[k]) * Math.exp(-sum[k] * u.amount * 1.3), 0, 1)) as Pixel;
   },
   "hyper-flicker": (_x, _y, own, _f, _w, _h, u) => {
-    const gain = mix(u.gain, 1, u.gain < 1 ? u.whites * smooth(0.72, 0.92, luma(own)) : 0);
-    // Bright light is rolled off, so dark lines stay darker than what they are drawn on.
-    return own.slice(0, 3).map((c) => mix(clamp(c * gain, 0, 1), (c * gain) / (1 + c * Math.max(0, gain - 1)), gain > 1 ? u.lines : 0)) as unknown as Pixel;
+    const gain = mix(u.gain, 1, u.gain < 1 ? u.whites * smooth(u.white, u.white + 0.2, luma(own)) : 0);
+    // Bright light is rolled off, so dark lines stay darker than what they are drawn on. What was near white still ends up white.
+    const roll = gain > 1 ? u.lines * (1 - u.whites * smooth(0.6, 0.85, luma(own))) : 0;
+    return own.slice(0, 3).map((c) => mix(clamp(c * gain, 0, 1), (c * gain) / (1 + c * Math.max(0, gain - 1)), roll)) as unknown as Pixel;
   },
   "hyper-outline": (x, y, own, fetch, w, h, u) => {
     const line = smooth(u.level * 0.6, u.level, disc(fetch, x, y, u.width)[3] * 2);
