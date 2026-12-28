@@ -7,7 +7,7 @@ import { useProjectStore } from "../../stores/project-store";
 import { useTimelineStore } from "../../stores/timeline-store";
 import { useUIStore } from "../../stores/ui-store";
 import { commitSequenceEdit } from "../sequence-commands";
-import { cutOutPerson, hasCutOut } from "./cut-out";
+import { cutOutPerson, hasCutOut, PROBABLY } from "./cut-out";
 
 const CAST = 6, PICTURES = 12;
 const usable = (item: MediaItem) => !item.isPending && !item.isPlaceholder && !!item.blob && (item.type === "image" || item.type === "video");
@@ -20,22 +20,26 @@ const items = () => useProjectStore.getState().project.mediaLibrary.items;
 // Looked at once for as long as the app is open: does a picture have a cut-out in it, and which item holds the one we made.
 const clear = new Map<string, boolean>(), made = new Map<string, string | null>();
 
-async function castOf(item: MediaItem): Promise<MediaItem | null> {
-  if (item.type !== "image" || !item.blob) return null;
+/** The cut-out of a photo, or of one frame of a video; a new one is added to the project's media. `cut: false` only takes what is a cut-out already; `certain` is how sure it must be that this is a person. */
+export async function castOf(item: MediaItem, { cut: cutting = true, certain = PROBABLY, frame }: { readonly cut?: boolean; readonly certain?: number; readonly frame?: { readonly time: number; readonly picture: () => Promise<ImageBitmap | null> } } = {}): Promise<MediaItem | null> {
+  if (!item.blob || (item.type !== "image" && !frame)) return null;
   if (clear.get(item.id)) return item;
   const known = made.get(item.id);
   if (known !== undefined) { const found = known && items().find((one) => one.id === known); if (found || known === null) return found || null; }
-  const before = items().find((one) => one.name === cutOutName(item.name));
+  const name = cutOutName(frame ? `${item.name.replace(/\.[^.]+$/, "")} at ${frame.time.toFixed(1)} s.png` : item.name);
+  const before = items().find((one) => one.name === name);
   if (before) { made.set(item.id, before.id); return before; }
-  const picture = await createImageBitmap(item.blob).catch(() => null);
+  const picture = await (frame ? frame.picture() : createImageBitmap(item.blob)).catch(() => null);
   if (!picture) return null;
   try {
-    if (!clear.has(item.id)) clear.set(item.id, hasCutOut(picture));
+    if (!frame && !clear.has(item.id)) clear.set(item.id, hasCutOut(picture));
     if (clear.get(item.id)) return item;
-    const cut = await cutOutPerson(picture).catch(() => null);
-    if (!cut) { made.set(item.id, null); return null; }
-    const result = await useProjectStore.getState().importMedia(new File([cut], cutOutName(item.name), { type: "image/png" }));
-    const added = result.success ? items().find((one) => one.name === cutOutName(item.name)) : undefined;
+    if (!cutting) return null;
+    const cut = await cutOutPerson(picture, certain).catch(() => null);
+    // Someone who asks for this picture by hand is content with less.
+    if (!cut) { if (certain <= PROBABLY) made.set(item.id, null); return null; }
+    const result = await useProjectStore.getState().importMedia(new File([cut], name, { type: "image/png" }));
+    const added = result.success ? items().find((one) => one.name === name) : undefined;
     if (added) { made.set(item.id, added.id); clear.set(added.id, true); }
     return added ?? null;
   } finally { picture.close(); }

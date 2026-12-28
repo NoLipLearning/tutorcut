@@ -85,9 +85,17 @@ export function around(alpha: Uint8ClampedArray, width: number, height: number):
   return { x: left / width, y: top / height, w: (right - left) / width, h: (bottom - top) / height };
 }
 
+/** How sure the finder is of a shape, 0 to 255: people come out near 250, a cat near 220, shelves and planets near 200 and below. */
+export function certainty(shape: Uint8ClampedArray, sure: Uint8ClampedArray): number {
+  let count = 0, trust = 0;
+  shape.forEach((value, i) => { if (value > 127) { count++; trust += sure[i]; } });
+  return count ? trust / count : 0;
+}
+export const PROBABLY = 208, SURELY = 238;
+
 let clock = 0;
-/** The person of a photo on their own, cropped to their shape, or null when nobody is clearly there. */
-export async function cutOutPerson(picture: ImageBitmap): Promise<Blob | null> {
+/** The person of a photo on their own, cropped to their shape, or null when nobody is clearly there: the finder must be at least `certain`. */
+export async function cutOutPerson(picture: ImageBitmap, certain = PROBABLY): Promise<Blob | null> {
   const engine = getPersonSegmentationEngine();
   if (!engine.isInitialized()) await engine.initialize();
   const long = Math.min(768, Math.max(picture.width, picture.height)) / Math.max(picture.width, picture.height), width = Math.max(1, Math.round(picture.width * long)), height = Math.max(1, Math.round(picture.height * long));
@@ -115,7 +123,7 @@ export async function cutOutPerson(picture: ImageBitmap): Promise<Blob | null> {
   if (!part) return null;
   const { alpha, sure } = agree(wide, [await look(part, false), await look(part, true)].filter((one) => one !== null));
   const shape = tidyShape(alpha, width, height, sure);
-  if (!shape) return null;
+  if (!shape || certainty(shape, sure) < certain) return null;
   let left = width, right = 0, top = height, bottom = 0;
   const mask = surface(width, height), image = mask.ctx.createImageData(width, height);
   shape.forEach((value, i) => {

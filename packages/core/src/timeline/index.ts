@@ -49,6 +49,7 @@ export {
   getSequence,
   insertSequenceAsNest,
   insertScene,
+  fillClipsWithScenes,
   editSceneOfClip,
   dropUnusedScenes,
   sceneOfClip,

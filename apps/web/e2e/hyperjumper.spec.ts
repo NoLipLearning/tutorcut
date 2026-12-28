@@ -130,6 +130,26 @@ test("the Auto-Edit button makes a whole video, shuffles around a locked shot, a
   expect(shots(made).length).toBeGreaterThan(12);
   expect(made.tracks.find((track) => track.name === "Hyperjumper music")!.clips.length).toBeGreaterThan(0);
 
+  // Three pictures are enough for 3D scenes; each of them is drawn, and the clip shows a scene of its own.
+  const scenes = await page.evaluate(async () => {
+    /* eslint-disable @typescript-eslint/no-explicit-any */
+    const hook = (window as any).__openreelE2E, project = hook.project.getState().getFullProject(), track = project.timeline.tracks.find((one: any) => one.name === "Hyperjumper pictures"), out: { preset: string; spread: number }[] = [];
+    for (const clip of track.clips) {
+      const scene = project.sequences.find((one: any) => one.id === clip.metadata.compoundClipId)?.compositionId;
+      if (!scene) continue;
+      const { image } = await hook.engine.getState().videoEngine.renderFrame(project, Math.floor((clip.startTime + clip.duration * 0.4) * 30) / 30 + 0.001, 160, 90), g = new OffscreenCanvas(160, 90).getContext("2d")!;
+      g.drawImage(image, 0, 0); image.close();
+      const { data } = g.getImageData(0, 0, 160, 90);
+      let low = 255, high = 0;
+      for (let i = 0; i < data.length; i += 4) { low = Math.min(low, data[i + 1]); high = Math.max(high, data[i + 1]); }
+      out.push({ preset: project.motionCompositions.find((one: any) => one.id === scene).layers[0].stage.preset, spread: high - low });
+    }
+    return out;
+    /* eslint-enable @typescript-eslint/no-explicit-any */
+  });
+  expect(scenes.length).toBeGreaterThan(0);
+  for (const scene of scenes) expect(scene.spread, scene.preset).toBeGreaterThan(40);
+
   const first = (value: Edit) => shots(value).filter((clip) => clip.shot === 0).map((clip) => clip.look), rest = (value: Edit) => shots(value).filter((clip) => clip.shot !== 0).map((clip) => clip.look).join();
   await page.getByRole("button", { name: "Lock this shot" }).click();
   await expect(page.getByRole("button", { name: "Unlock shot" })).toBeVisible();

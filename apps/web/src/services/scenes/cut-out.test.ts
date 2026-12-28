@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agree, around, tidyShape } from "./cut-out";
+import { agree, around, certainty, PROBABLY, SURELY, tidyShape } from "./cut-out";
 
 const W = 40, H = 40;
 const drawn = (at: (x: number, y: number) => number) => Uint8ClampedArray.from({ length: W * H }, (_, i) => at(i % W, Math.floor(i / W)));
@@ -34,5 +34,14 @@ describe("several looks at a photo", () => {
     const box = around(drawn((x, y) => (body(x, y) ? 255 : 0)), W, H)!;
     expect([box.x * W, box.y * H, box.w * W, box.h * H].map((v) => Math.round(v * 10) / 10)).toEqual([7.6, 0.8, 24.8, 39.2]);
     expect(around(drawn(() => 0), W, H)).toBeNull();
+  });
+});
+
+describe("how sure the finder is", () => {
+  it("only counts the shape itself, and tells a clear person from a guess", () => {
+    const shape = drawn((x, y) => (body(x, y) ? 255 : 0)), clear = drawn((x, y) => (body(x, y) ? 250 : 0)), guess = drawn((x, y) => (body(x, y) ? 170 : 90));
+    expect(certainty(shape, clear)).toBeGreaterThan(SURELY);
+    expect(certainty(shape, guess)).toBeLessThan(PROBABLY);
+    expect(certainty(drawn(() => 0), clear)).toBe(0);
   });
 });

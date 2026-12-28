@@ -771,6 +771,24 @@ export function insertScene(input: Project, composition: MotionComposition, requ
   return insertSequenceAsNest(added, sequence.id, { ...request, duration: composition.duration });
 }
 
+/** Puts scenes in clips that are already there, on the timeline of any sequence. */
+export function fillClipsWithScenes(input: Project, sequenceId: string, scenes: readonly { readonly clipId: string; readonly composition: MotionComposition }[]): Project {
+  let project = syncActiveSequence(ensureSequences(input));
+  const timeline = project.sequences!.find((one) => one.id === sequenceId)?.timeline;
+  if (!timeline || !scenes.length) return project;
+  const filled = new Map<string, Clip>(), instances: CompoundClipInstance[] = [];
+  for (const { clipId, composition } of scenes) {
+    const clip = timeline.tracks.flatMap((track) => track.clips).find((one) => one.id === clipId);
+    if (!clip) continue;
+    const sequence = sceneSequence(project, composition), nest = buildNestClip(sequence, clip.trackId, clip.startTime, clip.duration, clip.id);
+    filled.set(clip.id, { ...clip, mediaId: nest.clip.mediaId, metadata: { ...clip.metadata, ...nest.clip.metadata } });
+    instances.push(nest.instance);
+    project = { ...project, sequences: [...project.sequences!, sequence], motionCompositions: [...(project.motionCompositions ?? []), composition] };
+  }
+  const next: Timeline = { ...timeline, tracks: timeline.tracks.map((track) => ({ ...track, clips: track.clips.map((clip) => filled.get(clip.id) ?? clip) })) };
+  return replaceSequences(project.activeSequenceId === sequenceId ? { ...project, timeline: next } : project, project.sequences!.map((one) => (one.id === sequenceId ? { ...one, timeline: next } : one)), { nestedInstances: [...(project.nestedInstances ?? []), ...instances] });
+}
+
 /** The scene a clip shows, if it shows one. */
 export function sceneOfClip(project: Project, clip: Pick<Clip, "mediaId" | "metadata">): { readonly sequence: Sequence; readonly composition: MotionComposition } | null {
   const id = getCompoundClipId(clip), sequence = id ? project.sequences?.find((one) => one.id === id) : undefined;

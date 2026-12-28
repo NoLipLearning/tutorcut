@@ -13,7 +13,8 @@ import { toast } from "../../stores/notification-store";
 import { makeHyperEdit, type HyperStage } from "../../services/hyper-edit/hyper-edit";
 
 const STAGES: Readonly<Record<HyperStage, readonly [string, number, number]>> = {
-  look: ["Looking for the best moments…", 0, 0.6],
+  look: ["Looking for the best moments…", 0, 0.45],
+  people: ["Cutting people out for the 3D scenes…", 0.45, 0.6],
   listen: ["Listening to the song…", 0.6, 0.7],
   plan: ["Planning the edit…", 0.7, 0.72],
   check: ["Checking every shot…", 0.72, 1],
@@ -22,6 +23,8 @@ const SHAPES: readonly (readonly [string, string, number, number])[] = [["wide",
 const LENGTHS = [10, 15, 30, 45, 60, 90];
 export const WILDNESS_NAMES = ["Calm", "Lively", "Fast", "Wild", "Relentless"] as const;
 const ready = (item: MediaItem) => !item.isPending && !item.isPlaceholder;
+// Cut-outs made for 3D scenes come from pictures that are here already.
+const madeHere = (item: MediaItem) => / cut-out\.png$/.test(item.name);
 
 /** One question per row, and good answers already filled in: most people only press the button. */
 export function HyperEditDialog() {
@@ -33,7 +36,7 @@ export function HyperEditDialog() {
   const sounds = useMemo(() => items.filter((item) => ready(item) && getMediaItemCapabilities(item).audio), [items]);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => {
     const picked = useUIStore.getState().selectedItems.map((item) => item.id).filter((value) => pictures.some((item) => item.id === value));
-    return new Set(picked.length > 1 ? picked : pictures.map((item) => item.id));
+    return new Set(picked.length > 1 ? picked : pictures.filter((item) => !madeHere(item)).map((item) => item.id));
   });
   const [music, setMusic] = useState(() => (sounds.find((item) => item.type === "audio") ?? sounds[0])?.id ?? "none");
   const [remix, setRemix] = useState(true);
@@ -41,6 +44,7 @@ export function HyperEditDialog() {
   const [shape, setShape] = useState(() => (settings.width === settings.height ? "square" : settings.width > settings.height ? "wide" : "tall"));
   const [wildness, setWildness] = useState(4);
   const [words, setWords] = useState("");
+  const [scenes, setScenes] = useState(true);
   const [softer, setSofter] = useState(false);
   const [work, setWork] = useState<{ label: string; share: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +61,7 @@ export function HyperEditDialog() {
     try {
       const done = await makeHyperEdit({
         mediaIds: pictures.filter((item) => chosen.has(item.id)).map((item) => item.id), musicId: music === "none" ? null : music,
-        options: { width, height, fps: 30, seconds, wildness, words: words.split("\n"), music: remix ? "remix" : "keep", softer },
+        options: { width, height, fps: 30, seconds, wildness, words: words.split("\n"), music: remix ? "remix" : "keep", scenes, softer },
       }, (stage, share) => { const [label, from, to] = STAGES[stage]; setWork({ label, share: from + (to - from) * share }); }, controller.signal);
       if (!done.ok) { setError(done.message); return; }
       const flashes = done.plan.flashesPerSecond;
@@ -121,6 +125,13 @@ export function HyperEditDialog() {
           <div className="space-y-1.5">
             <Label htmlFor={`${id}-words`} className="text-xs">{t("Words to show, one title per line (optional)")}</Label>
             <Textarea id={`${id}-words`} rows={3} value={words} disabled={work !== null} onChange={(event) => setWords(event.target.value)} className="text-[13px]" />
+          </div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-0.5">
+              <Label htmlFor={`${id}-scenes`} className="text-xs">{t("3D scenes")}</Label>
+              <p className="text-[11px] text-fg-3">{t("Some shots become 3D scenes with your pictures, your words and the people in them.")}</p>
+            </div>
+            <Switch id={`${id}-scenes`} checked={scenes} disabled={work !== null} onCheckedChange={setScenes} />
           </div>
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-0.5">
