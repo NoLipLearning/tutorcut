@@ -11,6 +11,7 @@
  * on one strong shot. Only the start of a burst or main shot sits on a hit; inside a burst frames are counted. Most quick
  * changes are a new look on one held shot, not new footage. More: docs/hyperjumper.md.
  */
+import { adaptHyperLook } from "./adapt-hyper-look";
 import type { Clip, Effect, Keyframe, Timeline, Track, Transition } from "../types/timeline";
 import { hyperQuickLook, hyperRandom, middleOf, SECTION_COLORS, type HyperLook, type HyperPerson } from "../video/hyper-quick-looks";
 import { DEFAULT_TEXT_TRANSFORM, type TextClip } from "../text/types";
@@ -30,6 +31,8 @@ export interface HyperMoment {
   /** 0 to 1: sharp, well lit, something happening. */
   readonly score: number;
   readonly brightness: number;
+  /** Statistics from the same thumbnail used for scoring. Absent on old recipes. */
+  readonly profile?: { readonly contrast: number; readonly detail: number; readonly motion: number; readonly chroma: number };
   readonly person?: HyperPerson;
   /** The brightest spot, when there is one worth bursting from. */
   readonly light?: { readonly x: number; readonly y: number };
@@ -365,7 +368,12 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
       // A clip that would run out starts earlier; one that is too short altogether plays slower.
       const speed = source.kind === "video" && source.duration < length ? source.duration / length : 1;
       const read = source.kind === "video" ? clamp(at, 0, Math.max(0, source.duration - length * speed)) : 0;
-      pieces.push({ start, frames, source: from.source, from: read, speed, looks, ...camera, layer, brightness: from.moment.brightness });
+      // Audio sync and stutters can move the actual read away from the scored moment.
+      const middle = read + length * speed / 2;
+      const sample = source.moments.reduce((best, m) =>
+        Math.abs(m.time - middle) < Math.abs(best.time - middle) ? m : best, from.moment);
+      const fitted = looks.map((look) => adaptHyperLook(look, sample));
+      pieces.push({ start, frames, source: from.source, from: read, speed, looks: fitted, ...camera, layer, brightness: sample.profile ? sample.brightness : from.moment.brightness });
     };
     const still = (moment: HyperMoment, zoom = 1): Camera => ({ move: "still", focus: { x: moment.person?.x ?? 0.5, y: moment.person?.y ?? 0.5 }, zoom: [zoom, zoom] });
     const end = slot.start + slot.frames;

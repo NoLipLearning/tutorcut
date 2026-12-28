@@ -116,7 +116,7 @@ const BODY: Record<HyperEffectType, string> = {
   float shape = mix(l, 0.5 + 0.5 * sin(TAU * phase), 0.3) - u_level;
   return vec3(mix(max(specks * 2.0, lines * 4.0), shape * 2.0, u_ink * u_ink) > 0.0 ? 1.0 : 0.0);`,
   "hyper-burn": `
-  float l = clamp((lum(own) - 0.42) * u_contrast + 0.42, 0.0, 1.0);
+  float l = clamp((lum(own) - u_middle) * u_contrast + 0.42, 0.0, 1.0);
   vec3 a = vec3(u_a0, u_a1, u_a2), b = vec3(u_b0, u_b1, u_b2), d;
   if (l < 0.5) { d = mix(a * 0.25, b, smoothT(0.0, 0.5, l) * 0.999); d = mix(d, a, 1.0 - abs(l - 0.25) * 4.0); }
   else d = mix(b, vec3(1.0), smoothT(0.62, 0.95, l));
@@ -127,7 +127,7 @@ const BODY: Record<HyperEffectType, string> = {
     float r = h * 0.09 * sqrt((float(i) + 0.5) / 32.0), t = float(i) * 2.399963229728653;
     g += max(0.0, lumAt(p + r * vec2(cos(t), sin(t))) - 0.55);
   }
-  float l = clamp((lum(own) - 0.45) * u_contrast + 0.45, 0.0, 1.0), glow = g / 32.0 * u_glow * 2.6, top = smoothT(0.7, 1.0, l) * 0.85;
+  float l = clamp((lum(own) - u_middle) * u_contrast + 0.45, 0.0, 1.0), glow = g / 32.0 * u_glow * 2.6, top = smoothT(0.7, 1.0, l) * 0.85;
   vec3 c = vec3(u_c0, u_c1, u_c2);
   return mix(own, clamp(mix(c * l * 1.15, vec3(1.0), top) + c * glow, 0.0, 1.0), u_amount);`,
   "hyper-blocks": `
@@ -327,6 +327,16 @@ const BODY: Record<HyperEffectType, string> = {
   return mix(own, clamp(v, 0.0, 1.0), u_amount);`,
   "hyper-pull": `
   if (u_pull <= 0.0) return own;
+  if (u_focusSize > 0.0) {
+    float r = u_focusSize * min(w, h);
+    vec2 d = (p + 0.5 - vec2(u_cx * w, u_cy * h)) / r;
+    float fall = max(0.0, 1.0 - dot(d, d));
+    if (fall <= 0.0) return own;
+    float k = r * fall * fall * u_pull, dir = u_way != 0.0 ? u_way : (u_flip > 0.0 ? 1.0 : -1.0);
+    float ripple = sin(d.y * (7.0 + 17.0 * u_streaks) + u_phase);
+    float drag = dir * u_long * (0.36 + 0.42 * u_streaks * ripple);
+    return px(p - k * vec2(d.x * u_bulge + drag, d.y * u_bulge * 0.78));
+  }
   float t = u_step * 5.7, big = u_bulge * u_pull * h;
   vec2 q = p + vec2((noise(p / h * 2.2 + vec2(40.0, t), u_seed + 1.0) - 0.5) * 0.42, (noise(p / h * 2.6 + vec2(40.0, t), u_seed + 2.0) - 0.5) * 0.24) * big;
   float v = q.y / h + 8.0;

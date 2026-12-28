@@ -59,9 +59,9 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
     num("ink", "Ink", 0, 100, 1, 0, "%"), num("inkIn", "Ink arrives over", 0, 5, 0.05, 0, "s", false), num("level", "Ink level", 0, 100, 1, 45, "%"),
     num("smooth", "Smoothness", 0, 10, 0.1, 3, "%"), toggle("whites", "Keep whites", true), num("holes", "Black holes", 0, 100, 1, 0, "%"), num("shade", "Picture shading", 0, 100, 1, 0, "%"), num("gray", "Stays gray", 0, 100, 1, 0, "%"), palette, ...seeded]),
   "hyper-burn": spec("hyper-burn", "Two-Tone Burn", "Squeezes the picture into two hot colors and white", [
-    strength(), num("contrast", "Contrast", 0, 100, 1, 75, "%"), ...rgb("dark", "Dark", [150, 0, 0]), ...rgb("light", "Light", [255, 120, 0])]),
+    strength(), num("contrast", "Contrast", 0, 100, 1, 75, "%"), ...advanced(num("middle", "Middle gray", 0, 100, 1, 42, "%")), ...rgb("dark", "Dark", [150, 0, 0]), ...rgb("light", "Light", [255, 120, 0])]),
   "hyper-one-color": spec("hyper-one-color", "One-Color World", "The whole shot in one color, with glowing brights", [
-    strength(), num("glow", "Glow", 0, 100, 1, 60, "%"), num("contrast", "Contrast", 0, 100, 1, 45, "%"), ...rgb("tint", "Color", [255, 40, 130])]),
+    strength(), num("glow", "Glow", 0, 100, 1, 60, "%"), num("contrast", "Contrast", 0, 100, 1, 45, "%"), ...advanced(num("middle", "Middle gray", 0, 100, 1, 45, "%")), ...rgb("tint", "Color", [255, 40, 130])]),
   "hyper-blocks": spec("hyper-blocks", "Signal Blocks", "Strips of touching color blocks and thin broken lines across a clean picture", [
     strength(70), num("strips", "Strips", 1, 6, 1, 2), num("size", "Block size", 1, 50, 0.5, 9, "%"), num("lines", "Thin lines", 0, 100, 1, 50, "%"), num("bend", "Bend", 0, 100, 1, 40, "%"), rate(12), ...seeded]),
   "hyper-tv": spec("hyper-tv", "Dying TV", "Curved glass, moire lines, scratches and split color, a little different every frame", [
@@ -108,7 +108,7 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
     strength(), rate(10), num("burst", "Burst length", 0.2, 10, 0.1, 1, "s"), num("rest", "Rest length", 0, 10, 0.1, 1, "s"), toggle("softer", "Softer, no hard flashes", false), ...seeded]),
   "hyper-pull": spec("hyper-pull", "Liquid Pull", "Drags the inside of a face or a picture sideways in long wet streaks, in bursts", [
     strength(), num("long", "Pull length", 5, 150, 1, 60, "%"), num("streaks", "Streaks", 0, 100, 1, 55, "%"), num("bulge", "Bulge", 0, 100, 1, 40, "%"), num("often", "How often", 0, 100, 1, 75, "%"),
-    choice("way", "Direction", [["mixed", "Both ways"], ["right", "To the right"], ["left", "To the left"]]), rate(9), ...seeded]),
+    choice("way", "Direction", [["mixed", "Both ways"], ["right", "To the right"], ["left", "To the left"]]), rate(9), ...advanced(num("focusSize", "Local radius", 0, 100, 1, 0, "%"), ...point(50, 50)), ...seeded]),
   ...(Object.fromEntries(HYPER_LIGHT_TYPES.map((type) => [type, spec(type, HYPER_LIGHT[type].label, HYPER_LIGHT[type].description, HYPER_LIGHT[type].params)])) as Record<HyperLightType, ProEffectSpec>),
   "spot-hide": { ...spec("spot-hide", "Hide a Spot", "Blurs, pixelates or covers one part of the picture, such as a face or a number plate", [
     strength(), ...spot, choice("style", "Style", [["blur", "Blur"], ["pixels", "Pixels"], ["solid", "One color"]]), num("size", "Blur size", 5, 100, 1, 45, "%"),
@@ -210,9 +210,9 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
         ink: Math.ceil(amount * pct("ink") * (n(p, "inkIn") > 0 ? Math.min(1, timeOf(p) / n(p, "inkIn")) : 1) * 8 - 1e-6) / 8,
         smooth: pct("smooth"), whites: p.whites === false ? 0 : 1, holes: pct("holes"), shade: pct("shade"), gray: pct("gray"), ...paletteUniforms(p) };
     case "hyper-burn":
-      return { amount, contrast: 1 + pct("contrast") * 5, ...colorOf(p, "dark", "a"), ...colorOf(p, "light", "b") };
+      return { amount, middle: pct("middle"), contrast: 1 + pct("contrast") * 5, ...colorOf(p, "dark", "a"), ...colorOf(p, "light", "b") };
     case "hyper-one-color":
-      return { amount, glow: pct("glow"), contrast: 1 + pct("contrast") * 2, ...colorOf(p, "tint", "c") };
+      return { amount, glow: pct("glow"), middle: pct("middle"), contrast: 1 + pct("contrast") * 2, ...colorOf(p, "tint", "c") };
     case "hyper-blocks":
       return { amount, strips: Math.round(n(p, "strips")), size: pct("size"), lines: pct("lines"), bend: pct("bend"), step: stepOf(p), seed: seedOf(p) };
     case "hyper-tv":
@@ -265,7 +265,7 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
     case "hyper-pull": {
       const step = stepOf(p), since = n(p, "rate") > 0 ? timeOf(p) * n(p, "rate") - step : 1, eased = 1 - (1 - Math.min(1, Math.max(0, since))) ** 2;
       // It keeps sliding while one burst holds; between bursts the picture is plain. The first moment always pulls.
-      return { pull: (step === 0 ? pct("often") > 0 : hash(seedOf(p), step, 91) < pct("often")) ? amount * mix(0.6, 1, eased) : 0, long: pct("long"), streaks: pct("streaks"), bulge: pct("bulge"), way: p.way === "right" ? 1 : p.way === "left" ? -1 : 0, step, seed: seedOf(p) };
+      return { cx: pct("centerX"), cy: pct("centerY"), focusSize: pct("focusSize"), flip: hash(seedOf(p), step, 92) > 0.5 ? 1 : 0, phase: TAU * hash(seedOf(p), step, 93), pull: (step === 0 ? pct("often") > 0 : hash(seedOf(p), step, 91) < pct("often")) ? amount * mix(0.6, 1, eased) : 0, long: pct("long"), streaks: pct("streaks"), bulge: pct("bulge"), way: p.way === "right" ? 1 : p.way === "left" ? -1 : 0, step, seed: seedOf(p) };
     }
     case "hyper-outline":
       return { amount, width: n(p, "width"), glow: n(p, "glow"), level: pct("level"), keep: pct("keep"), fill: pct("fill"), rings: pct("rings"), ...colorOf(p, "tint", "c") };
@@ -376,7 +376,7 @@ const SHADE: Record<HyperEffectType, Shade> = {
     return [ink, ink, ink];
   },
   "hyper-burn": (_x, _y, own, _f, _w, _h, u) => {
-    const l = clamp((luma(own) - 0.42) * u.contrast + 0.42, 0, 1);
+    const l = clamp((luma(own) - u.middle) * u.contrast + 0.42, 0, 1);
     const a: Pixel = [u.a0, u.a1, u.a2], b: Pixel = [u.b0, u.b1, u.b2];
     const c = l < 0.5 ? blend([a[0] * 0.25, a[1] * 0.25, a[2] * 0.25], b, smooth(0, 0.5, l) * 0.999) : blend(b, [1, 1, 1], smooth(0.62, 0.95, l));
     const d = l < 0.5 ? blend(c, a, 1 - Math.abs(l - 0.25) * 4) : c;
@@ -388,7 +388,7 @@ const SHADE: Record<HyperEffectType, Shade> = {
       const r = h * 0.09 * Math.sqrt((i + 0.5) / 32), t = i * GOLDEN;
       g += Math.max(0, luma(fetch(x + r * Math.cos(t), y + r * Math.sin(t))) - 0.55);
     }
-    const l = clamp((luma(own) - 0.45) * u.contrast + 0.45, 0, 1), glow = (g / 32) * u.glow * 2.6, top = smooth(0.7, 1, l) * 0.85;
+    const l = clamp((luma(own) - u.middle) * u.contrast + 0.45, 0, 1), glow = (g / 32) * u.glow * 2.6, top = smooth(0.7, 1, l) * 0.85;
     const c = [u.c0, u.c1, u.c2].map((v) => clamp(mix(v * l * 1.15, 1, top) + v * glow, 0, 1)) as Pixel;
     return blend(own, c, u.amount);
   },
@@ -612,6 +612,18 @@ const SHADE: Record<HyperEffectType, Shade> = {
   },
   "hyper-pull": (x, y, own, fetch, w, h, u) => {
     if (u.pull <= 0) return [own[0], own[1], own[2]];
+    // In local mode magnify the middle and drag alternating strips sideways.
+    // The quadratic falloff pins both position and slope at the rim.
+    if (u.focusSize > 0) {
+      const r = u.focusSize * Math.min(w, h);
+      const dx = (x + 0.5 - u.cx * w) / r, dy = (y + 0.5 - u.cy * h) / r;
+      const fall = Math.max(0, 1 - dx * dx - dy * dy);
+      if (!fall) return [own[0], own[1], own[2]];
+      const k = r * fall * fall * u.pull, dir = u.way || (u.flip ? 1 : -1);
+      const ripple = Math.sin(dy * (7 + 17 * u.streaks) + u.phase);
+      const drag = dir * u.long * (0.36 + 0.42 * u.streaks * ripple);
+      return fetch(x - k * (dx * u.bulge + drag), y - k * dy * u.bulge * 0.78).slice(0, 3) as Pixel;
+    }
     const t = u.step * 5.7, big = u.bulge * u.pull * h;
     const qx = x + (noise((x / h) * 2.2 + 40, (y / h) * 2.2 + t, u.seed + 1) - 0.5) * big * 0.42, qy = y + (noise((x / h) * 2.6 + 40, (y / h) * 2.6 + t, u.seed + 2) - 0.5) * big * 0.24, v = qy / h + 8;
     // Which rows are caught, how hard each one is, and which way it goes.
