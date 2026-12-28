@@ -23,12 +23,14 @@ Nine effects in Effects > Hyperjumper Style. Each has a Strength from 0 (the pic
 
 ## Limits
 
+- Somebody smaller than 1% of the picture counts as nobody: the finder sees small "people" in patterns.
 - When nobody is found, an effect that needs a person leaves the picture as it was and says so in its settings. Time Cathedral shows whole pictures instead.
 - The person finder takes everyone in the picture as one, and can take a nearby thing for part of a person.
+- Holes in the cut-out are closed. The space between an arm on a hip and the body looks the same to it, so that is closed too.
 - The place behind the person is filled softly from what is around it. It is not a rebuilt background.
 - Time Cathedral and Time Slits decode and search several moments for every frame, so they are slow to play. Render the preview, or export.
 - Only one effect per clip can use other moments, and not below an Echo.
 
 ## Check
 
-`packages/core/src/video/lab-effects.test.ts`, and `apps/web/e2e/lab-effects.spec.ts` for the canvas against the GPU version. A shader that does not compile falls back to the canvas version without a message, so run it after changing GLSL.
+`packages/core/src/video/lab-effects.test.ts`, `apps/web/e2e/lab-effects.spec.ts` for the canvas against the GPU version, and `apps/web/e2e/lab-effects-app.spec.ts` for the settings and an exported file against the preview. A shader that does not compile falls back to the canvas version without a message, so run it after changing GLSL.
