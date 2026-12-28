@@ -63,6 +63,20 @@ A camera move that was read off another video can be put on anything:
 - With `"keys": [{ "at": 0 }, { "at": 10, "zoom": 1.5, "turn": 20 }]` you write down where the picture is instead of how it changes. `path` also takes that list directly.
 - A clip must lie whole inside a path; cut it where the path starts and ends. A path takes the place of `position`, `scale` and `rotation` keys, and works on top of `transform`.
 
+## Light of another video
+
+For rebuilding a shot you have a reference of. `scripts/match-light.mjs` changes a finished video frame by frame until light and color lie where they do in the reference:
+
+```bash
+node scripts/match-light.mjs read reference.mp4 light.json --from 12.5 --for 3
+node scripts/match-light.mjs apply mine.mp4 light.json out.mp4 --strength 0.8 --at 0
+```
+
+- `light.json` holds numbers only: 16 x 9 tiles of color, 17 tone points for each color and four amounts of drawing from fine to rough, for every frame. No picture of the reference is kept.
+- `--at` is where in your video the reference begins, in seconds. Frames outside it stay as they are, and so does the sound.
+- `--strength` ends at 0.8. More leaves soft patches of color on large white areas. `--field`, `--tone` and `--texture` (0 to 1) turn down one of the three.
+- It copies light, not drawing. Get the picture right first, with the same things in the same places. To give any other clip a look, use the effect Match a Look (`look-match`): it measures a clip once and never pumps.
+
 ## 3D scenes
 
 Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `bent-words`, `deep-collage`, `glass-gem`, `light-tunnel`, `reality-accordion`, `frame-anatomy`, `gravity-collapse`, `impossible-room`, `memory-carousel`, `magnetic-alphabet`, `letter-flight`, `mirror-stage`.
