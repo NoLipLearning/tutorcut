@@ -11,7 +11,7 @@ export interface ClipLight { readonly low: number; readonly mid: number; readonl
 
 /** These draw the picture anew from its light: they work on the evened-out picture. */
 const REDRAWS: ReadonlySet<string> = new Set(["hyper-melt", "hyper-burn", "hyper-one-color", "hyper-light-burst", "hyper-relief", "hyper-band", "hyper-fractal", "hyper-projector",
-  "hyper-invert", "hyper-outline", "look-drawn", "look-view"]);
+  "hyper-invert", "hyper-outline", "look-drawn", "look-view", "look-heat"]);
 /** These add light to the picture: they look for it in the evened-out picture, and a dark clip stays as dark as it was. */
 const ADDS: ReadonlySet<string> = new Set(["hyper-rays", "hyper-holy-glow", "hyper-word-glow", "look-glints", "look-glow"]);
 export const LIGHT_LED: readonly string[] = [...REDRAWS, ...ADDS];

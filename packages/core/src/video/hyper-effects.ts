@@ -58,9 +58,9 @@ const SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>> = {
   "hyper-melt": spec("hyper-melt", "Melt", "Bands of color follow the light in the picture while it warps like liquid", [
     strength(), num("bands", "Bands", 0.5, 12, 0.1, 1.8), num("speed", "Slide speed", 0, 5, 0.05, 0.8), num("warp", "Warp", 0, 400, 1, 70, "px"),
     num("ink", "Ink", 0, 100, 1, 0, "%"), num("inkIn", "Ink arrives over", 0, 5, 0.05, 0, "s", false), num("level", "Ink level", 0, 100, 1, 45, "%"),
-    num("smooth", "Smoothness", 0, 10, 0.1, 3, "%"), toggle("whites", "Keep whites", true), num("holes", "Black holes", 0, 100, 1, 0, "%"), num("shade", "Picture shading", 0, 100, 1, 0, "%"), num("gray", "Stays gray", 0, 100, 1, 0, "%"), palette, ...seeded]),
+    num("smooth", "Smoothness", 0, 10, 0.1, 3, "%"), toggle("whites", "Keep whites", true), num("holes", "Black holes", 0, 100, 1, 0, "%"), num("shade", "Picture shading", 0, 100, 1, 0, "%"), num("gray", "Stays gray", 0, 100, 1, 0, "%"), num("edge", "Edge softness", 0, 100, 1, 0, "%"), num("turn", "Turn colors", -360, 360, 1, 0, "°/s"), palette, ...seeded]),
   "hyper-burn": spec("hyper-burn", "Two-Tone Burn", "Squeezes the picture into two hot colors and white", [
-    strength(), num("contrast", "Contrast", 0, 100, 1, 75, "%"), ...advanced(num("middle", "Middle gray", 0, 100, 1, 42, "%")), ...rgb("dark", "Dark", [150, 0, 0]), ...rgb("light", "Light", [255, 120, 0])]),
+    strength(), num("contrast", "Contrast", 0, 100, 1, 75, "%"), num("fine", "Fine detail", 0, 100, 1, 0, "%"), num("grain", "Grain in the bright parts", 0, 100, 1, 0, "%"), ...advanced(num("middle", "Middle gray", 0, 100, 1, 42, "%"), ...seeded), ...rgb("dark", "Dark", [150, 0, 0]), ...rgb("light", "Light", [255, 120, 0])]),
   "hyper-one-color": spec("hyper-one-color", "One-Color World", "The whole shot in one color, with glowing brights", [
     strength(), num("glow", "Glow", 0, 100, 1, 60, "%"), num("contrast", "Contrast", 0, 100, 1, 45, "%"), ...advanced(num("middle", "Middle gray", 0, 100, 1, 45, "%")), ...rgb("tint", "Color", [255, 40, 130])]),
   "hyper-blocks": spec("hyper-blocks", "Signal Blocks", "Strips of touching color blocks and thin broken lines across a clean picture", [
@@ -102,9 +102,9 @@ const SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>> = {
   "hyper-outline": spec("hyper-outline", "Neon Outline", "Draws thick white outlines with a colored glow, or lets short electric lines race around the person", [
     strength(), choice("mode", "Kind", [["steady", "Whole outline"], ["runner", "Electric: racing"], ["ignition", "Electric: igniting"], ["impact", "Electric: impact"], ["heartbeat", "Electric: heartbeat"], ["reverse", "Electric: gathering"]]),
     ...onlyWhen("mode", ["steady", undefined], num("width", "Line width", 1, 40, 0.5, 7, "px")), ...onlyWhen("mode", ELECTRIC_MODES, num("lines", "Lines", 1, 100, 1, 12), num("lineLength", "Line length", 2, 400, 1, 65, "px"), num("travel", "Travel speed", -2000, 2000, 10, 380, "px/s")),
-    num("glow", "Glow size", 0, 200, 1, 55, "px"), ...onlyWhen("mode", ["steady", undefined], num("level", "Edge level", 1, 100, 1, 22, "%")), num("keep", "Picture", 0, 100, 1, 35, "%"), ...onlyWhen("mode", ["steady", undefined], num("fill", "Fill", 0, 100, 1, 50, "%"), num("rings", "Rings", 0, 100, 1, 0, "%")), ...rgb("tint", "Color", [255, 40, 160]),
+    num("glow", "Glow size", 0, 200, 1, 55, "px"), ...onlyWhen("mode", ["steady", undefined], num("level", "Edge level", 1, 100, 1, 22, "%")), num("keep", "Picture", 0, 100, 1, 35, "%"), ...onlyWhen("mode", ["steady", undefined], num("fill", "Fill", 0, 100, 1, 50, "%"), num("rings", "Rings", 0, 100, 1, 0, "%"), num("broken", "Broken", 0, 100, 1, 0, "%"), rate(12, "Breaks anew per second")), ...rgb("tint", "Color", [255, 40, 160]),
     ...onlyWhen("mode", ELECTRIC_MODES, ...rgb("other", "Second color", [0, 239, 255]), ...advanced(num("power", "Glow power", 0, 500, 5, 180, "%"), num("thick", "Line thickness", 0.5, 25, 0.5, 3, "px"), num("jitter", "Electrical jitter", 0, 20, 0.1, 2, "px"), num("sparks", "Sparks", 0, 200, 1, 15), num("offset", "Distance from the edge", -50, 50, 0.5, 2, "px"), num("life", "Line lifetime", 0.02, 3, 0.01, 0.22, "s"), num("from", "Starting point", 0, 100, 1, 0, "%"),
-      choice("direction", "Direction", [["mixed", "Both ways"], ["cw", "Clockwise"], ["ccw", "Counterclockwise"]]), ...seeded))]),
+      choice("direction", "Direction", [["mixed", "Both ways"], ["cw", "Clockwise"], ["ccw", "Counterclockwise"]]))), ...advanced(...seeded)]),
   "hyper-quick": spec("hyper-quick", "Quick Changes", "A burst of strong looks, a new one every few frames, then a rest on the plain picture", [
     strength(), rate(10), num("burst", "Burst length", 0.2, 10, 0.1, 1, "s"), num("rest", "Rest length", 0, 10, 0.1, 1, "s"), toggle("softer", "Softer, no hard flashes", false), ...seeded]),
   "hyper-pull": spec("hyper-pull", "Liquid Pull", "Drags the inside of a face or a picture sideways in long wet streaks, in bursts", [
@@ -134,9 +134,12 @@ export const HYPER_PRESETS: readonly { readonly id: string; readonly type: Hyper
   { id: "hyper-stretch-color", type: "hyper-stretch", label: "Stretch Melt Color", description: "Stretch Melt with a new color map every few frames", params: { color: 100, bend: 30 } },
   { id: "hyper-stretch-rays", type: "hyper-stretch", label: "Stretch Melt Rays", description: "Colored streaks run out from one point while the middle stays sharp", params: { color: 100, bend: 12, shape: "rays", edge: 34 } },
   { id: "hyper-melt-false", type: "hyper-melt", label: "False Color Map", description: "Loud colors drawn only by the light and dark of the picture, with some of it left gray", params: { warp: 0, speed: 0, smooth: 0.6, bands: 2.2, gray: 35, whites: false, shade: 25 } },
+  { id: "hyper-melt-turning", type: "hyper-melt", label: "Turning Colors", description: "False colors with soft borders that move around the color wheel", params: { warp: 25, speed: 0.15, smooth: 0.8, bands: 1.6, edge: 75, turn: 90 } },
   { id: "hyper-melt-holes", type: "hyper-melt", label: "Black Hole Melt", description: "Melt with parts of the bands cut out to pure black", params: { holes: 60, bands: 2.4, palette: "candy" } },
   { id: "hyper-neon-glow", type: "hyper-holy-glow", label: "Neon Glow", description: "A wide, strong glow in the picture's own colors", params: { amount: 100, rays: 0, size: 70, level: 8 } },
   { id: "hyper-neon-rings", type: "hyper-outline", label: "Neon Rings", description: "A neon outline with fine red and purple lines spreading from it, for one or two frames", params: { rings: 85, fill: 60, glow: 40 } },
+  { id: "hyper-neon-broken", type: "hyper-outline", label: "Broken Neon", description: "The outline is eaten away in small blocks, different ones every few frames", params: { broken: 45, fill: 25, glow: 70 } },
+  { id: "hyper-burn-plasma", type: "hyper-burn", label: "Plasma", description: "Two hot colors that keep every crack and thread of the picture, with grain in the bright parts", params: { contrast: 55, fine: 70, grain: 35 } },
   { id: "hyper-neon-lines", type: "hyper-rays", label: "Neon Lines", description: "Clusters of sharp neon lines and small boxes behind the person", params: { mode: "lines", onlyOn: "background" } },
   { id: "hyper-pull-face", type: "hyper-pull", label: "Face Stretch", description: "A person's face slides and stretches sideways, a new way every few frames", params: { long: 45, bulge: 70, often: 85, rate: 12, onlyOn: "subject" } },
   { id: "hyper-pull-head", type: "hyper-pull", label: "Head Pull", description: "Only the head is dragged into ragged wet streaks, and the rest of the shot stays still", params: { long: 76, streaks: 65, bulge: 90, often: 85, rate: 12, focusSize: 34 } },
@@ -208,6 +211,9 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
   return isLightLed(type) ? { ...own, ...lightUniforms(type, p, amount) } : own;
 }
 
+/** A turn around the color wheel that keeps how light a color is. */
+const hueTurn = (degrees: number) => { const a = ((degrees % 360) * Math.PI) / 180; return { hueCos: Math.cos(a), hueSin: Math.sin(a) }; };
+
 function ownUniforms(type: HyperEffectType, p: ResolvedProParams, amount: number): HyperUniforms {
   const pct = (key: string) => n(p, key) / 100;
   const rad = (key: string) => (n(p, key) * Math.PI) / 180;
@@ -218,9 +224,9 @@ function ownUniforms(type: HyperEffectType, p: ResolvedProParams, amount: number
       return { amount, bands: n(p, "bands"), slide: (timeOf(p) * n(p, "speed")) % 1, flow: timeOf(p) % 4096, warp: n(p, "warp"), level: pct("level"), seed: seedOf(p),
         // In eighths, so the ink cuts from one picture to the next and never glides.
         ink: Math.ceil(amount * pct("ink") * (n(p, "inkIn") > 0 ? Math.min(1, timeOf(p) / n(p, "inkIn")) : 1) * 8 - 1e-6) / 8,
-        smooth: pct("smooth"), whites: p.whites === false ? 0 : 1, holes: pct("holes"), shade: pct("shade"), gray: pct("gray"), ...paletteUniforms(p) };
+        smooth: pct("smooth"), whites: p.whites === false ? 0 : 1, holes: pct("holes"), shade: pct("shade"), gray: pct("gray"), edge: pct("edge"), ...hueTurn(timeOf(p) * n(p, "turn")), ...paletteUniforms(p) };
     case "hyper-burn":
-      return { amount, middle: pct("middle"), contrast: 1 + pct("contrast") * 5, ...colorOf(p, "dark", "a"), ...colorOf(p, "light", "b") };
+      return { amount, middle: pct("middle"), contrast: 1 + pct("contrast") * 5, fine: pct("fine"), grain: pct("grain"), frame: frameOf(p) % 4096, seed: seedOf(p), ...colorOf(p, "dark", "a"), ...colorOf(p, "light", "b") };
     case "hyper-one-color":
       return { amount, glow: pct("glow"), middle: pct("middle"), contrast: 1 + pct("contrast") * 2, ...colorOf(p, "tint", "c") };
     case "hyper-blocks":
@@ -278,7 +284,7 @@ function ownUniforms(type: HyperEffectType, p: ResolvedProParams, amount: number
       return { cx: pct("centerX"), cy: pct("centerY"), focusSize: pct("focusSize"), flip: hash(seedOf(p), step, 92) > 0.5 ? 1 : 0, pull: (step === 0 ? pct("often") > 0 : hash(seedOf(p), step, 91) < pct("often")) ? amount * mix(0.6, 1, eased) : 0, long: pct("long"), streaks: pct("streaks"), bulge: pct("bulge"), way: p.way === "right" ? 1 : p.way === "left" ? -1 : 0, step, seed: seedOf(p) };
     }
     case "hyper-outline":
-      return { amount, width: n(p, "width"), glow: n(p, "glow"), level: pct("level"), keep: pct("keep"), fill: pct("fill"), rings: pct("rings"), ...colorOf(p, "tint", "c") };
+      return { amount, width: n(p, "width"), glow: n(p, "glow"), level: pct("level"), keep: pct("keep"), fill: pct("fill"), rings: pct("rings"), broken: pct("broken"), step: stepOf(p) % 4096, seed: seedOf(p), ...colorOf(p, "tint", "c") };
     case "spot-hide":
       return { amount, cx: pct("centerX"), cy: pct("centerY"), hw: pct("width") / 2, hh: pct("height") / 2, box: p.shape === "box" ? 1 : 0, edge: pct("edge") * 0.5 + 0.004,
         style: p.style === "solid" ? 2 : p.style === "pixels" ? 1 : 0, size: pct("size"), ...colorOf(p, "tint", "c") };
@@ -361,17 +367,21 @@ const SHADE: Record<HyperEffectType, Shade> = {
     const k = u.warp * u.amount * 1.6, qx = x + wx * k, qy = y + wy * k, c = fetch(qx, qy), sharp = softLuma(fetch, qx, qy, h * 0.003);
     const l = u.smooth > 0 ? disc(fetch, qx, qy, h * u.smooth * 1.5, 0, h * u.smooth * 0.25)[0] * 0.8 + sharp * 0.2 : sharp;
     // Six pure colors a turn, each held flat, so the lines crowd together only where the light changes.
-    const phase = l * u.bands - u.slide, six = phase * 6, part = fract(six), held = (Math.floor(six) + smooth(0.2, 0.8, part)) / 6;
+    const phase = l * u.bands - u.slide, six = phase * 6, part = fract(six), lo = mix(0.42, 0, u.edge), hi = 1 - lo, held = (Math.floor(six) + smooth(mix(0.2, 0, u.edge), mix(0.8, 1, u.edge), part)) / 6;
     const v = mix(1, 0.3 + 0.8 * Math.sqrt(clamp(l, 0, 1)), u.shade);
     let col = ramp(held, u);
     if (u.flat > 0) {
       // Flat islands with a thin violet line around each.
-      const colors = FLAT[u.flat - 1], k = Math.floor(six) + 12, edge = 1 - smooth(0.03, 0.1, Math.abs(part - 0.5));
-      col = blend(blend(colors[((k % 6) + 6) % 6], colors[(((k + 1) % 6) + 6) % 6], smooth(0.42, 0.58, part)), u.flat > 1.5 ? [0.1, 0.35, 0.3] : [0.45, 0.1, 0.85], edge * 0.9);
+      const colors = FLAT[u.flat - 1], k = Math.floor(six) + 12, edge = (1 - smooth(0.03, 0.1, Math.abs(part - 0.5))) * (1 - u.edge);
+      col = blend(blend(colors[((k % 6) + 6) % 6], colors[(((k + 1) % 6) + 6) % 6], smooth(lo, hi, part)), u.flat > 1.5 ? [0.1, 0.35, 0.3] : [0.45, 0.1, 0.85], edge * 0.9);
+    }
+    if (u.hueCos < 1) {
+      const mid = (col[0] + col[1] + col[2]) / 3 * (1 - u.hueCos), k = u.hueSin / Math.sqrt(3), [r, g, b] = col;
+      col = [clamp(r * u.hueCos + (b - g) * k + mid, 0, 1), clamp(g * u.hueCos + (r - b) * k + mid, 0, 1), clamp(b * u.hueCos + (g - r) * k + mid, 0, 1)];
     }
     if (u.gray > 0) {
       const at = Math.floor(six), from = grayBand(at, u.gray), to = grayBand(at + 1, u.gray), g = clamp(l * 1.1, 0, 1);
-      col = blend(col, [g, g, g], mix(from, to, smooth(0.42, 0.58, part)));
+      col = blend(col, [g, g, g], mix(from, to, smooth(lo, hi, part)));
     }
     const hole = fract(l * u.bands * 0.6) < u.holes * 0.6 ? 0 : 1, white = u.whites * Math.max(smooth(0.8, 0.9, sharp), smooth(0.68, 0.92, l) * 0.8);
     const out = blend(u.warp > 0 ? c : own, [0, 1, 2].map((i) => clamp(mix(col[i] * v * hole, 1, Math.max(white, u.whites * 0.45 * smooth(0.5, 0.85, l))), 0, 1)), u.amount);
@@ -385,11 +395,17 @@ const SHADE: Record<HyperEffectType, Shade> = {
     const shape = mix(l, 0.5 + 0.5 * Math.sin(TAU * phase), 0.3) - u.level, ink = mix(Math.max(specks * 2, lines * 4), shape * 2, u.ink * u.ink) > 0 ? 1 : 0;
     return [ink, ink, ink];
   },
-  "hyper-burn": (_x, _y, own, _f, _w, _h, u) => {
+  "hyper-burn": (x, y, own, fetch, _w, h, u) => {
     const l = clamp((luma(own) - u.middle) * u.contrast + 0.42, 0, 1);
     const a: Pixel = [u.a0, u.a1, u.a2], b: Pixel = [u.b0, u.b1, u.b2];
     const c = l < 0.5 ? blend([a[0] * 0.25, a[1] * 0.25, a[2] * 0.25], b, smooth(0, 0.5, l) * 0.999) : blend(b, [1, 1, 1], smooth(0.62, 0.95, l));
     const d = l < 0.5 ? blend(c, a, 1 - Math.abs(l - 0.25) * 4) : c;
+    if (u.fine > 0 || u.grain > 0) {
+      // The cracks and threads the two colors swallowed, laid back on top.
+      const at = luma(own), lost = u.fine > 0 ? ((at - softLuma(fetch, x, y, h * 0.0025)) * 2.4 + (at - softLuma(fetch, x, y, h * 0.007)) * 1.6) * u.fine : 0;
+      const add = clamp(lost, -0.75, 0.75) + (hash(x, y, u.seed + u.frame) - 0.5) * u.grain * 0.55 * smooth(0.3, 0.7, l);
+      for (let k = 0; k < 3; k++) d[k] = clamp(d[k] * (1 + Math.min(0, add)) + Math.max(0, add) * mix(b[k], 1, 0.5), 0, 1);
+    }
     return blend(own, d, u.amount);
   },
   "hyper-one-color": (x, y, own, fetch, _w, h, u) => {
@@ -671,8 +687,7 @@ const SHADE: Record<HyperEffectType, Shade> = {
     return own.slice(0, 3).map((c) => mix(clamp(c * gain, 0, 1), (c * gain) / (1 + c * Math.max(0, gain - 1)), roll)) as unknown as Pixel;
   },
   "hyper-outline": (x, y, own, fetch, w, h, u) => {
-    const line = smooth(u.level * 0.6, u.level, disc(fetch, x, y, u.width)[3] * 2);
-    let halo = 0;
+    let line = smooth(u.level * 0.6, u.level, disc(fetch, x, y, u.width)[3] * 2), halo = 0;
     if (u.glow > 0) {
       // How mixed light and dark are around the point, near ones counting most: it fades to nothing by itself.
       let sum = 0, sq = 0, all = 0;
@@ -682,6 +697,11 @@ const SHADE: Record<HyperEffectType, Shade> = {
         sum += l * k; sq += l * l * k; all += k;
       }
       sum /= all; halo = 1 - Math.exp((-Math.max(0, sq / all - sum * sum) / (u.level * u.level)) * 0.9);
+    }
+    if (u.broken > 0) {
+      // Eaten away in small blocks that come in patches, so whole stretches go and others stay.
+      const bx = Math.floor(x / (h * 0.022)), by = Math.floor(y / (h * 0.011)), salt = u.seed + u.step * 13, left = noise(bx / 5, by / 7, salt) * 0.65 + hash(bx, by, salt + 1) * 0.35 < 0.12 + u.broken * 0.75 ? 0 : 1;
+      line *= left; halo *= mix(0.45, 1, left);
     }
     const l = softLuma(fetch, x, y, 1), white = Math.max(line, Math.min(1, u.fill * 2) * smooth(0.55, 0.72, l)), body = smooth(0.2, 0.55, l) * 0.9;
     const c = [u.c0, u.c1, u.c2].map((v, i) => clamp(mix(mix(own[i] * u.keep, v * body, Math.min(1, u.fill * 1.5)) + v * halo, 1, white), 0, 1));
@@ -727,7 +747,7 @@ const SHADE: Record<HyperEffectType, Shade> = {
 };
 
 /** Effects that add light. On a clip with a see-through background the light also shows beside the picture, over the track below. */
-const ADDS_LIGHT: ReadonlySet<string> = new Set<HyperEffectType>(["hyper-outline", "hyper-threads", "hyper-word-glow", "look-glints", "look-glow", "look-lightning"]);
+const ADDS_LIGHT: ReadonlySet<string> = new Set<HyperEffectType>(["hyper-outline", "hyper-threads", "hyper-word-glow", "look-glints", "look-glow", "look-lightning", "look-bars", "look-blocks", "look-line"]);
 const MOVES: ReadonlySet<string> = new Set(LOOK_MOVES);
 /** Effects that move the see-through parts along with the picture. */
 export const hyperMovesAlpha = (type: string): boolean => MOVES.has(type);

@@ -1,6 +1,6 @@
 # Light, film, camera and repair effects
 
-Nineteen effects in the Effects list, with 46 ready-made versions beside them. They work on video, pictures, titles, shapes and adjustment layers.
+Twenty-four effects in the Effects list, with 61 ready-made versions beside them. They work on video, pictures, titles, shapes and adjustment layers.
 
 | Group | Effect | What it does |
 | --- | --- | --- |
