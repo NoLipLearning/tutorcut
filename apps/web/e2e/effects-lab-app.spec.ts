@@ -61,11 +61,11 @@ test("an exported file shows what the preview shows, on and off the beat", async
   ];
   await page.evaluate(({ cases, long }) => {
     const { project: store, core } = (window as any).__openreelE2E, { project } = store.getState();
-    store.setState({ project: { ...project, timeline: { ...project.timeline, duration: cases.length * long, beatMarkers: cases.map((_, i) => ({ time: i * long + 0.3, strength: 1, index: i, isDownbeat: i % 4 === 0 })),
+    store.getState().loadProject({ ...project, timeline: { ...project.timeline, duration: cases.length * long, beatMarkers: cases.map((_, i) => ({ time: i * long + 0.3, strength: 1, index: i, isDownbeat: i % 4 === 0 })),
       tracks: project.timeline.tracks.map((track: any) => track.clips.length === 0 ? track : { ...track, clips: cases.map(([, type, params], i) => ({
         ...track.clips[0], id: `piece-${i}`, startTime: i * long, duration: long, inPoint: 0.2, outPoint: 0.2 + long,
         effects: [{ id: `fx-${i}`, type, enabled: true, params: { ...core.proEffects.PRO_EFFECT_DEFAULTS[type], ...params } }],
-      })) }) } } });
+      })) }) } });
   }, { cases, long: LONG });
   const frames = cases.map((_, i) => Math.round((i * LONG + 0.4) * 30)), shown: number[][] = [];
   for (const [i, frame] of frames.entries()) {

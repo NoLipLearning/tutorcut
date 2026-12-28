@@ -348,6 +348,7 @@ export type EffectAction =
         clipId: string;
         effectId: string;
         params: Record<string, unknown>;
+        replace?: boolean;
       };
     }
   | {

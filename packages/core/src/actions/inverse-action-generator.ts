@@ -656,6 +656,7 @@ export class InverseActionGenerator {
         return this.createInverseAction(action, "effect/update", {
           clipId: action.params.clipId,
           effectId: action.params.effectId,
+          replace: true,
           params: { ...effect.params },
         });
       }

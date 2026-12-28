@@ -796,7 +796,7 @@ export function registerSmoothKeyframeRefresh(refresh: SmoothKeyframeRefresh): v
 const hasSmoothSide = (key: Keyframe): boolean => key.interpolationIn !== undefined || key.interpolationOut !== undefined;
 
 export const useProjectStore = create<ProjectState>()(
-  subscribeWithSelector((set, get) => {
+  subscribeWithSelector((set, get, api) => {
     const actionHistory = new ActionHistory();
     const actionExecutor = new LazyActionExecutor(actionHistory);
 
@@ -938,6 +938,23 @@ export const useProjectStore = create<ProjectState>()(
         syncClipEffectsBridge(nextProject, clipId, effectsClipIndex);
       }
     };
+
+    // The preview draws effects from the bridge. However a clip arrives (duplicated, pasted, an edit by a tool), its
+    // effects have to be there before the first frame, or the copy looks plain until something is changed.
+    // Actions change the timeline of the project object in place, so what was there before is remembered here.
+    let seenTracks: readonly Track[] = [];
+    let seenClips = new Set<string>();
+    api.subscribe(({ project }) => {
+      const tracks = project.timeline.tracks;
+      if (tracks === seenTracks) return;
+      seenTracks = tracks;
+      const clips = new Set<string>();
+      for (const track of tracks) for (const clip of track.clips) {
+        clips.add(clip.id);
+        if (!seenClips.has(clip.id) && (clip.effects?.length || clip.colorGrading)) syncClipEffectsBridge(project, clip.id);
+      }
+      seenClips = clips;
+    });
 
     const syncTrackTransitionsBridge = (
       project: Project,
