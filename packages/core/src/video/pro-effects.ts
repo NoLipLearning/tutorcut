@@ -43,6 +43,17 @@ import {
 } from "./hyper-effects";
 import { applyDepthEffect, DEPTH_EFFECT_SPECS, DEPTH_EFFECT_TYPES, DEPTH_EFFECTS_WRITING_ALPHA, DEPTH_TIME_DRIVEN, depthEffectUniforms, isDepthEffectType, isDepthNeutral } from "./depth-effects";
 import {
+  applyLabEffect,
+  isLabEffectType,
+  isLabNeutral,
+  LAB_EFFECT_SPECS,
+  LAB_EFFECT_TYPES,
+  LAB_EFFECTS_WRITING_ALPHA,
+  LAB_TIME_DRIVEN,
+  labGpuUniforms,
+  type LabSheet,
+} from "./lab-effects";
+import {
   CREATIVE_EFFECTS_WRITING_ALPHA,
   CREATIVE_PRO_EFFECT_SPECS,
   CREATIVE_PRO_EFFECT_TYPES,
@@ -114,6 +125,7 @@ export const PRO_EFFECT_TYPES = [
   ...VR_IMAGE_EFFECT_TYPES,
   ...HYPER_EFFECT_TYPES,
   ...DEPTH_EFFECT_TYPES,
+  ...LAB_EFFECT_TYPES,
 ] as const;
 
 export type ProEffectType = (typeof PRO_EFFECT_TYPES)[number];
@@ -131,6 +143,7 @@ export const PRO_EFFECTS_WRITING_ALPHA: readonly ProEffectType[] = [
   "skew",
   "hyper-cutout",
   ...DEPTH_EFFECTS_WRITING_ALPHA,
+  ...LAB_EFFECTS_WRITING_ALPHA,
   ...EXTRA_EFFECTS_WRITING_ALPHA,
   ...REPAIR_EFFECTS_WRITING_ALPHA,
   ...CREATIVE_EFFECTS_WRITING_ALPHA,
@@ -220,6 +233,7 @@ export const PRO_EFFECT_SPECS: Readonly<Record<ProEffectType, ProEffectSpec>> = 
   ...VR_IMAGE_EFFECT_SPECS,
   ...HYPER_EFFECT_SPECS,
   ...DEPTH_EFFECT_SPECS,
+  ...LAB_EFFECT_SPECS,
   mosaic: {
     type: "mosaic",
     label: "Mosaic",
@@ -710,6 +724,7 @@ export function isProEffectNeutral(
   if (isExtraProEffectType(type)) return isExtraNeutral(type, p);
   if (isHyperEffectType(type)) return isHyperNeutral(p);
   if (isDepthEffectType(type)) return isDepthNeutral(p);
+  if (isLabEffectType(type)) return isLabNeutral(p);
   if (isRepairProEffectType(type)) return isRepairNeutral(type, p);
   if (isCreativeProEffectType(type)) return isCreativeNeutral(type, p);
   if (isTemporalEffectType(type)) return isTemporalNeutral(type, p);
@@ -1515,6 +1530,7 @@ export function applyProEffect(
   data: Uint8ClampedArray,
   width: number,
   height: number,
+  sheet?: LabSheet | null,
 ): boolean {
   if (!isProEffectType(type)) return false;
   if (type === "hyper-quick") {
@@ -1528,6 +1544,10 @@ export function applyProEffect(
   }
   if (isDepthEffectType(type)) {
     applyDepthEffect(type, p, data, width, height);
+    return true;
+  }
+  if (isLabEffectType(type)) {
+    applyLabEffect(type, p, params, data, width, height, sheet);
     return true;
   }
   if (isExtraProEffectType(type)) {
@@ -1684,11 +1704,13 @@ export function proEffectGpuUniforms(
   type: ProEffectType,
   rawParams: Readonly<Record<string, unknown>>,
   height: number,
+  sheet?: LabSheet | null,
 ): Record<string, number> {
   const p = resolveProEffectParams(type, rawParams);
   if (isExtraProEffectType(type)) return extraProEffectGpuUniforms(type, p);
   if (isHyperEffectType(type)) return hyperEffectUniforms(type, p);
   if (isDepthEffectType(type)) return depthEffectUniforms(type, p);
+  if (isLabEffectType(type)) return labGpuUniforms(type, p, rawParams, sheet?.uniforms);
   if (isRepairProEffectType(type)) return repairProEffectGpuUniforms(type, p, rawParams);
   if (isCreativeProEffectType(type)) return creativeProEffectGpuUniforms(type, p);
   if (isTemporalEffectType(type)) return {};
@@ -1805,7 +1827,7 @@ export function proEffectGpuUniforms(
 /* Clip-local time                                                             */
 /* -------------------------------------------------------------------------- */
 
-const TIME_DRIVEN_PRO_EFFECTS: readonly string[] = ["vhs-glitch", ...EXTRA_TIME_DRIVEN, ...VR_IMAGE_TIME_DRIVEN, ...HYPER_TIME_DRIVEN, ...DEPTH_TIME_DRIVEN];
+const TIME_DRIVEN_PRO_EFFECTS: readonly string[] = ["vhs-glitch", ...EXTRA_TIME_DRIVEN, ...VR_IMAGE_TIME_DRIVEN, ...HYPER_TIME_DRIVEN, ...DEPTH_TIME_DRIVEN, ...LAB_TIME_DRIVEN];
 
 /** True for effects whose output depends on playback time. */
 export function isTimeVaryingProEffect(effect: {

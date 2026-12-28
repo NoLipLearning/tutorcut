@@ -119,7 +119,7 @@ describe("premiere-parity agent tools: registration", () => {
       ...premiere.scopes.tools,
     ];
     for (const name of listed) expect(getTool(name), name).toBeDefined();
-    expect(proEffects).toHaveLength(83);
+    expect(proEffects).toHaveLength(97);
     expect(proEffects.map((e) => e.type)).toContain("halftone");
   });
 
@@ -497,7 +497,7 @@ describe("pro effects through add_video_effect", () => {
     expect(all.ok).toBe(true);
     const list = all.data as Array<{ type: string; params: Array<{ key: string; default: unknown; neutral: unknown }> }>;
     expect(list.map((e) => e.type).sort()).toEqual([...PRO_EFFECT_TYPES].sort());
-    expect(list).toHaveLength(83);
+    expect(list).toHaveLength(97);
     for (const effect of list) {
       expect(effect.params.length).toBeGreaterThan(0);
       for (const p of effect.params) expect(p).toHaveProperty("neutral");

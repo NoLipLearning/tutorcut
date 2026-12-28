@@ -150,8 +150,8 @@ export default defineConfig({
           if (isDesktop && /\/(?:packages\/core\/src\/(?:motion\/motion-three-renderer|motion\/motion-stage-renderer|video\/overlay-three-renderer)|apps\/web\/src\/components\/editor\/preview\/threejs-layer-renderer)\.ts$/.test(id)) return "three-renderers";
           // The built-in effects are drawn only by the lazy engines. A chunk of their own keeps them out of the
           // timeline helpers, which the start screen loads.
-          if (/\/packages\/core\/src\/video\/(?:pro-effects|pro-effects-extra|hyper-effects)\.ts$/.test(id)) return "effects";
-          if (id.endsWith("/packages/core/src/video/effect-pixel-scale.ts")) return "effect-pixels";
+          if (/\/packages\/core\/src\/video\/(?:pro-effects|pro-effects-extra|hyper-effects|lab-effects|lab-sound)\.ts$/.test(id)) return "effects";
+          if (/\/packages\/core\/src\/video\/(?:effect-pixel-scale|lab-types)\.ts$/.test(id)) return "effect-pixels";
           // Shared by the scene cards, the inspector and the lazy scene renderer: without a chunk of its own it is
           // placed with that renderer, and the start screen loads three.js for it.
           if (isDesktop && id.endsWith("/packages/core/src/motion/motion-stage.ts")) return "motion-stage";

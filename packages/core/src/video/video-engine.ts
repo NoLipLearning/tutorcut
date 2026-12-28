@@ -145,6 +145,8 @@ import { keyframeEngine } from "./keyframe-engine";
 import { samplePositionPath } from "../animation/spatial-path";
 import { framePixelScale, scaleEffectPixels } from "./effect-pixel-scale";
 import { getAnimatedVideoEffects, isRenderableVideoEffect } from "./animated-video-effects";
+import { labMoments } from "./lab-effects";
+import { findLabMomentEffect } from "./lab-types";
 import { createBurnInSource, drawBurnIn, timecodeBurnInOverlay, withBurnInText, type BurnInSource, type TimecodeBurnInSettings } from "./burn-in";
 import { getAnimatedColorGrading } from "./animated-color-grading";
 import { getBackgroundRemovalEngine } from "../ai/background-removal-engine";
@@ -3596,6 +3598,9 @@ export class VideoEngine {
       );
     }
 
+    const moments = temporal ? findLabMomentEffect(enabledEffects) : -1;
+    if (moments >= 0 && temporal) return this.applyLabStack(clipId, image, sourceImage, enabledEffects, moments, temporal, width, height);
+
     const deflicker = temporal ? findActiveDeflicker(enabledEffects) : null;
     if (deflicker && temporal) {
       return this.applyDeflickerStack(
@@ -3667,7 +3672,7 @@ export class VideoEngine {
   ): Promise<ImageBitmap | null> {
     if (!this.gpuGradeEnabled) return null;
     const enabledEffects = effects.filter((effect) => effect.enabled);
-    if (temporal && (findActiveEcho(enabledEffects) || findActiveDeflicker(enabledEffects))) return null;
+    if (temporal && (findActiveEcho(enabledEffects) || findActiveDeflicker(enabledEffects) || findLabMomentEffect(enabledEffects) >= 0)) return null;
     const grading = colorGrading ? this.normalizeClipColorGrading(colorGrading) : undefined;
     if (enabledEffects.length === 0 && (!grading || isNeutralColorGrading(grading))) return null;
     void clipId;
@@ -3908,6 +3913,39 @@ export class VideoEngine {
   private posterizedLocalTime(clip: Clip, localTime: number): number {
     if (!clipHasTemporalEffects(clip)) return localTime;
     return posterizedClipTime(this.getAnimatedEffects(clip, localTime), localTime);
+  }
+
+  /**
+   * Runs an effect stack with an effect that shows other moments of the clip (Time Cathedral, Time Slits, Shadow
+   * Rebellion). Like Echo: every other moment is decoded at its own clip-local time and gets the effects above it.
+   */
+  private async applyLabStack(
+    clipId: string,
+    image: ImageBitmap,
+    sourceImage: ImageBitmap,
+    enabledEffects: Effect[],
+    index: number,
+    temporal: TemporalClipContext,
+    width: number,
+    height: number,
+  ): Promise<ImageBitmap> {
+    const effect = enabledEffects[index], above = enabledEffects.slice(0, index).filter((e) => !isTemporalEffectType(e.type)), below = enabledEffects.slice(index + 1);
+    let current = above.length > 0 ? await this.applyClipEffects(clipId, image, sourceImage, above, width, height) : image;
+    const moments: { frame: ImageBitmap; owned: boolean }[] = [];
+    try {
+      for (const time of labMoments(effect.type, effect.params, temporal.localTime, temporal.clip.duration)) {
+        const frame = await this.decodeEchoFrame(temporal, effect.id, time, width, height);
+        if (!frame && this.exportMode) throw new Error(`Frame at ${time.toFixed(3)}s of clip ${clipId} could not be decoded for ${effect.type}`);
+        // A moment that is not there yet while editing shows the current one.
+        moments.push(frame ?? { frame: current, owned: false });
+      }
+      const engine = await this.ensureEffectsEngine(width, height);
+      const drawn = await engine.applyEffects(current, this.effectsForFrame([effect], current), { labMoments: moments.map((moment) => moment.frame) });
+      current = this.adoptProcessedBitmap(current, sourceImage, drawn.image);
+    } finally {
+      for (const moment of moments) if (moment.owned) this.closeBitmap(moment.frame);
+    }
+    return below.length > 0 ? this.applyClipEffects(clipId, current, sourceImage, below, width, height, temporal) : current;
   }
 
   /**

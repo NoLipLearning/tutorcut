@@ -21,6 +21,7 @@ import { EXTRA_GLSL, EXTRA_UNIFORMS } from "./pro-effect-shaders-extra";
 import { CREATIVE_GLSL, CREATIVE_UNIFORMS } from "./pro-effect-shaders-creative";
 import { HYPER_GLSL, HYPER_UNIFORMS } from "./hyper-effect-shaders";
 import { DEPTH_GLSL, DEPTH_UNIFORMS } from "./depth-effect-shaders";
+import { LAB_GLSL, LAB_UNIFORMS } from "./lab-effect-shaders";
 import { REPAIR_GLSL, REPAIR_UNIFORMS } from "./pro-effect-shaders-repair";
 import type { VrProEffectType } from "./vr-effect-specs";
 import type { VrImageEffectType } from "./vr-image-effect-specs";
@@ -541,6 +542,7 @@ const GLSL: Readonly<Record<BuiltinProEffectType, string>> = {
   ...EXTRA_GLSL,
   ...HYPER_GLSL,
   ...DEPTH_GLSL,
+  ...LAB_GLSL,
   ...REPAIR_GLSL,
   ...CREATIVE_GLSL,
 };
@@ -569,6 +571,7 @@ const UNIFORMS: Readonly<Record<BuiltinProEffectType, readonly string[]>> = {
   ...EXTRA_UNIFORMS,
   ...HYPER_UNIFORMS,
   ...DEPTH_UNIFORMS,
+  ...LAB_UNIFORMS,
   ...REPAIR_UNIFORMS,
   ...CREATIVE_UNIFORMS,
 };

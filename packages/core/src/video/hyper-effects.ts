@@ -697,5 +697,5 @@ export function applyHyperEffect(type: HyperEffectType, p: ResolvedProParams, da
   }
 }
 
-/** The settings and sums other effect files build with. One name, so the package does not export a dozen little ones. */
-export const effectKit = { num, strength, seeded, rgb, toggle, choice, seedOf, timeOf, colorOf, hash, clamp, mix, fract, smooth, luma, TAU, noise } as const;
+/** The shared pieces, for other effect packs that draw the same way (lab-effects.ts). */
+export const hyperKit = { num, strength, point, rgb, toggle, choice, seeded, seedOf, timeOf, colorOf, hash, noise, clamp, mix, fract, smooth, luma, softPx, GOLDEN, TAU };

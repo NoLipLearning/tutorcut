@@ -7,10 +7,10 @@
  *
  * `progress` is moved by its own keyframes, by time ("Seconds it takes"), or by both added together.
  */
-import { effectKit } from "./hyper-effects";
+import { hyperKit } from "./hyper-effects";
 import type { ProEffectParamSpec, ProEffectSpec, ResolvedProParams } from "./pro-effects";
 
-const { choice, clamp, colorOf, fract, hash, luma, mix, noise, num, rgb, seeded, seedOf, smooth, strength, TAU, timeOf, toggle } = effectKit;
+const { choice, clamp, colorOf, fract, hash, luma, mix, noise, num, rgb, seeded, seedOf, smooth, strength, TAU, timeOf, toggle } = hyperKit;
 
 export const DEPTH_EFFECT_TYPES = ["depth-portal", "depth-marble", "depth-zipper", "depth-sculptor", "depth-eclipse"] as const;
 export type DepthEffectType = (typeof DEPTH_EFFECT_TYPES)[number];

@@ -4,13 +4,14 @@
  */
 import type { Effect } from "../types/timeline";
 import { getPersonSegmentationEngine } from "../ai/person-segmentation-engine";
+import { labHandlesPerson } from "./lab-types";
 import { isTemporalEffectType } from "./temporal-effects";
 
 export type EffectScope = "subject" | "background";
 
 /** Effects that pick other frames, remove a background or bend the whole frame have no "only on the subject" version. */
 export const canScopeEffect = (type: string): boolean =>
-  !isTemporalEffectType(type) && !["chromaKey", "ultra-key", "crop", "corner-pin", "shadow"].includes(type) && !type.startsWith("vr-");
+  !isTemporalEffectType(type) && !["chromaKey", "ultra-key", "crop", "corner-pin", "shadow"].includes(type) && !type.startsWith("vr-") && !labHandlesPerson(type);
 
 /** Where an effect acts when nothing is said. */
 const USUAL_SCOPE: Readonly<Record<string, EffectScope>> = { "hyper-cutout": "background", "depth-portal": "subject", "depth-marble": "subject" };
@@ -20,11 +21,11 @@ export function effectScope(effect: { readonly type: string; readonly params: Re
   return (scope === "subject" || scope === "background") && canScopeEffect(effect.type) ? scope : null;
 }
 
-type MaskSource = (image: ImageBitmap) => Promise<ImageData | null>;
+export type MaskSource = (image: ImageBitmap) => Promise<ImageData | null>;
 
 let clock = 0;
 /** Every frame is looked at on its own: an export that starts in the middle must cut out the same shape as a full one. */
-const findPerson: MaskSource = async (image) => {
+export const findPerson: MaskSource = async (image) => {
   const engine = getPersonSegmentationEngine();
   if (!engine.isInitialized()) await engine.initialize();
   clock += 60_000;

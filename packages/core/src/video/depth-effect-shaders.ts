@@ -3,7 +3,7 @@
  * Every uniform comes from depthEffectUniforms.
  */
 import { DEPTH_EFFECT_SPECS, DEPTH_EFFECT_TYPES, depthEffectUniforms, type DepthEffectType } from "./depth-effects";
-import { HELPERS } from "./hyper-effect-shaders";
+import { HYPER_HELPERS } from "./hyper-effect-shaders";
 import { PRELUDE } from "./pro-effect-prelude";
 
 const SETTLE = `
@@ -150,7 +150,7 @@ export const DEPTH_UNIFORMS = Object.fromEntries(DEPTH_EFFECT_TYPES.map((type) =
 )])) as unknown as Record<DepthEffectType, readonly string[]>;
 
 export const DEPTH_GLSL = Object.fromEntries(DEPTH_EFFECT_TYPES.map((type) => [type, `${PRELUDE}
-${HELPERS}
+${HYPER_HELPERS}
 ${DEPTH_UNIFORMS[type].map((name) => `uniform float u_${name};`).join("\n")}
 ${SETTLE}
 ${EXTRA[type] ?? ""}
