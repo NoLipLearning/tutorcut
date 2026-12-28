@@ -86,11 +86,12 @@ for (let part = 0; part < PARTS; part++) {
       await waitForPresentedPlayhead(page, 180_000);
       shown.push(await page.evaluate(async () => {
         const read = () => { const g = new OffscreenCanvas(160, 90).getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high"; g.drawImage(document.querySelector('canvas[aria-label^="Program frame"]') as HTMLCanvasElement, 0, 0, 160, 90); return Array.from(g.getImageData(0, 0, 160, 90).data).filter((_, i) => i % 4 < 3); };
-        // Until the monitor has settled on the finished picture.
+        // Until the monitor has settled on the finished picture. On a slow machine it stays black for a while first.
         let last = read();
-        for (let same = 0, i = 0; same < 4 && i < 60; i++) { await new Promise((done) => setTimeout(done, 400)); const next = read(); same = next.every((v, at) => v === last[at]) ? same + 1 : 0; last = next; }
+        for (let same = 0, i = 0; same < 4 && i < 200; i++) { await new Promise((done) => setTimeout(done, 400)); const next = read(); same = next.some((v) => v > 24) && next.every((v, at) => v === last[at]) ? same + 1 : 0; last = next; }
         return last;
       }));
+      expect(shown[shown.length - 1].some((v) => v > 24), "the preview drew something").toBe(true);
     }
     const file = testInfo.outputPath("effects.mp4");
     // Without a graphics card, finding the person in every moment of every frame takes minutes.
