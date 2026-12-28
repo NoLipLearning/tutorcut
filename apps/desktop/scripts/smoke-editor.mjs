@@ -5,17 +5,14 @@ import path from "node:path";
 import { desktop, expect, startApp } from "./lib/smoke-app.mjs";
 
 const profile = await mkdtemp(path.join(tmpdir(), "openreel-panel-smoke-"));
-const { app, inEditor, clickControl, newProjectWithClip } = await startApp(profile);
+const { app, inEditor, clickControl, openMenu, newProjectWithClip } = await startApp(profile);
 try {
   await newProjectWithClip();
   await clickControl('button,[role="button"]',"Select clip practice-cells",true);
   await expect.poll(() => inEditor(`!!document.querySelector('.workspace-inspector-tab-stack[data-clip-type="video"]')`)).toBe(true);
-  await clickControl('[role="menuitem"]',"View");
+  await openMenu("View");
   await clickControl('[role="menuitem"]',"Show every panel",true);
-  if (await inEditor('Boolean(document.querySelector("button.workspace-compact-menu")?.getClientRects().length)')) {
-    await clickControl("button", "Application menu");
-  }
-  await clickControl('[role="menuitem"]',"View");
+  await openMenu("View");
   await clickControl('[role="menuitem"]',"AI assist",true);
   await expect.poll(() => inEditor('document.body.innerText.includes("Edit by chatting")'), { message: "Show the chat editor", timeout: 90_000 }).toBe(true);
   console.log("Desktop AI assistant and video clip Inspector loaded.");

@@ -43,6 +43,11 @@ export async function startApp(profile) {
     })()`), { message: "Open " + name, timeout: 25_000 }).toBe(true);
   }
 
+  /** Opens a menu of the editor. In a small window, as on GitHub's Windows computers, the menus are behind one button. */
+  async function openMenu(name) {
+    if (await inEditor('Boolean(document.querySelector("button.workspace-compact-menu")?.getClientRects().length)')) await clickControl("button", "Application menu");
+    await clickControl('[role="menuitem"]', name);
+  }
 
   await expect.poll(() => inEditor("document.readyState"), { timeout: 60_000 }).toBe("complete");
   await app.evaluate(({ BrowserWindow }) => {
@@ -77,5 +82,5 @@ export async function startApp(profile) {
     }
   }
 
-  return { app, inEditor, clickControl, newProjectWithClip };
+  return { app, inEditor, clickControl, openMenu, newProjectWithClip };
 }
