@@ -86,6 +86,14 @@ describe("cutAroundWord", () => {
       expect(cut.end).toBeCloseTo(1.9, 1);
     }
   });
+  it("finds the word when the model points at the pause after it, or at the start of the next word", () => {
+    const levels = sound([0.4, 1], [1.4, 1.7], [2, 3]);
+    for (const word of [{ start: 1.74, end: 1.96 }, { start: 1.8, end: 2.2 }, { start: 1.05, end: 1.3 }]) {
+      const cut = cutAroundWord(levels, word, -40, { low: 0.7, high: 2.5 });
+      expect(cut.start).toBeCloseTo(1.1, 1);
+      expect(cut.end).toBeCloseTo(1.9, 1);
+    }
+  });
   it("cuts a word that runs into the next one at the quietest point between them", () => {
     const levels = sound([0.4, 1], [1.4, 3]);
     levels.db[87] = -30;
