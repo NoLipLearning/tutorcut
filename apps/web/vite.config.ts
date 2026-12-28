@@ -117,6 +117,9 @@ export default defineConfig({
           // Keep it separate so merging those paths cannot pull the plugin manager and editor
           // controls into the desktop welcome screen.
           if (isDesktop && id.endsWith("/packages/core/src/video/frame-time.ts")) return "sequence-timing";
+          // The welcome screen's template digest is under a kilobyte, so Rollup folded it into whichever lazy dialog was
+          // nearest (the Hyperjumper Auto-Edit dialog, with the effects and the editor controls behind it).
+          if (isDesktop && id.endsWith("/components/welcome/template-digest.ts")) return "template-digest";
           // Opening captions without a project prompts for a destination.
           // Keep that lazy root separate so Rollup cannot merge its dialog
           // and the editor's Radix controls into the desktop welcome screen.

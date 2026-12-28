@@ -12,19 +12,15 @@
  * changes are a new look on one held shot, not new footage. More: docs/hyperjumper.md.
  */
 import type { Clip, Effect, Keyframe, Timeline, Track, Transition } from "../types/timeline";
-import { DEFAULT_TEXT_STYLE, DEFAULT_TEXT_TRANSFORM, type TextAnimation, type TextClip } from "../text/types";
+import { hyperQuickLook, hyperRandom, middleOf, SECTION_COLORS, type HyperLook, type HyperPerson } from "../video/hyper-quick-looks";
+import { DEFAULT_TEXT_TRANSFORM, type TextClip } from "../text/types";
+import { hyperTitle, type HyperWordLook } from "../text/hyper-title";
+
+type Params = HyperLook["params"];
+export type { HyperLook, HyperPerson };
+export { hyperRandom };
 
 /* ------------------------------------------------- what goes in ------------------------------------------------- */
-
-export interface HyperPerson {
-  /** Middle of the head, as shares of the picture. */
-  readonly x: number;
-  readonly y: number;
-  /** Share of the picture the person fills. */
-  readonly area: number;
-  /** The outline is good enough to cut them out. */
-  readonly clean: boolean;
-}
 
 /** One good instant of a clip or picture. */
 export interface HyperMoment {
@@ -79,8 +75,6 @@ export interface HyperOptions {
 
 /* ------------------------------------------------ what comes out ------------------------------------------------ */
 
-type Params = Record<string, number | string | boolean>;
-export interface HyperLook { readonly type: string; readonly params: Params }
 export type HyperMove = "push" | "pull" | "punch" | "slide" | "still";
 
 export interface HyperPiece {
@@ -108,7 +102,7 @@ export interface HyperShot {
   readonly pieces: readonly HyperPiece[];
   /** How this shot arrives. */
   readonly cut: { readonly type: "stripWhip" | "lightBurst"; readonly frames: number; readonly params: Record<string, unknown> } | null;
-  readonly words: { readonly text: string; readonly look: "type-streak" | "word-swarm" | "blink-card" | "glow-type"; readonly start: number; readonly frames: number } | null;
+  readonly words: { readonly text: string; readonly look: HyperWordLook; readonly start: number; readonly frames: number } | null;
 }
 
 export interface HyperSound {
@@ -190,16 +184,6 @@ export function listenToMusic(samples: Float32Array, sampleRate: number): { hits
 
 /* ---------------------------------------------------- planning ---------------------------------------------------- */
 
-export function hyperRandom(seed: number): () => number {
-  let a = (Math.imul(seed | 0, 2654435761) ^ 0x9e3779b9) >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 /** How calm to relentless spends its frames: change every N frames, burst seconds, rest seconds. */
 const PACE: Readonly<Record<number, { step: number; burst: [number, number]; rest: [number, number]; accent: number }>> = {
@@ -209,16 +193,8 @@ const PACE: Readonly<Record<number, { step: number; burst: [number, number]; res
   4: { step: 3, burst: [0.8, 1.2], rest: [0.6, 1.6], accent: 0.6 },
   5: { step: 3, burst: [0.9, 1.3], rest: [0.45, 1.1], accent: 0.75 },
 };
-/** One color for a whole section. */
-const SECTION_COLORS: readonly { tint: [number, number, number]; dark: [number, number, number]; light: [number, number, number]; palette: string }[] = [
-  { tint: [255, 40, 130], dark: [120, 0, 90], light: [255, 90, 170], palette: "candy" },
-  { tint: [255, 25, 25], dark: [150, 0, 0], light: [255, 120, 0], palette: "fire" },
-  { tint: [40, 255, 90], dark: [0, 70, 20], light: [120, 255, 60], palette: "acid" },
-  { tint: [255, 180, 30], dark: [120, 50, 0], light: [255, 200, 60], palette: "fire" },
-  { tint: [60, 140, 255], dark: [0, 20, 120], light: [90, 200, 255], palette: "ice" },
-];
 
-interface Pick { readonly source: number; readonly moment: HyperMoment }
+interface Found { readonly source: number; readonly moment: HyperMoment }
 
 /** The part of the song to use and where its rise lands, in edit seconds. */
 function chooseMusic(music: HyperMusic | null, options: HyperOptions, sourceIds: ReadonlySet<string>) {
@@ -284,8 +260,8 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
   /* Choosing footage. */
   const used: { source: number; time: number }[] = [];
   const videoRoom = (source: HyperSource, seconds: number) => source.kind === "image" || source.duration >= seconds * 0.8;
-  const pick = (random: () => number, seconds: number, wish: (moment: HyperMoment, source: HyperSource) => number, avoid: number): Pick => {
-    let best: Pick | null = null, value = -Infinity;
+  const pick = (random: () => number, seconds: number, wish: (moment: HyperMoment, source: HyperSource) => number, avoid: number): Found => {
+    let best: Found | null = null, value = -Infinity;
     for (const { source, index } of usable) {
       const times = used.filter((item) => item.source === index).length;
       for (const moment of source.moments) {
@@ -299,7 +275,7 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
   };
   const ownIndex = heard.own ? sources.findIndex((source) => source.mediaId === music!.mediaId) : -1;
   /** Where to start reading so the good moment is inside and the clip does not run out. */
-  const readFrom = (at: Pick, frame: number, frames: number) => {
+  const readFrom = (at: Found, frame: number, frames: number) => {
     const source = sources[at.source];
     if (source.kind === "image") return 0;
     const length = frames / fps, last = Math.max(0, source.duration - length - 0.05);
@@ -317,7 +293,7 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
   /* Dressing every slot. */
   const color = (frame: number) => SECTION_COLORS[(Math.floor(hyperRandom(options.seed + 77)() * SECTION_COLORS.length) + (frame < drop ? 0 : frame < (drop + total) / 2 ? 1 : 2)) % SECTION_COLORS.length];
   const shots: HyperShot[] = [];
-  let lastLook = "", lastBurst = "", held: Pick | null = null;
+  let lastLook = "", lastBurst = "", held: Found | null = null;
   const poolSize = usable.reduce((sum, { source }) => sum + Math.min(source.moments.length, source.kind === "image" ? 1 : 3), 0);
 
   slots.forEach((slot, index) => {
@@ -326,33 +302,12 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
     const seed = () => 1 + Math.floor(random() * 9998);
     const paint = color(slot.start), length = slot.frames / fps;
     const tint: Params = { tintR: paint.tint[0], tintG: paint.tint[1], tintB: paint.tint[2] };
-    const center = (moment: HyperMoment) => ({ centerX: Math.round((moment.person?.x ?? moment.light?.x ?? 0.5) * 100), centerY: Math.round((moment.person?.y ?? moment.light?.y ?? 0.45) * 100) });
+    const center = middleOf;
 
-    /** Every quick look that suits this moment. The first name of each is what "not twice in a row" compares. */
     const quick = (moment: HyperMoment): HyperLook => {
-      const person = moment.person, scope: Params = person?.clean && chance(0.4) ? { onlyOn: chance(0.6) ? "background" : "subject" } : {};
-      const all: (readonly [string, number, () => Params])[] = [
-        ["hyper-melt", 3, () => ({ amount: 100, palette: chance(0.5) ? "rainbow" : paint.palette, bands: 1.6 + random() * 3, warp: 40 + random() * 130, seed: seed(), ink: chance(0.35) ? 15 + random() * 85 : 0, holes: chance(0.25) ? 40 + random() * 30 : 0, ...scope })],
-        ["hyper-burn", 2, () => ({ amount: 100, contrast: 70 + random() * 25, darkR: paint.dark[0], darkG: paint.dark[1], darkB: paint.dark[2], lightR: paint.light[0], lightG: paint.light[1], lightB: paint.light[2], ...scope })],
-        ["hyper-one-color", 2, () => ({ amount: 100, glow: 70, contrast: 60, ...tint, ...scope })],
-        ["hyper-blocks", 1.5, () => ({ amount: 60 + random() * 40, strips: 1 + Math.floor(random() * 4), lines: random() * 100, size: 4 + random() * 9, seed: seed(), ...scope })],
-        ["hyper-lens", person ? 3 : 0.7, () => ({ amount: 60 + random() * 40, radius: person ? clamp(Math.sqrt(person.area) * 170, 45, 130) : 110, rate: 0, seed: seed(), ...center(moment) })],
-        ["hyper-stretch", 1.6, () => ({ amount: 100, angle: Math.floor(random() * 4) * 45, bend: (random() - 0.5) * 130, edge: 26 + random() * 24, color: chance(0.7) ? 100 : 0, shape: chance(0.4) ? "rays" : "bands", seed: seed(), ...center(moment) })],
-        ["hyper-relief", 1, () => ({ amount: 100, seed: seed(), ...(person?.clean ? { onlyOn: "background" } : {}) })],
-        ["hyper-band", person ? 1.2 : 0.6, () => ({ amount: 100, height: 35 + random() * 35, level: clamp(moment.brightness * 100, 25, 65), seed: seed() })],
-        ["hyper-fractal", person ? 0.4 : 1.2, () => ({ amount: 100, copies: 2 + Math.floor(random() * 3), angle: random() * 360, contrast: chance(0.5) ? 100 : 0 })],
-        ["hyper-rays", moment.light ? 2.2 : 0.7, () => ({ amount: 100, rayR: paint.tint[0], rayG: paint.tint[1], rayB: paint.tint[2], length: 80, seed: seed(), ...center(moment) })],
-        ["hyper-invert", 1.3, () => ({ amount: 100, ...scope })],
-        ["hyper-drift", 1.2, () => ({ amount: 100, shift: 120 + random() * 320, line: 3 + Math.floor(random() * 14), seed: seed() })],
-        ["hyper-light-burst", moment.light ? 1.6 : 0.8, () => ({ amount: 55 + random() * 30, ...center(moment) })],
-        ["hyper-outline", 1.4, () => ({ amount: 100, keep: chance(0.5) ? 0 : 35, width: 5 + random() * 8, ...tint })],
-        ["hyper-tv", 1, () => ({ amount: 100, split: 24 + random() * 40, seed: seed() })],
-      ];
-      const open = all.filter(([type, weight]) => weight > 0 && type !== lastLook && (!options.softer || !FLASHY.has(type)));
-      let roll = random() * open.reduce((sum, item) => sum + item[1], 0);
-      const chosen = open.find((item) => (roll -= item[1]) <= 0) ?? open[open.length - 1];
-      lastLook = chosen[0];
-      return { type: chosen[0], params: chosen[2]() };
+      const look = hyperQuickLook(moment, random, paint, lastLook, options.softer);
+      lastLook = look.type;
+      return look;
     };
     /** The look a whole main shot wears: readable, with a light finish on top. */
     const calm = (moment: HyperMoment): HyperLook[] => {
@@ -384,7 +339,7 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
     };
 
     const pieces: HyperPiece[] = [];
-    const add = (from: Pick, start: number, frames: number, at: number, looks: readonly HyperLook[], camera: Camera, layer: "main" | "person" = "main") => {
+    const add = (from: Found, start: number, frames: number, at: number, looks: readonly HyperLook[], camera: Camera, layer: "main" | "person" = "main") => {
       const source = sources[from.source], length = frames / fps;
       // A clip that would run out starts earlier; one that is too short altogether plays slower.
       const speed = source.kind === "video" && source.duration < length ? source.duration / length : 1;
@@ -411,7 +366,7 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
       }
       const ends = marks.map((_, i) => marks[i + 1] ?? end);
       const from = readFrom(subject, slot.start, slot.frames), stutter = chance(0.35) && subject.source !== ownIndex;
-      const others = marks.map(() => null as Pick | null);
+      const others = marks.map(() => null as Found | null);
       if (kind !== "looks") marks.forEach((_, i) => { others[i] = pick(random, 0.2, (moment) => (moment.person && kind === "flicker" ? -0.6 : 0), others[i - 1]?.source ?? subject.source); });
       marks.forEach((start, i) => {
         const frames = ends[i] - start;
@@ -435,7 +390,7 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
       if (line && base.person && line.length <= 18) words = { text: line, look: "word-swarm", start: slot.start, frames: slot.frames };
     } else {
       const wish = (moment: HyperMoment) => (slot.role === "hook" || slot.role === "drop" || slot.role === "end" ? moment.score * 0.8 : 0) + (moment.person ? 0.15 : 0);
-      const from: Pick = pick(random, length, wish, held?.source ?? -1), moment = from.moment;
+      const from: Found = pick(random, length, wish, held?.source ?? -1), moment = from.moment;
       held = from;
       const read = readFrom(from, slot.start, slot.frames), video = sources[from.source].kind === "video";
       const onBlack = slot.role === "end" && endLine !== null;
@@ -506,7 +461,6 @@ function planSound(heard: ReturnType<typeof chooseMusic>, hits: readonly HyperHi
 
 /* ----------------------------------------------------- flashing ----------------------------------------------------- */
 
-const FLASHY: ReadonlySet<string> = new Set(["hyper-invert", "hyper-blocks", "hyper-light-burst", "hyper-fractal", "hyper-band", "hyper-relief", "hyper-burn"]);
 
 /** About how bright a piece looks, 0 to 1. */
 function lightOf(piece: HyperPiece): number {
@@ -620,20 +574,7 @@ export function buildHyperTimeline(plan: HyperPlan, sources: readonly HyperSourc
 
   function textOf(shot: HyperShot, trackId: string): TextClip {
     const { text, look, start, frames } = shot.words!, duration = frames / fps;
-    // About 14 letters a line, and the longest line fills most of the picture.
-    const rows = text.split(/\s+/).reduce<string[]>((out, word) => { const last = out[out.length - 1]; if (last && last.length + word.length < 14) out[out.length - 1] = `${last} ${word}`; else out.push(word); return out; }, []);
-    const longest = Math.max(...rows.map((row) => row.length)), glow = look === "glow-type", card = look === "blink-card";
-    const fontSize = Math.round(Math.min(height * (glow ? 0.075 : 0.16), (width * 0.86) / (Math.max(4, longest) * (glow || card ? 0.85 : 0.62))));
-    const animation: TextAnimation = look === "word-swarm" ? { preset: "word-swarm", params: { copies: 10, stepSeconds: 4 / 30, seed: shot.index + 1 }, unit: "line", stagger: 0, inDuration: 0, outDuration: 0 }
-      : card ? { preset: "blink-card", params: { stepSeconds: 2 / 30, seed: shot.index + 1 }, unit: "line", stagger: 0, inDuration: 0, outDuration: 0 }
-      : glow ? { preset: "typewriter", params: {}, unit: "character", stagger: 0.03, inDuration: Math.min(duration * 0.6, 0.05 * text.length), outDuration: 0 }
-      : { preset: "type-streak", params: { copies: 24, slideDistance: 340, seed: shot.index + 1 }, unit: "word", stagger: Math.min(0.12, (duration * 0.4) / rows.length), inDuration: 0.2, outDuration: 0 };
-    return {
-      id: newId("text"), trackId, startTime: start / fps, duration, text: (look === "word-swarm" ? text : rows.join("\n")).toUpperCase(),
-      style: { ...DEFAULT_TEXT_STYLE, fontSize, fontWeight: card ? 300 : glow ? 500 : 900, strokeWidth: 0, letterSpacing: glow || card ? fontSize * 0.18 : 0, lineHeight: 1.05,
-        ...(glow ? { shadowColor: "#7fd4ff", shadowBlur: fontSize * 0.45, shadowOffsetX: 0, shadowOffsetY: 0 } : {}) },
-      transform: DEFAULT_TEXT_TRANSFORM, animation, keyframes: [], metadata: { hyperShot: shot.index },
-    };
+    return { id: newId("text"), trackId, startTime: start / fps, duration, ...hyperTitle(look, text, { width, height, duration, seed: shot.index + 1 }), transform: DEFAULT_TEXT_TRANSFORM, keyframes: [], metadata: { hyperShot: shot.index } };
   }
 
   const EFFECTS: Record<HyperSound["sound"], () => Effect[]> = {

@@ -1,0 +1,105 @@
+/**
+ * The quick looks of the Hyperjumper style: one strong effect for a few frames, drawn from a seed. The Auto-Edit button
+ * dresses its bursts with them, and the Quick Changes effect steps through them on any clip.
+ */
+
+type Params = Record<string, number | string | boolean>;
+export interface HyperLook { readonly type: string; readonly params: Params }
+
+export interface HyperPerson {
+  /** Middle of the head, as shares of the picture. */
+  readonly x: number;
+  readonly y: number;
+  /** Share of the picture the person fills. */
+  readonly area: number;
+  /** The outline is good enough to cut them out. */
+  readonly clean: boolean;
+}
+
+/** What a quick look needs to know about the picture. */
+export interface QuickMoment {
+  readonly brightness: number;
+  readonly person?: HyperPerson;
+  readonly light?: { readonly x: number; readonly y: number };
+}
+
+export function hyperRandom(seed: number): () => number {
+  let a = (Math.imul(seed | 0, 2654435761) ^ 0x9e3779b9) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** One color for a whole section. */
+export const SECTION_COLORS: readonly { tint: [number, number, number]; dark: [number, number, number]; light: [number, number, number]; palette: string }[] = [
+  { tint: [255, 40, 130], dark: [120, 0, 90], light: [255, 90, 170], palette: "candy" },
+  { tint: [255, 25, 25], dark: [150, 0, 0], light: [255, 120, 0], palette: "fire" },
+  { tint: [40, 255, 90], dark: [0, 70, 20], light: [120, 255, 60], palette: "acid" },
+  { tint: [255, 180, 30], dark: [120, 50, 0], light: [255, 200, 60], palette: "fire" },
+  { tint: [60, 140, 255], dark: [0, 20, 120], light: [90, 200, 255], palette: "ice" },
+];
+
+/** Left out of a softer edit. */
+export const FLASHY: ReadonlySet<string> = new Set(["hyper-invert", "hyper-blocks", "hyper-light-burst", "hyper-fractal", "hyper-band", "hyper-relief", "hyper-burn"]);
+
+type Paint = (typeof SECTION_COLORS)[number];
+export const middleOf = (moment: QuickMoment) => ({ centerX: Math.round((moment.person?.x ?? moment.light?.x ?? 0.5) * 100), centerY: Math.round((moment.person?.y ?? moment.light?.y ?? 0.45) * 100) });
+
+/** One quick look that suits this moment, never the same kind as `last`. */
+export function hyperQuickLook(moment: QuickMoment, random: () => number, paint: Paint, last: string, softer: boolean): HyperLook {
+  const chance = (p: number) => random() < p, seed = () => 1 + Math.floor(random() * 9998), center = middleOf(moment);
+  const tint: Params = { tintR: paint.tint[0], tintG: paint.tint[1], tintB: paint.tint[2] };
+  const person = moment.person, scope: Params = person?.clean && chance(0.4) ? { onlyOn: chance(0.6) ? "background" : "subject" } : {};
+  const all: (readonly [string, number, () => Params])[] = [
+    ["hyper-melt", 3, () => ({ amount: 100, palette: chance(0.5) ? "rainbow" : paint.palette, bands: 1.6 + random() * 3, warp: 40 + random() * 130, seed: seed(), ink: chance(0.35) ? 15 + random() * 85 : 0, holes: chance(0.25) ? 40 + random() * 30 : 0, ...scope })],
+    ["hyper-burn", 2, () => ({ amount: 100, contrast: 70 + random() * 25, darkR: paint.dark[0], darkG: paint.dark[1], darkB: paint.dark[2], lightR: paint.light[0], lightG: paint.light[1], lightB: paint.light[2], ...scope })],
+    ["hyper-one-color", 2, () => ({ amount: 100, glow: 70, contrast: 60, ...tint, ...scope })],
+    ["hyper-blocks", 1.5, () => ({ amount: 60 + random() * 40, strips: 1 + Math.floor(random() * 4), lines: random() * 100, size: 4 + random() * 9, seed: seed(), ...scope })],
+    ["hyper-lens", person ? 3 : 0.7, () => ({ amount: 60 + random() * 40, radius: person ? clamp(Math.sqrt(person.area) * 170, 45, 130) : 110, rate: 0, seed: seed(), ...center })],
+    ["hyper-stretch", 1.6, () => ({ amount: 100, angle: Math.floor(random() * 4) * 45, bend: (random() - 0.5) * 130, edge: 26 + random() * 24, color: chance(0.7) ? 100 : 0, shape: chance(0.4) ? "rays" : "bands", seed: seed(), ...center })],
+    ["hyper-relief", 1, () => ({ amount: 100, seed: seed(), ...(person?.clean ? { onlyOn: "background" } : {}) })],
+    ["hyper-band", person ? 1.2 : 0.6, () => ({ amount: 100, height: 35 + random() * 35, level: clamp(moment.brightness * 100, 25, 65), seed: seed() })],
+    ["hyper-fractal", person ? 0.4 : 1.2, () => ({ amount: 100, copies: 2 + Math.floor(random() * 3), angle: random() * 360, contrast: chance(0.5) ? 100 : 0 })],
+    ["hyper-rays", moment.light ? 2.2 : 0.7, () => ({ amount: 100, rayR: paint.tint[0], rayG: paint.tint[1], rayB: paint.tint[2], length: 80, seed: seed(), ...center })],
+    ["hyper-invert", 1.3, () => ({ amount: 100, ...scope })],
+    ["hyper-drift", 1.2, () => ({ amount: 100, shift: 120 + random() * 320, line: 3 + Math.floor(random() * 14), seed: seed() })],
+    ["hyper-light-burst", moment.light ? 1.6 : 0.8, () => ({ amount: 55 + random() * 30, ...center })],
+    ["hyper-outline", 1.4, () => ({ amount: 100, keep: chance(0.5) ? 0 : 35, width: 5 + random() * 8, ...tint })],
+    ["hyper-tv", 1, () => ({ amount: 100, split: 24 + random() * 40, seed: seed() })],
+  ];
+  const open = all.filter(([type, weight]) => weight > 0 && type !== last && (!softer || !FLASHY.has(type)));
+  let roll = random() * open.reduce((sum, item) => sum + item[1], 0);
+  const chosen = open.find((item) => (roll -= item[1]) <= 0) ?? open[open.length - 1];
+  return { type: chosen[0], params: chosen[2]() };
+}
+
+/** Looks for a burst of quick changes on one held shot. Every fourth is the plain picture: the eye needs something to hold on to. */
+export function hyperBurstLooks(count: number, seed: number, softer: boolean): (HyperLook | null)[] {
+  const random = hyperRandom(seed), paint = SECTION_COLORS[Math.floor(random() * SECTION_COLORS.length)];
+  const moment: QuickMoment = { brightness: 0.45 };
+  let last = "";
+  return Array.from({ length: count }, (_, i) => {
+    if (i > 0 && i % 4 === 3) return null;
+    const look = hyperQuickLook(moment, random, paint, last, softer);
+    last = look.type;
+    return look;
+  });
+}
+
+const BLOCK = 64;
+let kept: { readonly key: string; readonly looks: (HyperLook | null)[] } | null = null;
+
+/** The look the Quick Changes effect shows at `time` seconds, or null for the plain picture. The same settings always give the same looks. */
+export function hyperQuickLookAt(time: number, { rate, burst, rest, seed, softer }: { readonly rate: number; readonly burst: number; readonly rest: number; readonly seed: number; readonly softer: boolean }): HyperLook | null {
+  const at = Math.max(0, time) + 1e-4, round = rest > 0 ? burst + rest : Infinity, within = round < Infinity ? at % round : at;
+  if (rate <= 0 || (round < Infinity && within >= burst)) return null;
+  const step = Math.floor(within * rate) + (round < Infinity ? Math.floor(at / round) * Math.ceil(burst * rate) : 0);
+  const key = `${seed}:${Math.floor(step / BLOCK)}:${softer}`;
+  if (kept?.key !== key) kept = { key, looks: hyperBurstLooks(BLOCK, seed * 7919 + Math.floor(step / BLOCK) * 104729 + 13, softer) };
+  return kept.looks[step % BLOCK];
+}

@@ -20,7 +20,7 @@ test("every Hyperjumper effect draws the same picture on the graphics card and o
     g.fillStyle = "#0a5"; g.fillRect(W * 0.1, H * 0.3, W * 0.2, H * 0.6);
     const src = g.getImageData(0, 0, W, H), renderer = new core.motionShaderRenderer.MotionShaderRenderer();
     const cases: [string, Record<string, unknown>][] = [
-      ...(fx.PRO_EFFECT_TYPES as string[]).filter((type) => type.startsWith("hyper-")).map((type) => [type, {}] as [string, Record<string, unknown>]),
+      ...(fx.PRO_EFFECT_TYPES as string[]).filter((type) => type.startsWith("hyper-") && type !== "hyper-quick").map((type) => [type, {}] as [string, Record<string, unknown>]),
       ["hyper-melt", { ink: 25 }], ["hyper-melt", { ink: 100, holes: 50, palette: "candy", shade: 60 }], ["hyper-stretch", { color: 100 }],
       ["hyper-stretch", { color: 100, shape: "rays", bend: 40 }], ["hyper-rays", { mode: "lines" }], ["hyper-blocks", { strips: 6, lines: 100, seed: 4 }],
       ["hyper-flicker", { pattern: "blink" }], ["hyper-light-burst", { amount: 90 }],
@@ -125,4 +125,75 @@ test("the Auto-Edit button makes a whole video, shuffles around a locked shot, a
   await undo.click();
   await undo.click();
   await expect.poll(() => edit(page)).toEqual(before);
+});
+
+test("quick pictures, sound looks, word looks and Quick Changes, each one undo step", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await page.addInitScript(() => { localStorage.setItem("tutorcut-screen", "simple"); localStorage.setItem("openreel-onboarding-complete", "true"); });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /Horizontal/ }).click();
+  await page.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 60_000 });
+  const picture = await page.evaluate(() => { const canvas = document.createElement("canvas"); canvas.width = 320; canvas.height = 180; const g = canvas.getContext("2d")!; g.fillStyle = "#c33"; g.fillRect(0, 0, 320, 180); return canvas.toDataURL("image/png").split(",")[1]; });
+  const input = page.locator('[data-tour="assets"] input[type="file"]');
+  await input.setInputFiles(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "two-voices.mp4"));
+  await input.setInputFiles([1, 2, 3].map((n) => ({ name: `flick-${n}.png`, mimeType: "image/png", buffer: Buffer.from(picture, "base64") })));
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  await page.waitForFunction(() => (window as any).__openreelE2E.project.getState().project.mediaLibrary.items.filter((item: any) => item.metadata && !item.isPending).length === 4, undefined, { timeout: 60_000 });
+  const clip = await page.evaluate(async () => {
+    const store = (window as any).__openreelE2E.project, { mediaLibrary, timeline } = store.getState().project;
+    await store.getState().addClip(timeline.tracks.find((track: any) => track.type === "video").id, mediaLibrary.items.find((item: any) => item.type === "video").id, 0);
+    return store.getState().project.timeline.tracks.flatMap((track: any) => track.clips)[0].id as string;
+  });
+  const now = () => page.evaluate((id) => {
+    const { project } = (window as any).__openreelE2E.project.getState(), clips = project.timeline.tracks.flatMap((track: any) => track.clips), video = clips.find((item: any) => item.id === id);
+    return { others: clips.filter((item: any) => item.id !== id).map((item: any) => Math.round(item.duration * project.settings.frameRate)), speed: video.speed ?? 1, sound: video.audioEffects.map((effect: any) => effect.type), titles: (project.textClips ?? []).map((text: any) => text.animation?.preset) };
+  }, clip);
+  const start = await now(), undo = page.locator(".simple-timeline-toolbar").getByRole("button", { name: "Undo" });
+
+  const tile = (n: number) => page.locator('[data-tour="assets"]').getByRole("img", { name: `flick-${n}.png` });
+  await tile(1).click();
+  await tile(2).click({ modifiers: ["Control"] });
+  await tile(3).click({ modifiers: ["Control"] });
+  await tile(3).click({ button: "right" });
+  await page.getByTestId("flick-through").click({ timeout: 10_000 });
+  await page.getByRole("menuitem", { name: "A new one every 3 frames" }).click();
+  await expect.poll(async () => (await now()).others).toEqual([3, 3, 3]);
+  await undo.click();
+  await expect.poll(now).toEqual(start);
+
+  await page.locator(`[data-timeline-item-id="${clip}"]`).click();
+  await page.getByRole("tab", { name: "Audio" }).click();
+  await page.getByRole("button", { name: "Slowed" }).click();
+  await expect.poll(now).toMatchObject({ speed: 0.88, sound: ["reverb"] });
+  await page.getByRole("button", { name: "Blown Out" }).click();
+  await expect.poll(now).toMatchObject({ speed: 1, sound: ["eq", "gain", "brickwallLimiter"] });
+  await undo.click();
+  await undo.click();
+  await expect.poll(now).toEqual(start);
+
+  await page.getByRole("button", { name: "Callouts", exact: true }).click();
+  await page.getByRole("button", { name: "Type Streak" }).click();
+  await expect.poll(async () => (await now()).titles).toEqual(["type-streak"]);
+  await undo.click();
+  await expect.poll(now).toEqual(start);
+
+  // The burst changes the picture and the rest leaves it alone.
+  const changed = await page.evaluate(async (id) => {
+    const hook = (window as any).__openreelE2E, store = hook.project, engine = hook.engine.getState().videoEngine;
+    const draw = async (time: number) => {
+      const { image } = await engine.renderFrame(store.getState().project, time, 320, 180), g = new OffscreenCanvas(320, 180).getContext("2d")!;
+      g.drawImage(image, 0, 0); image.close();
+      return g.getImageData(0, 0, 320, 180).data;
+    };
+    const times = [0.02, 0.12, 0.22, 0.42, 1.2, 1.8], plain = [];
+    for (const time of times) plain.push(await draw(time));
+    await store.getState().addVideoEffect(id, "hyper-quick", { seed: 3 });
+    const out: number[] = [];
+    for (const [i, time] of times.entries()) { const after = await draw(time); let sum = 0; for (let k = 0; k < after.length; k++) sum += Math.abs(after[k] - plain[i][k]); out.push(sum / after.length); }
+    return out;
+  }, clip);
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+  expect(Math.max(...changed.slice(0, 4))).toBeGreaterThan(5);
+  expect(Math.max(...changed.slice(4))).toBeLessThan(0.5);
 });

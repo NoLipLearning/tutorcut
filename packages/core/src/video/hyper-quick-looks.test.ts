@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { hyperEffectFlashes } from "./hyper-effects";
+import { hyperQuickLookAt } from "./hyper-quick-looks";
+import { withProEffectTime } from "./pro-effects";
+
+const settings = { rate: 10, burst: 1, rest: 1, seed: 4, softer: false };
+const quick = (params: Record<string, unknown> = {}) => ({ id: "q", type: "hyper-quick", params, enabled: true });
+
+describe("Quick Changes", () => {
+  it("holds a look for its frames, changes it, and rests on the plain picture", () => {
+    const looks = Array.from({ length: 60 }, (_, frame) => hyperQuickLookAt(frame / 30, settings));
+    expect(looks.slice(30).every((look) => look === null)).toBe(true);
+    const names = looks.slice(0, 30).map((look) => look?.type ?? "plain");
+    for (let i = 0; i < 10; i++) expect(new Set(names.slice(i * 3, i * 3 + 3)).size).toBe(1);
+    expect(names[0]).not.toBe("plain");
+    for (let i = 1; i < 10; i++) expect(names[i * 3]).not.toBe(names[i * 3 - 1]);
+  });
+
+  it("gives the same looks every time and others for another seed, and a second burst is new", () => {
+    const run = (seed: number, from = 0) => Array.from({ length: 10 }, (_, i) => JSON.stringify(hyperQuickLookAt(from + i / 10, { ...settings, seed })));
+    expect(run(4)).toEqual(run(4));
+    expect(run(4)).not.toEqual(run(5));
+    expect(run(4, 2)).not.toEqual(run(4));
+  });
+
+  it("never rests when the rest is 0, and stays off hard flashes when softer", () => {
+    const looks = Array.from({ length: 2000 }, (_, i) => hyperQuickLookAt(i / 10, { ...settings, rest: 0, softer: true }));
+    expect(looks.filter((look) => look === null)).toHaveLength(500);
+    expect(looks.some((look) => look?.type === "hyper-invert" || look?.type === "hyper-light-burst")).toBe(false);
+  });
+
+  it("becomes the look of the moment in the preview and the export, with its own strength and person setting", () => {
+    const [shown] = withProEffectTime([quick({ amount: 50, seed: 4, onlyOn: "background" })], 0);
+    const look = hyperQuickLookAt(0, settings)!;
+    expect(shown).toMatchObject({ id: "q", type: look.type, params: { amount: Number(look.params.amount) / 2, onlyOn: "background", time: 0 } });
+    expect(withProEffectTime([quick()], 1.5)[0]).toMatchObject({ type: "hyper-quick", params: { amount: 0 } });
+  });
+
+  it("counts its flashes for the warning at export", () => {
+    expect(hyperEffectFlashes(quick({ seed: 4 }))).toBeGreaterThan(0);
+    expect(hyperEffectFlashes(quick({ seed: 4, softer: true }))).toBe(0);
+    expect(hyperEffectFlashes({ type: "hyper-flicker", params: { pattern: "blink", rate: 10 } })).toBe(5);
+    expect(hyperEffectFlashes({ type: "hyper-melt", params: {} })).toBe(0);
+  });
+});

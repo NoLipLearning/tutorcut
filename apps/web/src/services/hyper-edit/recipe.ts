@@ -1,4 +1,4 @@
-import type { HyperOptions, Project } from "@openreel/core";
+import { hyperEffectFlashes, type HyperOptions, type Project } from "@openreel/core";
 
 /** Everything needed to make an auto-edit again; kept on its first clip, so it is saved with the project. */
 export interface HyperRecipe {
@@ -14,5 +14,8 @@ export function hyperRecipeOf(project: Pick<Project, "timeline">): HyperRecipe |
   return null;
 }
 
-/** The most flashes in any second of the open timeline, as far as the auto-edit knows. */
-export const hyperFlashes = (project: Pick<Project, "timeline">): number => hyperRecipeOf(project)?.flashesPerSecond ?? 0;
+/** The most flashes in any second of the open timeline: what the auto-edit counted, and the flashing effects put on by hand. */
+export const hyperFlashes = (project: Pick<Project, "timeline" | "adjustmentLayers">): number => Math.max(
+  hyperRecipeOf(project)?.flashesPerSecond ?? 0,
+  ...[...project.timeline.tracks.flatMap((track) => track.clips), ...(project.adjustmentLayers ?? [])].flatMap((item) => item.effects.map(hyperEffectFlashes)),
+);

@@ -13,6 +13,7 @@ import {
 import { BookmarkPlus, Trash2 } from "lucide-react";
 import { toast } from "../../stores/notification-store";
 import type { TextStyle } from "@openreel/core";
+import { hyperTitle, type HyperWordLook } from "@openreel/core/text/hyper-title";
 import { useProjectStore } from "../../stores/project-store";
 import { useTimelineStore } from "../../stores/timeline-store";
 import { useUIStore } from "../../stores/ui-store";
@@ -87,6 +88,13 @@ const referenceTitles: TitlePreset[] = [
     },
   },
 ];
+/** Word looks that move by themselves (docs/hyperjumper.md). */
+const HYPER_TITLES: readonly { look: HyperWordLook; name: string; text: string; card: TitlePreset }[] = [
+  { look: "type-streak", name: "Type Streak", text: "Your Title", card: { name: "Type Streak", text: "TYPE STREAK", style: { fontSize: 88, fontWeight: 900, color: "#ffffff", strokeWidth: 0 } } },
+  { look: "glow-type", name: "Glow Type", text: "Your Title", card: { name: "Glow Type", text: "GLOW TYPE", style: { fontSize: 60, fontWeight: 500, letterSpacing: 12, color: "#ffffff", strokeWidth: 0, shadowColor: "#7fd4ff", shadowBlur: 26, shadowOffsetX: 0, shadowOffsetY: 0 } } },
+  { look: "word-swarm", name: "Word Swarm", text: "Title", card: { name: "Word Swarm", text: "WORD\nSWARM", style: { fontSize: 80, fontWeight: 900, color: "#ffffff", strokeWidth: 0 } } },
+  { look: "blink-card", name: "Blink Card", text: "Your Title", card: { name: "Blink Card", text: "BLINK CARD", style: { fontSize: 60, fontWeight: 300, letterSpacing: 12, color: "#ffffff", backgroundColor: "#d10a2e", strokeWidth: 0 } } },
+];
 export function WorkspaceTextPanel({
   presets,
   defaultStyle,
@@ -125,6 +133,16 @@ export function WorkspaceTextPanel({
         id: created.id,
         trackId: created.trackId,
       });
+  };
+  const addHyperTitle = async (title: (typeof HYPER_TITLES)[number]) => {
+    const time = useTimelineStore.getState().playheadPosition, { width, height } = useProjectStore.getState().project.settings;
+    const made = hyperTitle(title.look, title.text, { width, height, duration: 3, seed: 1 });
+    const created = await insertTimelineOverlay(time, 3, (trackId) => {
+      const clip = useProjectStore.getState().createTextClip(trackId, time, made.text, 3, made.style);
+      if (clip && made.animation) useProjectStore.getState().updateTextAnimation(clip.id, made.animation);
+      return clip;
+    });
+    if (created) useUIStore.getState().select({ type: "text-clip", id: created.id, trackId: created.trackId });
   };
   const addLowerThirdPreset = async (presetId: LowerThirdPresetId) => {
     setAddingLowerThird(true);
@@ -201,6 +219,16 @@ export function WorkspaceTextPanel({
                     className={`workspace-title-preset preset-${preset.name.toLowerCase().replaceAll(" ", "-")}`}
                   >
                     <TitlePresetCard preset={preset} />
+                  </Button>
+                ))}
+              </div>
+              <div className="workspace-library-label">
+                <span>HYPERJUMPER</span>
+              </div>
+              <div className="workspace-title-grid">
+                {HYPER_TITLES.map((title) => (
+                  <Button key={title.look} aria-label={t(title.name)} variant="outline" className="workspace-title-preset" onClick={() => { void addHyperTitle(title); }}>
+                    <TitlePresetCard preset={title.card} />
                   </Button>
                 ))}
               </div>

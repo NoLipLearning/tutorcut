@@ -221,6 +221,25 @@ const MergeClipsItems: React.FC = () => {
   );
 };
 
+/** Several pictures one after another, each for a few frames. */
+const FlickThroughItems: React.FC = () => {
+  const t = useT();
+  const selected = useUIStore((state) => state.selectedItems);
+  const items = useProjectStore((state) => state.project.mediaLibrary.items);
+  const ids = selected.map((item) => item.id).filter((id) => items.some((item) => item.id === id && item.type !== "audio"));
+  if (ids.length < 2) return null;
+  return (
+    <ContextMenuSub>
+      <ContextMenuSubTrigger data-testid="flick-through">{t("Flick through these")}</ContextMenuSubTrigger>
+      <ContextMenuSubContent className="[&_[role=menuitem]]:text-xs">
+        {[2, 3, 5, 10].map((frames) => (
+          <ContextMenuItem key={frames} onSelect={() => void import("../../../services/hyper-edit/quick-tools").then((tools) => tools.addFlickThrough(ids, frames)).then((done) => { if (!done.ok) toast.warning(t("Flick through these"), t(done.message)); })}>{t("A new one every {count} frames", { count: String(frames) })}</ContextMenuItem>
+        ))}
+      </ContextMenuSubContent>
+    </ContextMenuSub>
+  );
+};
+
 /** Right-click menu around any media tile or list row. */
 export const MediaItemContextMenu: React.FC<{
   item: MediaItem;
@@ -242,6 +261,7 @@ export const MediaItemContextMenu: React.FC<{
         <ContextMenuItem onSelect={onOpenInSource}>{t("Open in Source monitor")}</ContextMenuItem>
         <ContextMenuItem onSelect={onAddToTimeline}>{t("Add to timeline")}</ContextMenuItem>
         {item.type !== "image" && <ContextMenuItem data-testid="media-audio-channels" onSelect={() => { openSourceChannelsFor(selectedAudioMediaIds().includes(item.id) ? selectedAudioMediaIds() : [item.id]); }}>{t("Audio channels…")}</ContextMenuItem>}
+        <FlickThroughItems />
         <MergeClipsItems />
         <MediaOrganizeItems item={item} kind="context" />
         <ContextMenuSeparator />

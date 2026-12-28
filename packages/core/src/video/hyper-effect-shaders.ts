@@ -297,6 +297,8 @@ const BODY: Record<HyperEffectType, string> = {
   vec3 pic = 1.0 - exp(-raw * 1.7);
   vec3 v = (pic * (1.0 - spot * 0.85) + 0.05 * tint) * lit + wall * tint;
   return mix(own, clamp(v, 0.0, 1.0), u_amount);`,
+  "hyper-quick": `
+  return own;`,
   "hyper-invert": `
   return mix(own, 1.0 - own, u_amount);`,
   "hyper-holy-glow": `

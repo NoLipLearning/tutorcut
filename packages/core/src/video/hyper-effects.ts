@@ -9,12 +9,13 @@
  * Changes that jump instead of glide use `rate` (changes per second) and a pure hash of (seed, step), so the preview, the
  * export and a second export are the same picture.
  */
+import { FLASHY, hyperQuickLookAt } from "./hyper-quick-looks";
 import type { ProEffectParamSpec, ProEffectSpec, ResolvedProParams } from "./pro-effects";
 
 export const HYPER_EFFECT_TYPES = [
   "hyper-melt", "hyper-burn", "hyper-one-color", "hyper-blocks", "hyper-tv", "hyper-drift", "hyper-lens", "hyper-light-burst",
   "hyper-stretch", "hyper-relief", "hyper-band", "hyper-fractal", "hyper-rays", "hyper-projector", "hyper-invert", "hyper-holy-glow", "hyper-cutout",
-  "hyper-flicker", "hyper-outline",
+  "hyper-flicker", "hyper-outline", "hyper-quick",
 ] as const;
 export type HyperEffectType = (typeof HYPER_EFFECT_TYPES)[number];
 
@@ -103,6 +104,8 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
     strength(80), rate(15), choice("pattern", "Pattern", [["random", "Random"], ["blink", "Bright and dark"], ["hit", "Flash and fade"]]), num("dark", "Darkest", 0, 100, 1, 15, "%"), num("bright", "Brightest", 100, 400, 1, 190, "%"), toggle("whites", "Keep whites", true), ...seeded]),
   "hyper-outline": spec("hyper-outline", "Neon Outline", "Draws thick white outlines with a colored glow", [
     strength(), num("width", "Line width", 1, 40, 0.5, 7, "px"), num("glow", "Glow size", 0, 200, 1, 55, "px"), num("level", "Edge level", 1, 100, 1, 22, "%"), num("keep", "Picture", 0, 100, 1, 35, "%"), num("fill", "Fill", 0, 100, 1, 50, "%"), ...rgb("tint", "Color", [255, 40, 160])]),
+  "hyper-quick": spec("hyper-quick", "Quick Changes", "A burst of strong looks, a new one every few frames, then a rest on the plain picture", [
+    strength(), rate(10), num("burst", "Burst length", 0.2, 10, 0.1, 1, "s"), num("rest", "Rest length", 0, 10, 0.1, 1, "s"), toggle("softer", "Softer, no hard flashes", false), ...seeded]),
 };
 
 /** The ready-made versions in the "Hyperjumper Style" folder, next to the effects themselves. */
@@ -118,6 +121,28 @@ export const HYPER_PRESETS: readonly { readonly id: string; readonly type: Hyper
   { id: "hyper-neon-glow", type: "hyper-holy-glow", label: "Neon Glow", description: "A wide, strong glow in the picture's own colors", params: { amount: 100, rays: 0, size: 70, level: 8 } },
   { id: "hyper-neon-lines", type: "hyper-rays", label: "Neon Lines", description: "Clusters of sharp neon lines and small boxes behind the person", params: { mode: "lines", onlyOn: "background" } },
 ];
+
+/** Quick Changes is not drawn itself: at every moment it is one of the other effects. Needs `time` to be the clip's own. */
+export function resolveQuickChanges<T extends { type: string; params: Record<string, unknown> }>(effect: T): T {
+  if (effect.type !== "hyper-quick") return effect;
+  const of = (key: string, def: number) => { const v = effect.params[key]; return typeof v === "number" && Number.isFinite(v) ? v : def; };
+  const look = hyperQuickLookAt(of("time", 0), { rate: of("rate", 10), burst: Math.max(0.05, of("burst", 1)), rest: of("rest", 1), seed: Math.floor(of("seed", 1)), softer: effect.params.softer === true });
+  if (!look) return { ...effect, params: { ...effect.params, amount: 0 } };
+  const { onlyOn } = effect.params;
+  return { ...effect, type: look.type, params: { ...look.params, amount: (Number(look.params.amount) * of("amount", 100)) / 100, time: of("time", 0), ...(onlyOn !== undefined ? { onlyOn } : {}) } };
+}
+
+/** About how many times in one second this effect flashes the whole picture. */
+export function hyperEffectFlashes({ type, enabled, params }: { readonly type: string; readonly enabled?: boolean; readonly params: Readonly<Record<string, unknown>> }): number {
+  if (enabled === false || (type !== "hyper-quick" && type !== "hyper-flicker")) return 0;
+  const p = Object.fromEntries(HYPER_EFFECT_SPECS[type].params.map(({ key, default: def }) => [key, params[key] ?? def])), rate = Number(p.rate);
+  if (Number(p.amount) < 25 || rate <= 0) return 0;
+  if (type === "hyper-flicker") return Number(p.bright) - Number(p.dark) < 25 ? 0 : Math.round(rate * (p.pattern === "hit" ? 1 : p.pattern === "blink" ? 0.5 : 0.35));
+  // Every hard look comes and goes: one flash.
+  let flashes = 0;
+  for (let i = 0; i < rate; i++) if (FLASHY.has(resolveQuickChanges({ type, params: { ...p, time: i / rate } }).type)) flashes++;
+  return flashes;
+}
 
 /** Effects whose picture depends on the clip's own time; the renderer adds it to `time`. */
 export const HYPER_TIME_DRIVEN: readonly HyperEffectType[] =
@@ -205,6 +230,7 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
     }
     case "hyper-outline":
       return { amount, width: n(p, "width"), glow: n(p, "glow"), level: pct("level"), keep: pct("keep"), fill: pct("fill"), ...colorOf(p, "tint", "c") };
+    case "hyper-quick":
     case "hyper-invert":
     case "hyper-cutout":
       return { amount };
@@ -533,6 +559,7 @@ const SHADE: Record<HyperEffectType, Shade> = {
       return mix(own[k], clamp(v, 0, 1), u.amount);
     }) as Pixel;
   },
+  "hyper-quick": (_x, _y, own) => [own[0], own[1], own[2]],
   "hyper-invert": (_x, _y, own, _f, _w, _h, u) => blend(own, [1 - own[0], 1 - own[1], 1 - own[2]], u.amount),
   "hyper-holy-glow": (x, y, own, fetch, w, h, u) => {
     const cx = u.cx * (w - 1), cy = u.cy * (h - 1), dx = x - cx, dy = y - cy, sum: Pixel = [0, 0, 0];

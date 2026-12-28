@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, Progress, Switch } from "@openreel/ui";
-import { findEnhanceSpeechEffect, getEnhanceSpeechMix, type Clip } from "@openreel/core";
+import { findEnhanceSpeechEffect, getEnhanceSpeechMix, HYPER_SOUND_PRESETS, type Clip } from "@openreel/core";
 import { useT } from "@openreel/i18n/react";
 import { useProjectStore } from "../../../stores/project-store";
 import { useTimelineStore } from "../../../stores/timeline-store";
@@ -11,6 +11,7 @@ import {
   audibleClip, cleanUpVoice, evenOutOf, isMono, lowerOthersOf, LOWER_OTHERS_DB, NOISE_AMOUNT, pitchOf, setEvenOut, setFade,
   setLowerOthers, setMono, setNoiseRemoval, setPitch, setSilence, trySound,
 } from "../../../services/simple-audio";
+import { setSoundLook, soundLookOf } from "../../../services/hyper-edit/quick-tools";
 import { InspectorSlider } from "./shell/InspectorSlider";
 import { ValueField } from "./PrimaryVideoProperties";
 
@@ -139,6 +140,15 @@ function Controls({ clip, locked, canSeparate }: { clip: Clip; locked: boolean; 
       </Toggle>
       <Toggle label="Mix to mono" hint="Plays the same sound in both ears." checked={isMono(clip)} disabled={locked} onChange={(on) => run(() => setMono(id, on))} />
 
+      <div role="group" aria-label={t("Sound looks")}>
+        <p className="simple-audio-heading">{t("Sound looks")}</p>
+        <div className="simple-audio-buttons">
+          {HYPER_SOUND_PRESETS.map((look) => (
+            <Button key={look.id} variant={soundLookOf(clip) === look.id ? "default" : "outline"} size="sm" disabled={locked} title={t(look.description)} aria-pressed={soundLookOf(clip) === look.id}
+              onClick={() => run(() => setSoundLook(id, soundLookOf(clip) === look.id ? null : look.id))}>{t(look.label)}</Button>
+          ))}
+        </div>
+      </div>
       <div className="simple-audio-buttons">
         <Button variant="outline" size="sm" disabled={locked} onClick={() => run(() => setSilence([clip], true))}>{t(hasRange ? "Silence marked section" : "Silence clip")}</Button>
         <Button variant="outline" size="sm" disabled={locked || !points.some((point) => point.value === 0)} onClick={() => run(() => setSilence([clip], false))}>{t("Restore sound")}</Button>
