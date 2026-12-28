@@ -33,7 +33,7 @@ export const SpeedTab: React.FC<SpeedTabProps> = ({
             <InspectorSection
               title={t("Speed & Direction")}
               sectionId="speed"
-              defaultOpen={false}
+              defaultOpen
             >
               <SpeedSection clip={selectedClip as Clip} />
             </InspectorSection>

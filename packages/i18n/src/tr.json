@@ -8221,5 +8221,17 @@
   "Fly in": "Uçarak gel",
   "Stand up": "Ayağa kalk",
   "Slam": "Sert çarpış",
-  "Fly through": "İçinden uç"
+  "Fly through": "İçinden uç",
+  "Freeze as Photo": "Fotoğraf olarak dondur",
+  "Freeze as photo": "Fotoğraf olarak dondur",
+  "Smooth slow motion": "Akıcı ağır çekim",
+  "Draws the pictures in between, so slow footage stays smooth.": "Aradaki kareleri çizer, böylece yavaşlatılan görüntü akıcı kalır.",
+  "Clean up video": "Videoyu temizle",
+  "Camera views": "Kamera görünümleri",
+  "Add camera view: {name}": "Kamera görünümü ekle: {name}",
+  "Could not add this camera view": "Bu kamera görünümü eklenemedi",
+  "Camcorder": "El kamerası",
+  "Security camera": "Güvenlik kamerası",
+  "Night vision": "Gece görüşü",
+  "Heat camera": "Termal kamera"
 }

@@ -2560,6 +2560,8 @@ button.workspace-track-badge:hover {
   height: 100%;
   object-fit: cover;
 }
+.camera-view-tiles > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.camera-view-tiles button > span { aspect-ratio: 16 / 9; height: auto; }
 .title-3d-move {
   display: flex;
   align-items: center;

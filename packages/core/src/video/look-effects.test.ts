@@ -26,7 +26,7 @@ describe("the second effects pack", () => {
     expect(new Set(LOOK_PRESETS.map((p) => p.id)).size).toBe(LOOK_PRESETS.length);
   });
   it("changes with time and shows the same picture for the same moment", () => {
-    for (const type of ["look-flash", "look-specks", "look-leak", "look-shake", "look-film", "look-tv", "look-view", "look-water"]) {
+    for (const type of ["look-flash", "look-specks", "look-leak", "look-shake", "look-film", "look-tv", "look-view", "look-water", "look-photo", "look-weather"]) {
       const one = run(type, { time: 0.1 }, picture(stripes));
       expect(run(type, { time: 0.1 }, picture(stripes)), type).toEqual(one);
       expect(apart(run(type, { time: 0.6 }, picture(stripes)), one), type).toBeGreaterThan(0.05);
@@ -104,5 +104,26 @@ describe("repair", () => {
     expect(change(80, 55, 40)).toBeGreaterThan(0.3);
     expect(change(60, 90, 200)).toBe(0);
     expect(change(128, 128, 128)).toBe(0);
+  });
+});
+
+describe("photo and weather", () => {
+  it("the photo lands with a flash, has its border, and stays", () => {
+    const frame = (time: number, params = {}) => run("look-photo", { time, turn: 0, ...params }, picture(stripes));
+    expect(at(frame(0), 80, 45)[0]).toBeGreaterThan(200);
+    expect(apart(frame(3), frame(4))).toBeLessThan(0.01);
+    // 72 % of the width: the picture ends at 22, its border is there.
+    expect(at(frame(4), 21, 45).slice(0, 3)).toEqual([250, 248, 242]);
+    expect(at(frame(4, { dark: 100 }), 4, 45)[0]).toBeLessThan(5);
+  });
+  it("fire burns from below, rain and snow take their color, more is more", () => {
+    const seen = (params: Record<string, unknown>) => run("look-weather", { time: 2, ...params }, picture(() => [0, 0, 0]));
+    const rows = (data: Uint8ClampedArray, from: number, to: number) => { let sum = 0; for (let y = from; y < to; y++) for (let x = 0; x < W; x++) sum += data[(y * W + x) * 4]; return sum / (W * (to - from)); };
+    const fire = seen({ kind: "fire" });
+    expect(rows(fire, 80, 90)).toBeGreaterThan(rows(fire, 0, 20) + 60);
+    for (const kind of ["embers", "smoke", "fog", "snow", "rain"]) expect(rows(seen({ kind, many: 95 }), 0, 90), kind).toBeGreaterThan(rows(seen({ kind, many: 10 }), 0, 90));
+    const snow = seen({ kind: "snow", many: 100, tintR: 0, tintG: 255, tintB: 0 });
+    expect(Math.max(...snow.filter((_, i) => i % 4 === 1))).toBeGreaterThan(150);
+    expect(Math.max(...snow.filter((_, i) => i % 4 === 0))).toBe(0);
   });
 });

@@ -1,3 +1,4 @@
+import { CleanVideoButton } from "./CleanVideoButton";
 import { keyboardShortcuts } from "../../services/keyboard-shortcuts";
 import { useSimpleScreen } from "../../stores/screen-store";
 import { clockTime } from "./SimpleTimelineToolbar";
@@ -1038,7 +1039,7 @@ const InspectorPanelBody = React.memo(function InspectorPanelBody({ selectedItem
               {visibleInspectorTab === "transform" && selectedTimelineClip && sceneOfClip(project, selectedTimelineClip) && (
                 <React.Suspense fallback={null}><SceneSection key={clipId} clipId={clipId} /><OpenLayers clipId={clipId} /></React.Suspense>
               )}
-              {visibleInspectorTab === "transform" && selectedTimelineClip && <TrackButton clipId={clipId} />}
+              {visibleInspectorTab === "transform" && selectedTimelineClip && <div className="grid grid-cols-2 gap-2 pt-3 text-xs empty:hidden [&_button]:px-2 [&_button]:text-xs"><TrackButton clipId={clipId} /><CleanVideoButton clipId={clipId} /></div>}
               <div className="workspace-inspector-tab-stack" data-clip-type={clipType}>
                 {tabIds.includes("transform") && (
                   <div

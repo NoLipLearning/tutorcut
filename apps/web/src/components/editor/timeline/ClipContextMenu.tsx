@@ -58,7 +58,7 @@ import { canTrack } from "../OpenTrack";
 import { useTrackPanelStore } from "../../../stores/track-panel-store";
 import { groupSelectedClips, makeSubsequenceCommand, nestSelectedClips, openNestClip, ungroupSelectedClips } from "../../../services/sequence-commands";
 import { synchronizeSelectedClips } from "../../../services/sync-clips-commands";
-import { copyProperties, extendFrameAtPlayhead, pasteProperties, stitchClips, useCopiedProperties } from "../../../services/clip-commands";
+import { copyProperties, extendFrameAtPlayhead, freezeAsPhoto, pasteProperties, stitchClips, useCopiedProperties } from "../../../services/clip-commands";
 import { useSimpleScreen } from "../../../stores/screen-store";
 import { keyboardShortcuts } from "../../../services/keyboard-shortcuts";
 import { AddToLibraryItem } from "./AddToLibraryItem";
@@ -164,8 +164,7 @@ export function ClipContextMenu({
   const isVideoWithAudio =
     isVideo &&
     mediaItem?.type === "video" &&
-    mediaItem?.metadata?.channels &&
-    mediaItem.metadata.channels > 0;
+    (mediaItem.metadata?.channels ?? 0) > 0;
 
   const selectedCount = useUIStore((state) => state.selectedItems.length);
   const splitEditFrames = useEditorWorkspaceStore((state) => state.splitEditFrames);
@@ -299,6 +298,7 @@ export function ClipContextMenu({
         {item(t("Split at Playhead"), "editing.split", () => void handleSplit(), editingDisabled || !isPlayheadOnClip)}
         {item(t("Stitch"), "editing.stitch", () => stitchClips(clip.id), editingDisabled || selectedCount < 2)}
         {item(t("Extend Frame"), "editing.extendFrame", () => extendFrameAtPlayhead(clip.id), editingDisabled || isAudio || !isPlayheadOnClip)}
+        {!isAudio && <ContextMenuItem data-testid="freeze-photo" disabled={editingDisabled || !isPlayheadOnClip} onSelect={run(() => freezeAsPhoto(clip.id))}>{t("Freeze as Photo")}</ContextMenuItem>}
         {isVideoWithAudio && <ContextMenuItem disabled={editingDisabled} onSelect={() => void handleSeparateAudio()}>{t("Separate Audio and Video")}</ContextMenuItem>}
         {(isAudio || isVideoWithAudio) && item(t("Silence Audio"), "editing.silenceAudio", command("editing.silenceAudio"), editingDisabled)}
         {(isAudio || isVideoWithAudio) && item(t("Restore Audio"), "editing.restoreAudio", command("editing.restoreAudio"), editingDisabled)}
@@ -352,6 +352,7 @@ export function ClipContextMenu({
       <ContextMenuItem data-testid="ungroup-clips" disabled={editingDisabled || !clip.groupId} onSelect={() => { void ungroupSelectedClips(); onClose?.(); }}><Ungroup size={14} aria-hidden />{t("Ungroup")}</ContextMenuItem>
       <ContextMenuItem disabled={editingDisabled || selectedCount < 2} onSelect={() => { stitchClips(clip.id); onClose?.(); }}><Group size={14} aria-hidden />{t("Stitch")}</ContextMenuItem>
       <ContextMenuItem disabled={editingDisabled || isAudio || !isPlayheadOnClip} onSelect={() => { extendFrameAtPlayhead(clip.id); onClose?.(); }}><ArrowRightToLine size={14} aria-hidden />{t("Extend Frame")}</ContextMenuItem>
+      <ContextMenuItem data-testid="freeze-photo" disabled={editingDisabled || isAudio || !isPlayheadOnClip} onSelect={() => { freezeAsPhoto(clip.id); onClose?.(); }}><Image size={14} aria-hidden />{t("Freeze as Photo")}</ContextMenuItem>
       <ContextMenuItem onSelect={() => { copyProperties(clip.id); onClose?.(); }}><Copy size={14} aria-hidden />{t("Copy Properties")}</ContextMenuItem>
       <ContextMenuItem disabled={editingDisabled || !copiedProperties} onSelect={() => { pasteProperties(clip.id); onClose?.(); }}><Copy size={14} aria-hidden />{t("Paste Properties")}</ContextMenuItem>
       <SynchronizeItems clipId={clip.id} disabled={editingDisabled} onClose={onClose} />

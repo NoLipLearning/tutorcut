@@ -8221,5 +8221,17 @@
   "Fly in": "Arrivée en vol",
   "Stand up": "Se redresser",
   "Slam": "Impact",
-  "Fly through": "Traversée"
+  "Fly through": "Traversée",
+  "Freeze as Photo": "Figer en photo",
+  "Freeze as photo": "Figer en photo",
+  "Smooth slow motion": "Ralenti fluide",
+  "Draws the pictures in between, so slow footage stays smooth.": "Dessine les images intermédiaires pour que le ralenti reste fluide.",
+  "Clean up video": "Nettoyer la vidéo",
+  "Camera views": "Vues de caméra",
+  "Add camera view: {name}": "Ajouter la vue de caméra : {name}",
+  "Could not add this camera view": "Impossible d’ajouter cette vue de caméra",
+  "Camcorder": "Caméscope",
+  "Security camera": "Caméra de surveillance",
+  "Night vision": "Vision nocturne",
+  "Heat camera": "Caméra thermique"
 }

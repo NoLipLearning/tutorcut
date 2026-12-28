@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Clip, Project } from "../types";
 import { applyTimelineToolEdits, prepareTimelineToolEdit } from "./timeline-tool-edit";
 import { prepareClipSplit } from "./clip-fragments";
-import { planExtendFrame } from "./clip-hold";
+import { planExtendFrame, planFreezePhoto } from "./clip-hold";
 import { planMagneticLayout } from "./magnetic-track";
 import { planClipSpeedEdit } from "./clip-speed-edit";
 import { getSpeedEngine } from "../video/speed-engine";
@@ -65,6 +65,33 @@ describe("extend frame", () => {
     engine.getClipSpeedData("held")!.holdsLastFrame = true;
     expect(engine.getSourceTimeAtPlaybackTime("held", 3.5)).toBeCloseTo(3.5, 6);
     expect(engine.getSourceTimeAtPlaybackTime("held", 5)).toBeCloseTo(3.999, 6);
+  });
+});
+
+describe("photo freeze", () => {
+  const photo = { id: "fx", type: "look-photo", enabled: true, params: {} };
+  const effects = (p: Project, track = 0) => [...clips(p, track)].sort((a, b) => a.startTime - b.startTime).map((c) => c.effects.length);
+
+  it("puts the frame on the timeline as a clip of its own, and the video goes on after it", () => {
+    const p = project([{ id: "v", clips: [clip("a", "v", 0, 6), clip("b", "v", 6, 3)] }, { id: "s", clips: [clip("as", "s", 0, 6, { mediaId: "s" })], extra: { type: "audio" } }]);
+    const next = applyTimelineToolEdits(p, planFreezePhoto(p, ["a", "as"], 2, 1.5, "op", photo).edits);
+    const [before, held, after, last] = [...clips(next)].sort((a, b) => a.startTime - b.startTime);
+    expect([before, held, after, last].map((c) => [+c.startTime.toFixed(3), +c.duration.toFixed(3)])).toEqual([[0, 2.033], [2.033, 1.5], [3.533, 3.967], [7.5, 3]]);
+    expect(effects(next)).toEqual([0, 1, 0, 0]);
+    // The frame under the playhead, and the footage goes on right after it.
+    expect(held.outPoint).toBeCloseTo(before.outPoint, 6);
+    expect(after.inPoint).toBeCloseTo(before.outPoint, 6);
+    expect(brief(next, 1).map(([, start, long]) => [start, long])).toEqual([[0, 2.033], [2.033, 1.5], [3.533, 3.967]]);
+    expect(effects(next, 1)).toEqual([0, 0, 0]);
+  });
+
+  it("works on the last frame, and again in the same place", () => {
+    const p = project([{ id: "v", clips: [clip("a", "v", 0, 4)] }]);
+    const once = applyTimelineToolEdits(p, planFreezePhoto(p, ["a"], 3.999, 2, "op", photo).edits);
+    expect(brief(once).map(([, start, long]) => [start, long])).toEqual([[0, 4], [4, 2]]);
+    const twice = applyTimelineToolEdits(once, planFreezePhoto(once, ["a"], 1, 2, "op2", photo).edits);
+    expect(effects(twice)).toEqual([0, 1, 0, 1]);
+    expect(Math.max(...clips(twice).map((c) => c.startTime + c.duration))).toBeCloseTo(8, 5);
   });
 });
 

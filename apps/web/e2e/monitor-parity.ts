@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { settle, waitForPresentedPlayhead } from "./helpers";
 
 export const PROGRAM = 'canvas[aria-label^="Program frame"]';
-const W = 160, H = 90;
+export const W = 160, H = 90;
 
 /** A new project on the simple screen. */
 export async function start(page: Page): Promise<void> {

@@ -1,4 +1,4 @@
-import type { Clip } from "../types/timeline";
+import type { Clip, Effect } from "../types/timeline";
 import type { Project } from "../types/project";
 import { diffPlan } from "./premiere-edits";
 import { prepareClipSplit } from "./clip-fragments";
@@ -119,4 +119,26 @@ export function planHoldFrameAt(
   const hold = Math.max(...held.map(clipHold)) + seconds;
   work = applyTimelineToolEdits(work, planExtendFrame(work, { clipIds: held.map((clip) => clip.id), hold, push: true }).edits);
   return diffPlan(project, work, "Extend frame");
+}
+
+/**
+ * Photo freeze: the frame at `time` stays for `seconds` as a clip of its own with `effect` on it, and the video goes on
+ * after it.
+ */
+export function planFreezePhoto(project: Project, clipIds: readonly string[], time: number, seconds: number, operationId: string, effect: Effect): TimelineToolPlan {
+  let work = applyTimelineToolEdits(project, planHoldFrameAt(project, clipIds, time, seconds, operationId).edits);
+  const wanted = new Set(clipIds), photos = new Set<string>();
+  const isSound = (mediaId: string) => project.mediaLibrary.items.find((item) => item.id === mediaId)?.type === "audio";
+  for (const clip of work.timeline.tracks.flatMap((track) => track.clips)) {
+    if (!wanted.has(clip.id)) continue;
+    const from = clip.startTime + clip.duration - seconds;
+    if (time < clip.startTime - EPS || time > clip.startTime + clip.duration + EPS) continue;
+    if (from <= clip.startTime + EPS) { photos.add(clip.id); continue; }
+    const split = prepareClipSplit(work, clip.id, from, `${operationId}-photo`);
+    work = applyTimelineToolEdits(work, split.edits);
+    photos.add(split.rightClipId);
+  }
+  work = { ...work, timeline: { ...work.timeline, tracks: work.timeline.tracks.map((track) => track.type === "audio" ? track : { ...track, clips: track.clips.map((clip) =>
+    photos.has(clip.id) && !isSound(clip.mediaId) ? { ...clip, effects: [...clip.effects, { ...effect, id: `${effect.id}-${clip.id}` }] } : clip) }) } };
+  return diffPlan(project, work, "Freeze as photo");
 }

@@ -8221,5 +8221,17 @@
   "Fly in": "Fly in",
   "Stand up": "Stand up",
   "Slam": "Slam",
-  "Fly through": "Fly through"
+  "Fly through": "Fly through",
+  "Freeze as Photo": "Freeze as Photo",
+  "Freeze as photo": "Freeze as photo",
+  "Smooth slow motion": "Smooth slow motion",
+  "Draws the pictures in between, so slow footage stays smooth.": "Draws the pictures in between, so slow footage stays smooth.",
+  "Clean up video": "Clean up video",
+  "Camera views": "Camera views",
+  "Add camera view: {name}": "Add camera view: {name}",
+  "Could not add this camera view": "Could not add this camera view",
+  "Camcorder": "Camcorder",
+  "Security camera": "Security camera",
+  "Night vision": "Night vision",
+  "Heat camera": "Heat camera"
 }

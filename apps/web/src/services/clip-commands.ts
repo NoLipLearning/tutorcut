@@ -1,4 +1,4 @@
-import { captureProperties, planHoldFrameAt, planPasteProperties, planStitch, type CopiedProperties, type TimelineToolPlan } from "@openreel/core";
+import { captureProperties, planFreezePhoto, planHoldFrameAt, PRO_EFFECT_DEFAULTS, planPasteProperties, planStitch, type CopiedProperties, type Project, type TimelineToolPlan } from "@openreel/core";
 import { translateNow } from "@openreel/i18n/translate";
 import { v4 as uuidv4 } from "uuid";
 import { create } from "zustand";
@@ -12,6 +12,7 @@ import { settleMagneticTracks } from "./magnetic-tracks";
 
 /** The everyday clip commands of the simple screen: stitch, extend frame, copy and paste properties, magnetic tracks. */
 const HOLD_SECONDS = 1;
+const PHOTO_SECONDS = 2;
 
 /** The clicked item, or everything selected when it is part of the selection. Linked sound comes along. */
 function targets(clickedId?: string): string[] {
@@ -42,19 +43,33 @@ export function stitchClips(clickedId?: string): void {
   if (plan.grouped) toast.info(title, translateNow("Pieces with something cut out between them were grouped, so they move and delete together."));
 }
 
+/** The clicked or selected clips, or else the one you see at the playhead. */
+function atPlayhead(project: Project, time: number, clickedId?: string): string[] {
+  const ids = targets(clickedId);
+  if (ids.length) return ids;
+  const top = project.timeline.tracks.find((track) => track.type !== "audio" && !track.hidden && !track.locked && track.clips.some((clip) => time >= clip.startTime && time < clip.startTime + clip.duration));
+  const clip = top?.clips.find((item) => time >= item.startTime && time < item.startTime + item.duration);
+  return clip ? getLinkedTimelineSelection(project, [clip.id], true) : [];
+}
+
 export function extendFrameAtPlayhead(clickedId?: string): void {
   const time = useTimelineStore.getState().playheadPosition;
   apply(translateNow("Extend frame"), () => {
     const project = useProjectStore.getState().getFullProject();
-    let ids = targets(clickedId);
-    if (!ids.length) {
-      // Nothing selected: the clip you see at the playhead.
-      const top = project.timeline.tracks.find((track) => track.type !== "audio" && !track.hidden && !track.locked && track.clips.some((clip) => time >= clip.startTime && time < clip.startTime + clip.duration));
-      const clip = top?.clips.find((item) => time >= item.startTime && time < item.startTime + item.duration);
-      if (clip) ids = getLinkedTimelineSelection(project, [clip.id], true);
-    }
-    return planHoldFrameAt(project, ids, time, HOLD_SECONDS, uuidv4());
+    return planHoldFrameAt(project, atPlayhead(project, time, clickedId), time, HOLD_SECONDS, uuidv4());
   });
+}
+
+/** The frame at the playhead becomes a printed photo for two seconds, then the video goes on. */
+export function freezeAsPhoto(clickedId?: string): void {
+  const time = useTimelineStore.getState().playheadPosition;
+  const plan = apply(translateNow("Freeze as photo"), () => {
+    const project = useProjectStore.getState().getFullProject();
+    return planFreezePhoto(project, atPlayhead(project, time, clickedId), time, PHOTO_SECONDS, uuidv4(), { id: `fx-${uuidv4()}`, type: "look-photo", enabled: true, params: { ...PRO_EFFECT_DEFAULTS["look-photo"] } });
+  });
+  // Its settings are what one wants to change next.
+  const photo = plan && useProjectStore.getState().project.timeline.tracks.flatMap((track) => track.clips).find((clip) => clip.startTime >= time - 0.1 && clip.startTime <= time + 0.1 && clip.effects.at(-1)?.type === "look-photo");
+  if (photo) useUIStore.getState().select({ type: "clip", id: photo.id, trackId: photo.trackId });
 }
 
 export const useCopiedProperties = create<{ copied: CopiedProperties | null }>(() => ({ copied: null }));

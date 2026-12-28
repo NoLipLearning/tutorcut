@@ -38,6 +38,7 @@ import {
   LOWER_THIRD_PRESETS,
   type LowerThirdPresetId,
 } from "../../services/lower-third-presets";
+import { CameraViewTiles } from "./CameraViewTiles";
 import { useT } from "@openreel/i18n/react";
 import { translateNow } from "@openreel/i18n/translate";
 
@@ -229,6 +230,10 @@ export function WorkspaceTextPanel({
                 <span>3D TITLES</span>
               </div>
               <AddTitle3D />
+              <div className="workspace-library-label">
+                <span>CAMERA VIEWS</span>
+              </div>
+              <CameraViewTiles />
               <div className="workspace-library-label">
                 <span>HYPERJUMPER</span>
               </div>

@@ -8221,5 +8221,17 @@
   "Fly in": "Přilétnout",
   "Stand up": "Postavit se",
   "Slam": "Prudký dopad",
-  "Fly through": "Proletět skrz"
+  "Fly through": "Proletět skrz",
+  "Freeze as Photo": "Zastavit jako fotku",
+  "Freeze as photo": "Zastavit jako fotku",
+  "Smooth slow motion": "Plynulé zpomalení",
+  "Draws the pictures in between, so slow footage stays smooth.": "Dokreslí mezilehlé snímky, takže zpomalený záběr zůstane plynulý.",
+  "Clean up video": "Vyčistit video",
+  "Camera views": "Pohledy kamer",
+  "Add camera view: {name}": "Přidat pohled kamery: {name}",
+  "Could not add this camera view": "Tento pohled kamery nelze přidat",
+  "Camcorder": "Videokamera",
+  "Security camera": "Bezpečnostní kamera",
+  "Night vision": "Noční vidění",
+  "Heat camera": "Termokamera"
 }

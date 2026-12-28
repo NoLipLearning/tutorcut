@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { seek, settle } from "./helpers";
-import { compare, PROGRAM, start, startWithVideo } from "./monitor-parity";
+import { compare, H, PROGRAM, start, startWithVideo, W } from "./monitor-parity";
 import { exportTo } from "./motion-track-flow";
 
 const CALLOUTS = ["arrow", "bubble", "box", "circle", "highlight", "spotlight", "blur", "pixels", "magnify"];

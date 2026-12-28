@@ -9,6 +9,8 @@ import { translateNow } from "@openreel/i18n/translate";
 
 export type ClipSpeedChange =
   | { speed: number }
+  /** Slow motion: both in one step. */
+  | { speed: number; timeInterpolation: TimeInterpolation }
   | { reversed: boolean }
   | { timeInterpolation: TimeInterpolation }
   | { interpolationQuality: NonNullable<Clip["interpolationQuality"]> };
@@ -30,22 +32,23 @@ export async function editClipSpeed(projectId: string, clipId: string, changes: 
   if (ids.some(id => !state.project.timeline.tracks.some(track => !track.locked && track.clips.some(clip => clip.id === id)))) return false;
   const changed = ids.some(id => {
     const clip = state.getClip(id)!;
-    return Object.entries(changes).some(([field, value]) => (field === "speed" ? clip.speed ?? 1 : field === "reversed" ? clip.reversed ?? false
+    return Object.entries(changes).some(([field, value]) => (field !== "timeInterpolation" || id === clipId) && (field === "speed" ? clip.speed ?? 1 : field === "reversed" ? clip.reversed ?? false
       : field === "timeInterpolation" ? effectiveTimeInterpolation(clip) : clip[field as keyof Clip]) !== value);
   });
   if (!changed) return false;
   const session = new EditingSession();
   const transaction = session.beginTransaction();
   try {
-    if ("speed" in changes || "reversed" in changes) {
+    if (streamEdit) {
       for (const id of ids) {
         const result = await session.applyAction({
           type: "speed" in changes ? "clip/setSpeed" : "clip/setReverse",
-          id: crypto.randomUUID(), timestamp: Date.now(), params: { clipId: id, ...changes },
+          id: crypto.randomUUID(), timestamp: Date.now(), params: { clipId: id, ...("speed" in changes ? { speed: changes.speed } : "reversed" in changes ? { reversed: changes.reversed } : {}) },
         });
         if (!result.success) throw new Error(result.error?.message ?? "The clip could not be edited.");
       }
-    } else {
+    }
+    if ("timeInterpolation" in changes || "interpolationQuality" in changes) {
       const result = await session.applyAction("timeInterpolation" in changes
         ? { type: "clip/setTimeInterpolation", id: crypto.randomUUID(), timestamp: Date.now(), params: { clipId, timeInterpolation: changes.timeInterpolation } }
         : { type: "clip/setInterpolationQuality", id: crypto.randomUUID(), timestamp: Date.now(), params: { clipId, interpolationQuality: changes.interpolationQuality } });

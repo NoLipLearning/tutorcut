@@ -8221,5 +8221,17 @@
   "Fly in": "Bay vào",
   "Stand up": "Đứng dậy",
   "Slam": "Đập mạnh",
-  "Fly through": "Bay xuyên qua"
+  "Fly through": "Bay xuyên qua",
+  "Freeze as Photo": "Đóng băng thành ảnh",
+  "Freeze as photo": "Đóng băng thành ảnh",
+  "Smooth slow motion": "Chuyển động chậm mượt",
+  "Draws the pictures in between, so slow footage stays smooth.": "Vẽ thêm các hình ở giữa để cảnh quay chậm vẫn mượt.",
+  "Clean up video": "Làm sạch video",
+  "Camera views": "Góc nhìn máy quay",
+  "Add camera view: {name}": "Thêm góc nhìn máy quay: {name}",
+  "Could not add this camera view": "Không thể thêm góc nhìn máy quay này",
+  "Camcorder": "Máy quay cầm tay",
+  "Security camera": "Camera an ninh",
+  "Night vision": "Nhìn ban đêm",
+  "Heat camera": "Camera nhiệt"
 }

@@ -4,23 +4,24 @@
  * each one is whole in its own file, with the processor and the graphics card version side by side.
  */
 import type { HyperParts } from "./hyper-parts";
-import { LOOK_FILM, LOOK_KALEIDO, LOOK_SHAKE, LOOK_TV, LOOK_VIEW, LOOK_WATER } from "./look-camera";
+import { LOOK_FILM, LOOK_KALEIDO, LOOK_PHOTO, LOOK_SHAKE, LOOK_TV, LOOK_VIEW, LOOK_WATER } from "./look-camera";
 import { LOOK_CLEAN, LOOK_DRAWN, LOOK_SKIN } from "./look-drawn";
 import { LOOK_FLASH, LOOK_GLINTS, LOOK_GLOW, LOOK_LEAK, LOOK_SPECKS } from "./look-light";
+import { LOOK_WEATHER } from "./look-weather";
 import type { ProEffectCategory } from "./pro-effects";
 
 export const LOOK_EFFECT_TYPES = [
-  "look-flash", "look-glints", "look-specks", "look-glow", "look-leak", "look-shake", "look-kaleido", "look-film", "look-tv", "look-view", "look-water", "look-drawn", "look-clean", "look-skin",
+  "look-flash", "look-glints", "look-specks", "look-glow", "look-leak", "look-shake", "look-kaleido", "look-film", "look-tv", "look-view", "look-water", "look-drawn", "look-clean", "look-skin", "look-photo", "look-weather",
 ] as const;
 export type LookEffectType = (typeof LOOK_EFFECT_TYPES)[number];
 const SET: ReadonlySet<string> = new Set(LOOK_EFFECT_TYPES);
 export const isLookEffectType = (type: string): type is LookEffectType => SET.has(type);
 
 export const LOOK: Readonly<Record<LookEffectType, HyperParts & { readonly category: ProEffectCategory }>> = {
-  "look-flash": { ...LOOK_FLASH, category: "Light" }, "look-glints": { ...LOOK_GLINTS, category: "Light" }, "look-specks": { ...LOOK_SPECKS, category: "Light" }, "look-glow": { ...LOOK_GLOW, category: "Light" }, "look-leak": { ...LOOK_LEAK, category: "Light" },
+  "look-flash": { ...LOOK_FLASH, category: "Light" }, "look-glints": { ...LOOK_GLINTS, category: "Light" }, "look-specks": { ...LOOK_SPECKS, category: "Light" }, "look-glow": { ...LOOK_GLOW, category: "Light" }, "look-leak": { ...LOOK_LEAK, category: "Light" }, "look-weather": { ...LOOK_WEATHER, category: "Light" },
   "look-shake": { ...LOOK_SHAKE, category: "Distort" }, "look-kaleido": { ...LOOK_KALEIDO, category: "Distort" }, "look-water": { ...LOOK_WATER, category: "Distort" },
   "look-film": { ...LOOK_FILM, category: "Film and TV" }, "look-tv": { ...LOOK_TV, category: "Film and TV" }, "look-view": { ...LOOK_VIEW, category: "Film and TV" },
-  "look-drawn": { ...LOOK_DRAWN, category: "Stylize" }, "look-clean": { ...LOOK_CLEAN, category: "Repair" }, "look-skin": { ...LOOK_SKIN, category: "Repair" },
+  "look-drawn": { ...LOOK_DRAWN, category: "Stylize" }, "look-photo": { ...LOOK_PHOTO, category: "Stylize" }, "look-clean": { ...LOOK_CLEAN, category: "Repair" }, "look-skin": { ...LOOK_SKIN, category: "Repair" },
 };
 
 /** These move the picture itself, so the see-through parts of a title or a cut-out move along. */
@@ -50,12 +51,20 @@ export const LOOK_PRESETS: readonly Preset[] = [
   preset("look-view", "view-heat", "Camera: Heat", "Warm is yellow, cold is blue", { kind: "heat", noise: 15, lines: 10 }),
   preset("look-view", "view-xray", "Camera: X-ray", "Light and dark change places in cold blue", { kind: "xray", lines: 8, noise: 20 }),
   preset("look-view", "view-security", "Camera: Security", "A cheap camera in the corner of a shop", { kind: "security", noise: 45 }),
+  preset("look-view", "view-finder", "Camera: Viewfinder", "The marks of a camcorder, with a blinking red light", { kind: "plain", marks: "finder", noise: 10, lines: 0, edges: 25 }),
   preset("look-water", "water-heat", "Water: Hot Air", "The air shimmers over a hot road", { kind: "heat" }),
   preset("look-water", "water-rain", "Water: Rain on Glass", "Drops run down a window in front of the shot", { kind: "rain" }),
   preset("look-water", "water-blocks", "Water: Glass Blocks", "Seen through a wall of thick glass", { kind: "blocks" }),
   preset("look-drawn", "drawn-pencil", "Drawn: Pencil", "A gray pencil drawing that is redrawn all the time", { kind: "pencil", color: 0, rate: 8 }),
   preset("look-drawn", "drawn-paint", "Drawn: Oil Painting", "Broad flat dabs of paint on cloth", { kind: "paint", size: 140 }),
   preset("look-drawn", "drawn-ink", "Drawn: Ink", "Only black and white", { kind: "ink", color: 0 }),
+  preset("look-weather", "weather-embers", "Weather: Embers", "Glowing sparks rise from a fire below the shot", { kind: "embers", many: 55 }),
+  preset("look-weather", "weather-smoke", "Weather: Smoke", "Thick gray smoke rises", { kind: "smoke", many: 45, tintR: 170, tintG: 172, tintB: 178 }),
+  preset("look-weather", "weather-fog", "Weather: Fog", "Low fog drifts by", { kind: "fog", many: 55 }),
+  preset("look-weather", "weather-snow", "Weather: Snow", "Soft flakes, near and far", { kind: "snow", many: 60 }),
+  preset("look-weather", "weather-storm", "Weather: Rainstorm", "Hard rain blown by the wind", { kind: "rain", many: 90, wind: 60, speed: 1.3 }),
+  preset("look-weather", "weather-inferno", "Weather: Inferno", "The whole shot is in flames", { kind: "fire", many: 95, size: 130, speed: 1.2 }),
+  preset("look-photo", "photo-holiday", "Photo: Holiday Print", "Smaller, more turned, on a bright background", { size: 58, turn: 8, border: 4, dark: 10, blur: 70 }),
   preset("look-clean", "clean-dark", "Clean Up: Dark Footage", "Strong, for shots made at night", { amount: 90, near: 60, color: 100, size: 9 }),
   preset("look-skin", "skin-natural", "Skin: Natural", "Hardly visible", { amount: 40, texture: 60, size: 10 }),
   preset("look-skin", "skin-studio", "Skin: Studio", "Soft and a little brighter", { amount: 80, texture: 25, size: 18, light: 30 }),

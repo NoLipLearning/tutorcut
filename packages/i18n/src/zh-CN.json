@@ -8221,5 +8221,17 @@
   "Fly in": "飞入",
   "Stand up": "立起",
   "Slam": "砸入",
-  "Fly through": "穿越"
+  "Fly through": "穿越",
+  "Freeze as Photo": "定格为照片",
+  "Freeze as photo": "定格为照片",
+  "Smooth slow motion": "平滑慢动作",
+  "Draws the pictures in between, so slow footage stays smooth.": "补画中间的画面，让慢放的素材保持流畅。",
+  "Clean up video": "清理视频",
+  "Camera views": "摄像机画面",
+  "Add camera view: {name}": "添加摄像机画面：{name}",
+  "Could not add this camera view": "无法添加此摄像机画面",
+  "Camcorder": "便携摄像机",
+  "Security camera": "监控摄像头",
+  "Night vision": "夜视",
+  "Heat camera": "热成像"
 }

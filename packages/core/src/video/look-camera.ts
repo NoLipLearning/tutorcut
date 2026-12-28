@@ -1,5 +1,5 @@
 /** Looks of a camera, a film or a screen: shake, mirrors, film, television, special cameras, water and glass. */
-import { advanced, choice, clamp, colorOf, fract, hash, luma, mix, n, noise, num, onlyWhen, rgb, seeded, seedOf, smooth, softPx, strength, TAU, timeOf, type Fetch, type HyperParts, type Pixel } from "./hyper-parts";
+import { advanced, choice, clamp, colorOf, fract, GOLDEN, hash, luma, mix, n, noise, num, onlyWhen, rgb, seeded, seedOf, smooth, softPx, strength, TAU, timeOf, type Fetch, type HyperParts, type Pixel } from "./hyper-parts";
 import { every, since } from "./look-light";
 import type { ResolvedProParams } from "./pro-effects";
 
@@ -42,6 +42,44 @@ export const LOOK_SHAKE: HyperParts = {
     sum += mirrorPx(vec2(q.x * c + q.y * s, q.y * c - q.x * s) / z + vec2(w, h) * 0.5 - 0.5 - mix(vec2(u_x0, u_y0), vec2(u_x1, u_y1), t) * h) / 9.0;
   }
   return sum;`,
+};
+
+/** Goes a little too far and comes back, as a photo that lands. */
+const land = (t: number) => { const p = clamp(t, 0, 1) - 1; return 1 + 2.4 * p * p * p + 1.4 * p * p; };
+export const LOOK_PHOTO: HyperParts = {
+  label: "Photo",
+  description: "With a flash the shot becomes a printed photo that lies on a blurred copy of itself",
+  params: [
+    strength(), num("size", "Photo size", 20, 100, 1, 72, "%"), num("turn", "Turn", -45, 45, 0.5, -5, "°"), num("border", "Border", 0, 15, 0.1, 3, "%"), num("takes", "How long it takes", 0, 3, 0.05, 0.45, "s"), num("flash", "Flash", 0, 100, 1, 90, "%"),
+    ...advanced(num("blur", "Blur behind", 0, 100, 1, 45, "%"), num("dark", "Darker behind", 0, 100, 1, 45, "%"), num("shadow", "Shadow", 0, 100, 1, 60, "%"), ...rgb("tint", "Border color", [250, 248, 242]), seeded[0]),
+  ],
+  uniforms: (p, amount) => {
+    const t = Math.max(0, timeOf(p)), long = n(p, "takes"), e = (long > 0 ? land(t / long) : 1) * amount;
+    return { ...colorOf(p, "tint", "c"), on: Math.min(1, Math.max(0, e)), size: mix(1, n(p, "size") / 100, e), turn: ((n(p, "turn") * Math.PI) / 180) * e, border: (n(p, "border") / 100) * Math.min(1, Math.max(0, e)), flash: (n(p, "flash") / 100) * amount * Math.exp(-t * 7), blur: (n(p, "blur") / 100) * 0.12, dark: n(p, "dark") / 100, shadow: n(p, "shadow") / 100 };
+  },
+  shade: (x, y, _own, fetch, w, h, u) => {
+    const qx = x + 0.5 - w / 2, qy = y + 0.5 - h / 2, c = Math.cos(u.turn), s = Math.sin(u.turn), px = (qx * c + qy * s) / u.size, py = (qy * c - qx * s) / u.size;
+    // How far outside the picture and its border, in pixels of the frame.
+    const out = Math.max(Math.abs(px) - w / 2, Math.abs(py) - h / 2) * u.size, edge = (u.border * h), low = 0.02 * h, sx = Math.max(0, Math.abs(px + (low * s) / u.size) - w / 2) * u.size - edge, sy = Math.max(0, Math.abs(py - (low * c) / u.size) - h / 2) * u.size - edge;
+    const shade = 1 - u.shadow * u.on * (1 - smooth(-0.01 * h, 0.05 * h, Math.hypot(Math.max(0, sx), Math.max(0, sy)) + Math.min(0, Math.max(sx, sy))));
+    const far = [0, 0, 0], bx = x + (w / 2 - x) * 0.12, by = y + (h / 2 - y) * 0.12, r = u.blur * h + 1;
+    for (let i = 0; i < 24; i++) { const at = Math.sqrt((i + 0.5) / 24) * r, a = i * GOLDEN, got = softPx(fetch, bx + Math.cos(a) * at, by + Math.sin(a) * at, r * 0.22); for (let k = 0; k < 3; k++) far[k] += got[k] / 24; }
+    const near = fetch(clamp(px + w / 2 - 0.5, 0, w - 1), clamp(py + h / 2 - 0.5, 0, h - 1));
+    const inside = 1 - smooth(-0.5, 0.5, out), card = 1 - smooth(-0.5, 0.5, out - edge), tint = [u.c0, u.c1, u.c2];
+    return [0, 1, 2].map((k) => { const v = mix(mix(far[k] * (1 - u.dark * u.on) * shade, tint[k], card), near[k], inside); return v + (1 - v) * u.flash; }) as Pixel;
+  },
+  body: `
+  vec2 half_ = vec2(w, h) * 0.5, q = p + 0.5 - half_; float c = cos(u_turn), s = sin(u_turn);
+  vec2 l = vec2(q.x * c + q.y * s, q.y * c - q.x * s) / u_size, o = abs(l) - half_;
+  float edge = u_border * h, low = 0.02 * h, outside = max(o.x, o.y) * u_size;
+  vec2 f = max(vec2(0.0), abs(l + vec2(low * s, -low * c) / u_size) - half_) * u_size - edge;
+  float shade = 1.0 - u_shadow * u_on * (1.0 - smoothT(-0.01 * h, 0.05 * h, length(max(vec2(0.0), f)) + min(0.0, max(f.x, f.y))));
+  vec2 b = p + (half_ - p) * 0.12; float r = u_blur * h + 1.0; vec3 back = vec3(0.0);
+  for (int i = 0; i < 24; i++) back += softPx(b + vec2(cos(float(i) * 2.399963229728653), sin(float(i) * 2.399963229728653)) * sqrt((float(i) + 0.5) / 24.0) * r, r * 0.22) / 24.0;
+  back *= (1.0 - u_dark * u_on) * shade;
+  vec3 near = px(clamp(l + half_ - 0.5, vec2(0.0), vec2(w - 1.0, h - 1.0)));
+  vec3 v = mix(mix(back, vec3(u_c0, u_c1, u_c2), 1.0 - smoothT(-0.5, 0.5, outside - edge)), near, 1.0 - smoothT(-0.5, 0.5, outside));
+  return v + (1.0 - v) * u_flash;`,
 };
 
 export const LOOK_KALEIDO: HyperParts = {
@@ -184,13 +222,27 @@ export const LOOK_TV: HyperParts = {
 
 const HEAT = [[0.02, 0, 0.12], [0.25, 0, 0.55], [0.8, 0.05, 0.45], [1, 0.45, 0.05], [1, 0.85, 0.2], [1, 1, 0.92]] as const;
 const heat = (v: number): Pixel => { const at = clamp(v, 0, 1) * 4.9999, i = Math.floor(at); return lay(HEAT[i], HEAT[i + 1], at - i); };
+/** Lines of a viewfinder or a crosshair at a point, counted in picture heights from the middle: how white, how red. */
+const marksAt = (qx: number, qy: number, w: number, h: number, kind: number, blink: number): [number, number] => {
+  const box = (x: number, y: number, cx: number, cy: number, hx: number, hy: number) => 1 - smooth(-0.5, 0.5, Math.max(Math.abs(x - cx) - hx, Math.abs(y - cy) - hy) * h);
+  const ax = Math.abs(qx), ay = Math.abs(qy), thin = Math.max(0.0016, 0.6 / h), side = (w / h) * 0.5;
+  if (kind !== 1)
+    return [Math.max(1 - smooth(-0.5, 0.5, (Math.abs(Math.hypot(qx, qy) - 0.17) - thin) * h), box(ax, ay, 0.125, 0, 0.095, thin), box(ax, ay, 0, 0.125, thin, 0.095), box(qx, qy, 0, 0, 0.0025, 0.0025)) * 0.9, 0];
+  const cx = side - 0.125, cy = -0.395;
+  return [Math.max(
+    box(ax, ay, side - 0.105, 0.44, 0.045 + thin, thin), box(ax, ay, side - 0.06, 0.395, thin, 0.045 + thin), box(qx, qy, 0, 0, 0.02, thin), box(qx, qy, 0, 0, thin, 0.02),
+    // A battery, nearly full.
+    box(qx, qy, cx, cy, 0.032, 0.015) * (1 - box(qx, qy, cx, cy, 0.032 - thin * 2, 0.015 - thin * 2)), box(qx, qy, cx - 0.007, cy, 0.019, 0.009), box(qx, qy, cx + 0.0355, cy, 0.0025, 0.006),
+  ) * 0.9, (1 - smooth(-0.5, 0.5, (Math.hypot(qx - 0.1 + side, qy + 0.395) - 0.0125) * h)) * blink];
+};
+
 export const LOOK_VIEW: HyperParts = {
   label: "Special Camera",
-  description: "The shot as seen by night vision, a heat camera, an X-ray or a security camera",
+  description: "The shot as seen by night vision, a heat camera, an X-ray, a security camera or through a viewfinder",
   params: [
-    strength(), choice("kind", "Camera", [["night", "Night vision"], ["heat", "Heat camera"], ["xray", "X-ray"], ["security", "Security camera"]]), num("gain", "Brightness", 20, 400, 1, 100, "%"), num("noise", "Noise", 0, 100, 1, 35, "%"), num("lines", "Lines", 0, 100, 1, 30, "%"), num("edges", "Dark edges", 0, 100, 1, 50, "%"), ...seeded,
+    strength(), choice("kind", "Camera", [["night", "Night vision"], ["heat", "Heat camera"], ["xray", "X-ray"], ["security", "Security camera"], ["plain", "Plain camera"]]), choice("marks", "Marks on the picture", [["none", "None"], ["finder", "Viewfinder"], ["aim", "Crosshair"]]), num("gain", "Brightness", 20, 400, 1, 100, "%"), num("noise", "Noise", 0, 100, 1, 35, "%"), num("lines", "Lines", 0, 100, 1, 30, "%"), num("edges", "Dark edges", 0, 100, 1, 50, "%"), ...seeded,
   ],
-  uniforms: (p, amount) => ({ amount, kind: Math.max(0, ["night", "heat", "xray", "security"].indexOf(String(p.kind))), gain: n(p, "gain") / 100, noise: n(p, "noise") / 100, lines: n(p, "lines") / 100, edges: n(p, "edges") / 100, step: Math.floor(timeOf(p) * 24 + 1e-4) % 65536, seed: seedOf(p) }),
+  uniforms: (p, amount) => ({ amount, kind: Math.max(0, ["night", "heat", "xray", "security", "plain"].indexOf(String(p.kind))), marks: Math.max(0, ["none", "finder", "aim"].indexOf(String(p.marks))), blink: fract(timeOf(p)) < 0.6 ? 1 : 0, gain: n(p, "gain") / 100, noise: n(p, "noise") / 100, lines: n(p, "lines") / 100, edges: n(p, "edges") / 100, step: Math.floor(timeOf(p) * 24 + 1e-4) % 65536, seed: seedOf(p) }),
   shade: (x, y, own, fetch, w, h, u) => {
     const cell = Math.max(1, h / 540), gx = Math.floor(x / cell), gy = Math.floor(y / cell), dots = hash(gx, gy, u.seed + u.step * 3) - 0.5, ex = (x + 0.5 - w / 2) / h, ey = (y + 0.5 - h / 2) / h, far = Math.hypot(ex, ey), wave = 1 - u.lines * 0.45 * (0.5 + 0.5 * Math.cos((TAU * (y + 0.5) * 180) / h) * smooth(1.8, 3, h / 180));
     const wide = softPx(fetch, x, y, h * 0.006), l = luma(wide), soft = luma(softPx(fetch, x, y, h * 0.022)); let c: Pixel;
@@ -203,14 +255,38 @@ export const LOOK_VIEW: HyperParts = {
     } else if (u.kind === 2) {
       const line = clamp((luma(own) - soft) * 2.2, -0.5, 0.5), v = clamp(((1 - l) ** 1.5 + Math.abs(line) * 0.9) * u.gain + dots * u.noise * 0.2, 0, 1.2) * wave * (1 - u.edges * smooth(0.45, 1, far) * 0.8);
       c = [v * 0.72, v * 0.93, v * 1.08];
+    } else if (u.kind > 3) {
+      const k = wave * (1 - u.edges * smooth(0.55, 1.1, far) * 0.6);
+      c = [0, 1, 2].map((m) => (clamp(own[m] * u.gain, 0, 1) + dots * u.noise * 0.2) * k) as Pixel;
     } else {
       // Few, coarse pixels and hardly any color.
       const big = Math.max(1, h / 300), got = fetch((Math.floor(x / big) + 0.5) * big - 0.5, (Math.floor(y / big) + 0.5) * big - 0.5), g = luma(got), k = wave * (1 - u.edges * smooth(0.4, 1.05, far) * 0.75);
       c = [0, 1, 2].map((m) => ((clamp((mix(g, got[m], 0.22) * u.gain - 0.5) * 1.25 + 0.52, 0, 1) + dots * u.noise * 0.45) * [0.93, 1.02, 0.96][m] + 0.02) * k) as Pixel;
     }
+    if (u.marks > 0) {
+      const [white, red] = marksAt(ex, ey, w, h, u.marks, u.blink);
+      c = [mix(mix(c[0], 0.96, white), 0.95, red), mix(mix(c[1], 0.96, white), 0.12, red), mix(mix(c[2], 0.96, white), 0.1, red)];
+    }
     return lay(own, c, u.amount);
   },
   functions: `
+float boxAt(vec2 q, vec2 at, vec2 half_, float h) { vec2 d = abs(q - at) - half_; return 1.0 - smoothT(-0.5, 0.5, max(d.x, d.y) * h); }
+vec2 marksAt(vec2 q, float w, float h, int kind, float blink) {
+  vec2 a = abs(q); float thin = max(0.0016, 0.6 / h), side = w / h * 0.5, white = 0.0, red = 0.0;
+  if (kind == 1) {
+    vec2 corner = vec2(side - 0.06, 0.44);
+    white = max(boxAt(a, corner - vec2(0.045, 0.0), vec2(0.045 + thin, thin), h), boxAt(a, corner - vec2(0.0, 0.045), vec2(thin, 0.045 + thin), h));
+    white = max(white, max(boxAt(q, vec2(0.0), vec2(0.02, thin), h), boxAt(q, vec2(0.0), vec2(thin, 0.02), h)));
+    vec2 cell = vec2(side - 0.125, -0.395);
+    white = max(white, max(boxAt(q, cell, vec2(0.032, 0.015), h) * (1.0 - boxAt(q, cell, vec2(0.032, 0.015) - thin * 2.0, h)), max(boxAt(q, cell - vec2(0.007, 0.0), vec2(0.019, 0.009), h), boxAt(q, cell + vec2(0.0355, 0.0), vec2(0.0025, 0.006), h))));
+    red = (1.0 - smoothT(-0.5, 0.5, (length(q - vec2(0.1 - side, -0.395)) - 0.0125) * h)) * blink;
+  } else {
+    float ring = abs(length(q) - 0.17) - thin;
+    white = max(1.0 - smoothT(-0.5, 0.5, ring * h), max(boxAt(a, vec2(0.125, 0.0), vec2(0.095, thin), h), boxAt(a, vec2(0.0, 0.125), vec2(thin, 0.095), h)));
+    white = max(white, boxAt(q, vec2(0.0), vec2(0.0025), h));
+  }
+  return vec2(white * 0.9, red);
+}
 vec3 heatOf(float v) {
   vec3 c[6] = vec3[6](${HEAT.map((c) => `vec3(${c.map((k) => k.toFixed(2)).join(", ")})`).join(", ")});
   float at = clamp(v, 0.0, 1.0) * 4.9999; int i = int(at); return mix(c[i], c[i + 1], at - float(i));
@@ -225,10 +301,12 @@ vec3 heatOf(float v) {
   else if (u_kind < 2.5) {
     float line = clamp((lum(own) - soft_) * 2.2, -0.5, 0.5), v = clamp((pow(max(0.0, 1.0 - l), 1.5) + abs(line) * 0.9) * u_gain + dots * u_noise * 0.2, 0.0, 1.2) * wave * (1.0 - u_edges * smoothT(0.45, 1.0, far) * 0.8);
     c = v * vec3(0.72, 0.93, 1.08);
-  } else {
+  } else if (u_kind > 3.5) c = (clamp(own * u_gain, 0.0, 1.0) + dots * u_noise * 0.2) * wave * (1.0 - u_edges * smoothT(0.55, 1.1, far) * 0.6);
+  else {
     float big = max(1.0, h / 300.0); vec3 got = px((floor(p / big) + 0.5) * big - 0.5);
     c = ((clamp((mix(vec3(lum(got)), got, 0.22) * u_gain - 0.5) * 1.25 + 0.52, 0.0, 1.0) + dots * u_noise * 0.45) * vec3(0.93, 1.02, 0.96) + 0.02) * wave * (1.0 - u_edges * smoothT(0.4, 1.05, far) * 0.75);
   }
+  if (u_marks > 0.5) { vec2 m = marksAt((p + 0.5 - vec2(w, h) * 0.5) / h, w, h, int(u_marks), u_blink); c = mix(mix(c, vec3(0.96), m.x), vec3(0.95, 0.12, 0.1), m.y); }
   return mix(own, c, u_amount);`,
 };
 

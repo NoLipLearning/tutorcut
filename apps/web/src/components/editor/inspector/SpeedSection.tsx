@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { Button, Card, Input, Label, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, cn } from "@openreel/ui";
+import { Button, Card, Input, Label, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Slider, cn } from "@openreel/ui";
 import { RotateCcw, Sparkles } from "@/icons/lucide-compat";
 import { SPEED_MIN, SPEED_MAX, TIME_INTERPOLATION_LABELS, TIME_INTERPOLATION_MODES, effectiveTimeInterpolation, isTimeInterpolation, type Clip } from "@openreel/core";
 import { useProjectStore } from "../../../stores/project-store";
@@ -71,7 +71,16 @@ function SpeedControls({ clip, projectId }: { clip: Clip; projectId: string }) {
   };
   const custom = useNumericDraft({ value: currentSpeed, onChange: speed => enqueue({ speed }),
     min: SPEED_MIN, max: SPEED_MAX, step: .1, live: false, format: formatSpeed });
+  const [slow, setSlow] = useState<number | null>(null);
+  const percent = slow ?? Math.min(100, Math.round(currentSpeed * 100));
   return <fieldset disabled={disabled} className="min-w-0 space-y-3 border-0 p-0">
+    {isVideoClip && <div className="space-y-2" data-testid="smooth-slow-motion">
+      <Label className="flex items-center justify-between text-xs font-medium text-fg"><span>{t("Smooth slow motion")}</span><span className="font-mono text-[11px] text-fg-2">{percent}%</span></Label>
+      <Slider aria-label={t("Smooth slow motion")} min={10} max={100} step={1} value={[percent]} disabled={disabled}
+        onValueChange={([value]) => setSlow(value)}
+        onValueCommit={([value]) => { const done = enqueue({ speed: value / 100, timeInterpolation: value < 100 ? "opticalFlow" : "frameSampling" }); void done.catch(() => undefined).finally(() => setSlow(null)); }} />
+      <p className="text-[11px] text-fg-3">{t("Draws the pictures in between, so slow footage stays smooth.")}</p>
+    </div>}
     <div className="grid grid-cols-3 gap-2">
       {SPEED_PRESETS.map(preset => <Button key={preset.value} type="button" variant="outline"
         aria-label={t("Set speed to {label}", { label: preset.label })} aria-pressed={currentSpeed === preset.value}
