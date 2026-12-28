@@ -7737,5 +7737,7 @@
   "selected layers.": "seçili katman.",
   "value + wiggle(2, 20)": "value + wiggle(2, 20)",
   "vertices": "köşe",
-  "x speed": "× hız"
+  "x speed": "× hız",
+  "Some media was not saved with the project": "Bazı medyalar projeyle birlikte kaydedilmedi",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "{names}, projenin yanındaki Media klasörüne yazılamadı. Diskte yer olduğunu kontrol edin."
 }

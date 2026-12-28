@@ -7737,5 +7737,7 @@
   "selected layers.": "lớp đã chọn.",
   "value + wiggle(2, 20)": "value + wiggle(2, 20)",
   "vertices": "đỉnh",
-  "x speed": "× tốc độ"
+  "x speed": "× tốc độ",
+  "Some media was not saved with the project": "Một số nội dung chưa được lưu cùng dự án",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Không thể ghi {names} vào thư mục Media bên cạnh dự án. Hãy kiểm tra xem ổ đĩa còn chỗ trống không."
 }

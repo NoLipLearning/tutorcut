@@ -7737,5 +7737,7 @@
   "selected layers.": "selected layers.",
   "value + wiggle(2, 20)": "value + wiggle(2, 20)",
   "vertices": "vertices",
-  "x speed": "x speed"
+  "x speed": "x speed",
+  "Some media was not saved with the project": "Some media was not saved with the project",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Could not write {names} into the Media folder beside the project. Check that the drive has space."
 }
