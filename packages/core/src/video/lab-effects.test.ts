@@ -138,12 +138,18 @@ describe("the person", () => {
     expect(canScopeEffect("lab-wet-fresco")).toBe(true);
     expect(canScopeEffect("lab-elastic-horizon")).toBe(false);
   });
-  it("loses its holes and specks, and keeps a real gap", () => {
+  it("loses its holes and specks, and keeps the space beside a raised hand", () => {
     const mask = { width: 60, height: 60, data: new Uint8ClampedArray(14400) }, set = (x0: number, y0: number, x1: number, y1: number, value: number) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) mask.data[(y * 60 + x) * 4 + 3] = value; };
     const at = (x: number, y: number) => mask.data[(y * 60 + x) * 4 + 3];
-    set(10, 10, 50, 55, 255); set(20, 20, 26, 26, 0); set(30, 25, 46, 48, 0); set(2, 2, 6, 6, 255);
+    set(10, 10, 50, 55, 255); set(20, 20, 26, 26, 0); set(30, 10, 46, 48, 0); set(2, 2, 6, 6, 255);
     cleanMask(mask);
     expect([at(23, 23), at(38, 35), at(4, 4), at(15, 50), at(55, 30)]).toEqual([255, 0, 0, 255, 0]);
+  });
+  it("loses a hole that opens to the outside at the side", () => {
+    const mask = { width: 100, height: 100, data: new Uint8ClampedArray(40000) }, set = (x0: number, y0: number, x1: number, y1: number, value: number) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) mask.data[(y * 100 + x) * 4 + 3] = value; };
+    set(20, 20, 80, 95, 255); set(40, 50, 60, 65, 0); set(60, 53, 80, 60, 0);
+    cleanMask(mask);
+    expect([mask.data[(58 * 100 + 50) * 4 + 3], mask.data[(58 * 100 + 90) * 4 + 3], mask.data[(10 * 100 + 50) * 4 + 3]]).toEqual([255, 0, 0]);
   });
   it("is boxed without its specks", () => {
     const mask = { width: 40, height: 40, data: new Uint8ClampedArray(6400) };

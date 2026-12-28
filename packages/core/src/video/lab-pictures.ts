@@ -11,6 +11,22 @@ export const needsLabSheet = (effect: Effect): boolean =>
   isLabEffectType(effect.type) && typeof effect.params.amount === "number" && effect.params.amount > 0 && !effectScope(effect) &&
   (labNeedsMoments(effect.type) || labNeedsPerson(effect.type, effect.params));
 
+/** The person finder answers a little differently for every picture size, so preview and export show it the same size. */
+const FINDER_SIDE = 640;
+async function personAt(picture: ImageBitmap, person: MaskSource): Promise<ImageData | null> {
+  const long = Math.max(picture.width, picture.height);
+  if (long === FINDER_SIDE) return person(picture);
+  const { canvas, ctx } = canvasOf(Math.max(1, Math.round((picture.width / long) * FINDER_SIDE)), Math.max(1, Math.round((picture.height / long) * FINDER_SIDE)));
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  const same = canvas.transferToImageBitmap();
+  try {
+    return await person(same);
+  } finally {
+    same.close();
+  }
+}
+
 const wantsScene = (effect: Effect): boolean => (effect.type === "lab-perspective-theft" || effect.type === "lab-elastic-horizon") && labNeedsPerson(effect.type, effect.params);
 
 const canvasOf = (width: number, height: number) => {
@@ -24,7 +40,8 @@ export function personBox(mask: { readonly data: Uint8ClampedArray; readonly wid
   const { data, width, height } = mask, rows = new Uint32Array(height), cols = new Uint32Array(width);
   let all = 0;
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 127) { rows[y]++; cols[x]++; all++; }
-  if (all < width * height * 0.004) return null;
+  // The person finder sees small "people" in patterns and stripes.
+  if (all < width * height * 0.01) return null;
   const ends = (counts: Uint32Array, least: number) => { const hit = (n: number) => n >= least; return [counts.findIndex(hit), counts.length - [...counts].reverse().findIndex(hit)]; };
   const least = Math.max(1, Math.sqrt(all) * 0.06), [t, b] = ends(rows, least), [l, r] = ends(cols, least);
   return t < 0 || l < 0 ? null : { l: l / width, t: t / height, r: r / width, b: b / height };
@@ -32,11 +49,11 @@ export function personBox(mask: { readonly data: Uint8ClampedArray; readonly wid
 
 /**
  * The person finder leaves holes in striped clothes and takes a plant for a hand. This keeps the biggest shape and any
- * other at least a quarter of its size, and fills holes smaller than a sixth of it (a real gap, an arm on a hip, stays).
+ * other at least a quarter of its size, and fills holes in it. The space between an arm on a hip and the body is closed too: it looks just like a hole.
  */
 export function cleanMask({ data, width, height }: { readonly data: Uint8ClampedArray; readonly width: number; readonly height: number }): void {
   const seen = new Uint8Array(width * height), queue = new Int32Array(width * height);
-  const parts = (solid: boolean) => {
+  const parts = (solid: boolean, data: Uint8ClampedArray) => {
     const found: { cells: Int32Array; edge: boolean }[] = [];
     seen.fill(0);
     for (let start = 0; start < seen.length; start++) {
@@ -54,7 +71,8 @@ export function cleanMask({ data, width, height }: { readonly data: Uint8Clamped
     }
     return found;
   };
-  const shapes = parts(true), biggest = Math.max(0, ...shapes.map((shape) => shape.cells.length));
+  const shapes = parts(true, data), biggest = Math.max(0, ...shapes.map((shape) => shape.cells.length));
+  const body = shapes.reduce((sum, shape) => sum + (shape.cells.length < biggest / 4 ? 0 : shape.cells.length), 0);
   const paint = (cells: Int32Array, value: number, grow: boolean) => {
     for (const at of cells) {
       data[at * 4 + 3] = value;
@@ -63,7 +81,21 @@ export function cleanMask({ data, width, height }: { readonly data: Uint8Clamped
     }
   };
   for (const shape of shapes) if (shape.cells.length < biggest / 4) paint(shape.cells, 0, true);
-  for (const hole of parts(false)) if (!hole.edge && hole.cells.length < biggest / 6) paint(hole.cells, 255, true);
+  // A hole often opens to the outside, at the side of an arm for one. A point with the person in at least seven of the
+  // eight directions counts as inside; the space next to a raised hand is open above, so it stays.
+  const around = new Uint8Array(width * height), inside = new Uint8ClampedArray(data.length).fill(255), met = new Uint8Array(width * height);
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+    for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+      // Walks away from the side it looks at, so the neighbour it asks is always done already.
+      const x = dx > 0 ? width - 1 - i : i, y = dy > 0 ? height - 1 - j : j, u = x + dx, v = y + dy, at = y * width + x;
+      met[at] = data[at * 4 + 3] > 127 || (u >= 0 && v >= 0 && u < width && v < height && met[v * width + u]) ? 1 : 0;
+      around[at] += met[at];
+    }
+  }
+  for (let at = 0; at < around.length; at++) if (around[at] >= 7 && data[at * 4 + 3] <= 127) inside[at * 4 + 3] = 0;
+  for (const hole of parts(false, inside)) if (hole.cells.length < body / 3) paint(hole.cells, 255, true);
+  // Whatever is closed in completely now.
+  for (const hole of parts(false, data)) if (!hole.edge && hole.cells.length < body / 3) paint(hole.cells, 255, true);
 }
 
 /** The scene without the person: what is around them grows into the gap, from fine to coarse. Mask 1 tells where. */
@@ -110,7 +142,7 @@ export async function buildLabSheet(effect: Effect, image: ImageBitmap, moments:
   if (pictures) moments.forEach((moment, i) => ctx.drawImage(moment, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch));
   const boxes: ReturnType<typeof personBox>[] = [];
   if (wantsPerson) for (const [i, picture] of [image, ...moments].entries()) {
-    const mask = await person(picture), cut = canvasOf(mw, mh);
+    const mask = await personAt(picture, person), cut = canvasOf(mw, mh);
     if (mask) {
       const raw = canvasOf(mask.width, mask.height);
       raw.ctx.putImageData(mask, 0, 0);

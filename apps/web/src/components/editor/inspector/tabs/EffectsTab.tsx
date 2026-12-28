@@ -229,7 +229,7 @@ export const EffectsTab: React.FC<EffectsTabProps> = ({
                     <Zap size={11} className="text-amber-400 shrink-0" />
                     <span className="text-fg truncate text-[11px] font-medium capitalize"
                     >
-                      {effect.type.replace(/-/g, " ")}
+                      {effect.type.replace(/^lab-/, "").replace(/-/g, " ")}
                     </span>
                   </div>
                   <span className={cn("text-[12px] leading-5", (effect.enabled !== false ? "text-accent" : "text-fg-2"), "font-normal", `text-[9px] font-medium ${
