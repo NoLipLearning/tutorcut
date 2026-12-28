@@ -68,8 +68,8 @@ describe("animated overlay frame processing", () => {
     ];
     mocks.getEffects.mockReturnValue(effects);
     await renderOverlayLayerWithEffects(ctx, clip.id, 640, 360, vi.fn(), { clip: { ...clip, effects }, time: 12 });
-    // Bypassed blur stays bypassed; the shader still renders in its original order.
-    expect(mocks.processEffectList).toHaveBeenCalledWith(source, [effects[0], { ...effects[1], params: { radius: 10, preserve: 4 } }]);
+    // Bypassed blur stays bypassed; the shader still renders in its original order, with the clip's own time.
+    expect(mocks.processEffectList).toHaveBeenCalledWith(source, [{ ...effects[0], params: { ...effects[0].params, time: 2 } }, { ...effects[1], params: { radius: 10, preserve: 4 } }]);
     expect(effects[1].params.radius).toBe(7);
   });
 });

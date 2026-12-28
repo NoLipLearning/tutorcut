@@ -13,6 +13,7 @@ import { useEngineStore } from "../stores/engine-store";
 import { createEmptyProject } from "../stores/project/project-helpers";
 import { EditingSession } from "./agent/editing-session";
 import {
+  addAdjustmentLayerAbove,
   createAdjustmentLayerForClip,
   createEditorCompound,
   duplicateAdjustmentLayer,
@@ -146,6 +147,21 @@ describe("canonical adjustment editing", () => {
     expect(state().project.adjustmentLayers?.[0].opacity).toBe(0.37);
     await state().undo();
     await state().undo();
+    expect(state().project.adjustmentLayers).toEqual([]);
+  });
+  it("puts a layer above the clip it is meant for, on a new track when there is none, in one undo step", async () => {
+    const owner = scope(),
+      tracks = () => state().project.timeline.tracks.map((track) => track.id);
+    const before = tracks(),
+      id = (await addAdjustmentLayerAbove(owner, "a"))!,
+      layer = state().project.adjustmentLayers!.find((one) => one.id === id)!;
+    expect(tracks()).toEqual([layer.trackId, ...before]);
+    const again = (await addAdjustmentLayerAbove(owner, "a"))!;
+    expect(tracks()).toHaveLength(before.length + 1);
+    expect(state().project.adjustmentLayers!.find((one) => one.id === again)!.trackId).toBe(layer.trackId);
+    await state().undo();
+    await state().undo();
+    expect(tracks()).toEqual(before);
     expect(state().project.adjustmentLayers).toEqual([]);
   });
   it("duplicates nested effect data with fresh IDs and preserves independent history", async () => {

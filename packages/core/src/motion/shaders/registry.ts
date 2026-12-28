@@ -8,6 +8,12 @@ const BUILTIN_SHADER_IDS: ReadonlySet<string> = new Set(
 );
 
 const generatedShaders = new Map<string, MotionShaderDef>();
+/** The person's own effects, known in every project. A project that uses one carries a copy of it. */
+let libraryShaders: readonly MotionShaderDef[] = [];
+
+export function setLibraryMotionShaders(defs: readonly MotionShaderDef[]): void {
+  libraryShaders = defs.filter((def) => !BUILTIN_SHADER_IDS.has(def.id));
+}
 
 export function registerMotionShader(def: MotionShaderDef): void {
   if (BUILTIN_SHADER_IDS.has(def.id)) {
@@ -29,7 +35,7 @@ export function listGeneratedMotionShaders(): readonly MotionShaderDef[] {
 }
 
 export function generatedShaderById(id: string): MotionShaderDef | undefined {
-  return generatedShaders.get(id);
+  return generatedShaders.get(id) ?? libraryShaders.find((def) => def.id === id);
 }
 
 export function isBuiltinMotionShaderId(id: string): boolean {

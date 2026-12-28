@@ -45,7 +45,7 @@ function isMotionShaderParamDef(value: unknown): value is MotionShaderParamDef {
     typeof param.name === "string" &&
     typeof param.label === "string" &&
     (param.type === "number" || param.type === "color") &&
-    typeof param.default === "number" &&
+    (typeof param.default === "number" || (param.type === "color" && typeof param.default === "string")) &&
     typeof param.min === "number" &&
     typeof param.max === "number" &&
     typeof param.step === "number"

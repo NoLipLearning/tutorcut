@@ -16,7 +16,7 @@ import { toast } from "../../../stores/notification-store";
 import type { VideoEffect, VideoEffectType } from "../../../bridges/effects-bridge";
 import { getGlobalTransitionPresets, useGlobalTransitionPresets } from "../../../services/global-transition-presets";
 import { resolveDefaultPreset } from "@openreel/core/video/transition-presets";
-import { getDefaultTransitionParams, getMotionShaderDef, getPluginRegistry, isPluginEffectType, pluginEffectType, pluginIdFromEffectType, type Clip, type Track, type TransitionType, type Project, type LoadedPlugin } from "@openreel/core";
+import { getDefaultTransitionParams, getMotionShaderDef, IMPORTED_PROGRESS, isImportedReveal, type MotionShaderDef, getPluginRegistry, isPluginEffectType, pluginEffectType, pluginIdFromEffectType, type Clip, type Track, type TransitionType, type Project, type LoadedPlugin } from "@openreel/core";
 import { useInstalledPlugins } from "../../../hooks/use-plugin-registry";
 import { usePluginManagerStore } from "../../../stores/plugin-manager-store";
 import { getTransitionBridge } from "../../../bridges/transition-bridge";
@@ -27,7 +27,9 @@ import {
 } from "../../../services/editor-effect-application";
 import { CREATIVE_PRESET_PREVIEWS, HYPER_PRESET_PREVIEWS, PRO_EFFECT_PREVIEWS, REPAIR_PRESET_PREVIEWS } from "./proEffectPreviews";
 import { HyperEditCard } from "./HyperEditCard";
+import { MyEffects } from "./MyEffects";
 import { SceneCards } from "./SceneCards";
+import { useMyEffects } from "../../../services/my-effects";
 import { BURN_IN_PREVIEWS } from "./burnInPreviews";
 import { useT } from "@openreel/i18n/react";
 import { translateNow } from "@openreel/i18n/translate";
@@ -1113,7 +1115,18 @@ function pluginEffectPreview(plugin: LoadedPlugin): EditorEffectPreviewDef {
   };
 }
 
-function appliedEffectName(effect: VideoEffect) {
+export function myEffectPreview(def: MotionShaderDef): EditorEffectPreviewDef {
+  const reveal = isImportedReveal(def);
+  return {
+    id: def.id, type: "shader", label: def.name, category: "Hyperjumper",
+    description: reveal ? "Brings the picture in at the start of the clip" : "Your own effect",
+    // The card shows a reveal halfway; on a clip it runs from gone to clean.
+    params: { shaderId: def.id, ...(reveal ? { [IMPORTED_PROGRESS]: 45 } : {}) },
+    previewStyle: () => ({}),
+  };
+}
+
+export function appliedEffectName(effect: Pick<VideoEffect, "type" | "params">) {
   const pluginId = pluginIdFromEffectType(effect.type);
   if (pluginId) return getPluginRegistry().get(pluginId)?.manifest.name ?? `${pluginId} (plugin missing)`;
   if (effect.type === "shader") return getMotionShaderDef(String(effect.params.shaderId))?.name ?? "Shader";
@@ -1263,9 +1276,12 @@ export const EffectsPanel: React.FC = () => {
   const [categoryFilter, setCategoryFilter] =
     useState<EffectCategoryFilter>("All");
   const installedPlugins = useInstalledPlugins();
+  const myEffects = useMyEffects();
+  // In the Hyperjumper Style folder a person's own effects have a place of their own above the rest.
+  const ownShelf = categoryFilter === "Hyperjumper Style" && !query.trim();
   const catalog = useMemo(
-    () => [...EDITOR_EFFECT_PREVIEWS, ...installedPlugins.map(pluginEffectPreview)],
-    [installedPlugins],
+    () => [...EDITOR_EFFECT_PREVIEWS, ...installedPlugins.map(pluginEffectPreview), ...(ownShelf ? [] : myEffects.map(myEffectPreview))],
+    [installedPlugins, myEffects, ownShelf],
   );
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1386,7 +1402,7 @@ export const EffectsPanel: React.FC = () => {
       </div>
       <ScrollArea className="flex-1 min-h-0">
         <div className="workspace-effects-content">
-          {categoryFilter === "Hyperjumper Style" && !query.trim() && <><HyperEditCard /><SceneCards /></>}
+          {ownShelf && <><HyperEditCard /><MyEffects effects={myEffects} card={(own) => { const def = myEffectPreview(own); return <EffectCard def={def} onApply={() => void applyToSelection(def)} />; }} /><SceneCards /></>}
           {categoryFilter === "Plugins" && !query.trim() && (
             <div className="workspace-recipes-note">
               <strong>{t("Effect plugins")}</strong>

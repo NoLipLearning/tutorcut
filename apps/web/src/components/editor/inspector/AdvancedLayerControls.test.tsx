@@ -108,7 +108,7 @@ describe("direct shadcn adjustment controls", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Add Adjustment Layer" }),
     );
-    fireEvent.keyDown(screen.getByRole("slider", { name: "Opacity" }), {
+    fireEvent.keyDown(await screen.findByRole("slider", { name: "Opacity" }), {
       key: "Home",
     });
     expect(state().project.adjustmentLayers?.[0].opacity).toBe(0);
@@ -145,7 +145,7 @@ describe("direct shadcn adjustment controls", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Add Adjustment Layer" }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "+ Brightness" }));
+    fireEvent.click(await screen.findByRole("button", { name: "+ Brightness" }));
     const originalId = state().project.adjustmentLayers![0].id;
     fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
     expect(state().project.adjustmentLayers).toHaveLength(2);

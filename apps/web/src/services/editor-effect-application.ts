@@ -1,5 +1,6 @@
 import type { Clip, ClipColorGrading } from "@openreel/core";
 import { useProjectStore } from "../stores/project-store";
+import { addShaderEffect } from "./my-effects";
 import { EditingSession } from "./agent/editing-session";
 import type { EditorEffectDropPayload } from "../components/editor/timeline/effect-drop";
 import { useInspectorNavigationStore } from "../stores/inspector-navigation-store";
@@ -83,6 +84,8 @@ export async function applyEditorEffectToClip(
     useInspectorNavigationStore.getState().requestSection("stabilization", clipId);
     return true;
   }
+  if (effect.effectType === "shader")
+    return addShaderEffect(clipId, effect.effectParams ?? {});
   if (effect.effectType !== "lut")
     return !!(await useProjectStore
       .getState()

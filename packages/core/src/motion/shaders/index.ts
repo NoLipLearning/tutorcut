@@ -14,7 +14,9 @@ export type {
 export {
   clearGeneratedMotionShaders,
   listGeneratedMotionShaders,
+  setLibraryMotionShaders,
 } from "./registry";
+export { IMPORTED_PROGRESS, isImportedReveal, readImportedEffects, writeEffectFile, type ImportedEffect } from "./import-effect";
 export { registerProjectGeneratedShaders } from "./project-shaders";
 
 export const MOTION_SHADER_LIBRARY: readonly MotionShaderDef[] = [
