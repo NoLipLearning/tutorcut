@@ -348,6 +348,8 @@ export interface MotionStage {
   readonly lights: readonly StageLight[];
   readonly debris?: readonly StageDebris[];
   readonly camera: readonly StageCameraKey[];
+  /** A move read off another video, on top of the camera's own: how the whole picture sits in the frame at each moment. */
+  readonly path?: readonly StagePathKey[];
   /** 0 to 1: how much a hand-held camera wanders. */
   readonly shake?: number;
   /** 0 to 1. */
@@ -415,6 +417,16 @@ export function stagePick(count: number, step: number, seed: number): number {
   return (start + stride * (step - round * count)) % count;
 }
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
+/** `x` and `y` are shares of the frame, to the right and down; `turn` is in degrees, clockwise. */
+export interface StagePathKey { readonly time: number; readonly zoom?: number; readonly x?: number; readonly y?: number; readonly turn?: number }
+
+export function stagePathAt(stage: MotionStage, time: number): Required<Omit<StagePathKey, "time">> | null {
+  const keys = stage.path;
+  if (!keys?.length) return null;
+  const next = keys.findIndex((key) => key.time > time), b = keys[next < 0 ? keys.length - 1 : next], a = next < 0 ? b : keys[Math.max(0, next - 1)], t = a === b ? 0 : (time - a.time) / (b.time - a.time);
+  return { zoom: Math.max(0.01, mix(a.zoom ?? 1, b.zoom ?? 1, t)), x: mix(a.x ?? 0, b.x ?? 0, t), y: mix(a.y ?? 0, b.y ?? 0, t), turn: mix(a.turn ?? 0, b.turn ?? 0, t) };
+}
 
 export interface StageCamera { readonly position: StageVector; readonly target: StageVector; readonly fov: number; readonly roll: number; readonly focus: number }
 

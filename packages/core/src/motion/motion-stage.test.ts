@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MotionAsset } from "./types";
 import { sceneHits, STAGE_CAMERA_MOVES } from "./motion-stage-cameras";
 import { stageFoldAngles, stageFoldPage, stageLetters, stageLetterWidth, stagePulled, stageSwarmAt, stageVisitAt } from "./motion-stage-acts";
-import { buildStage, createStageComposition, rebuildStage, stageAssetIds, STAGE_DETAIL_LOOKS, STAGE_LOOKS, STAGE_PRESETS, stageBend, stageCameraAt, stageDetailAt, stageHitAt, stageItemAt, stageLightAt, stageOf, stagePick, stageRandom, stageTypeAt, type StageIngredients, type StagePresetId } from "./motion-stage";
+import { buildStage, createStageComposition, rebuildStage, stageAssetIds, STAGE_DETAIL_LOOKS, STAGE_LOOKS, STAGE_PRESETS, stageBend, stageCameraAt, stageDetailAt, stageHitAt, stageItemAt, stageLightAt, stageOf, stagePathAt, stagePick, stageRandom, stageTypeAt, type MotionStage, type StageIngredients, type StagePresetId } from "./motion-stage";
 
 const asset = (id: string, width = 600, height = 900): MotionAsset => ({ id, type: "image", name: id, mediaId: id, width, height });
 const given = (extra: Partial<StageIngredients> = {}): StageIngredients => ({ cast: [asset("a"), asset("b")], pictures: [asset("p", 1600, 900), asset("q", 1600, 900)], words: "late night show", seed: 7, duration: 4, width: 1920, height: 1080, ...extra });
@@ -249,5 +249,14 @@ describe("pictures and soft light of a scene", () => {
     const through = first[0].keys![1].time, camera = stageCameraAt({ ...stage, shake: 0 }, through);
     for (const item of first) { const [x, y] = item.keys![1].position!; expect(Math.hypot(x - camera.position[0], y + item.height / 2 - camera.position[1])).toBeGreaterThan(2.5); }
     expect(stage.items.filter((item) => item.id.startsWith("letter-2-")).every((item) => !item.keys)).toBe(true);
+  });
+});
+
+describe("a camera path from another video", () => {
+  const stage = { path: [{ time: 0 }, { time: 1, zoom: 2, x: 0.2, y: -0.1, turn: 30 }] } as unknown as MotionStage;
+  it("glides between its keys and holds the last one", () => {
+    expect(stagePathAt(stage, 0.5)).toEqual({ zoom: 1.5, x: 0.1, y: -0.05, turn: 15 });
+    expect(stagePathAt(stage, 9)).toEqual({ zoom: 2, x: 0.2, y: -0.1, turn: 30 });
+    expect(stagePathAt({ ...stage, path: [] }, 0.5)).toBeNull();
   });
 });

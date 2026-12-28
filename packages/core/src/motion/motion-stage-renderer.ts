@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { isBent, stageBend, stageCameraAt, stageDetailAt, stageFrame, stageHitAt, stageItemAt, stageLightAt, stagePick, stageRandom, stageTypeAt, type MotionStage, type StageDebris, type StageItem, type StageLight } from "./motion-stage";
+import { isBent, stageBend, stageCameraAt, stageDetailAt, stageFrame, stageHitAt, stageItemAt, stageLightAt, stagePathAt, stagePick, stageRandom, stageTypeAt, type MotionStage, type StageDebris, type StageItem, type StageLight } from "./motion-stage";
 import { LETTER_BOX, LETTER_FOOT, stageAmountAt, stageFoldPage, stagePulled } from "./motion-stage-acts";
 import { beamOpening, beamWaver, StageBeams } from "./motion-stage-beam";
 import { gemMaterial, gemPass, gemShape, gemSides, gemSparkles, SPARKLES } from "./motion-stage-gem";
@@ -245,7 +245,11 @@ export class MotionStageRenderer {
     const view = stageCameraAt(stage, time), camera = this.camera;
     camera.fov = view.fov; camera.aspect = input.width / input.height;
     camera.position.set(...view.position); camera.up.set(0, 1, 0); camera.lookAt(...view.target); camera.rotateZ(view.roll * DEG);
-    camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+    // A path moves the finished view, so nothing outside the frame is ever missing.
+    const path = stagePathAt(stage, time);
+    camera.zoom = path?.zoom ?? 1; camera.rotateZ((path?.turn ?? 0) * DEG); camera.updateProjectionMatrix();
+    if (path) { camera.projectionMatrix.elements[8] -= 2 * path.x; camera.projectionMatrix.elements[9] += 2 * path.y; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
+    camera.updateMatrixWorld(true);
 
     stage.items.forEach((item, i) => {
       const piece = built.pieces.get(item.id), skin = skins[i];
