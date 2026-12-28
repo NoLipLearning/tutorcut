@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hyperEffectFlashes, hyperEffectUniforms } from "./hyper-effects";
-import { hyperQuickLookAt } from "./hyper-quick-looks";
+import { hyperQuickLook, hyperQuickLookAt, hyperRandom, SECTION_COLORS } from "./hyper-quick-looks";
 import { withProEffectTime } from "./pro-effects";
 
 const settings = { rate: 10, burst: 1, rest: 1, seed: 4, softer: false };
@@ -62,5 +62,19 @@ describe("Light Flicker, burst", () => {
   it("is the same every time, and other for another seed", () => {
     expect(levels()).toEqual(levels());
     expect(levels()).not.toEqual(levels({ seed: 4 }));
+  });
+});
+
+describe("quick looks suit the moment", () => {
+  const seen = (moment: Parameters<typeof hyperQuickLook>[0]) => {
+    const random = hyperRandom(7);
+    return new Set(Array.from({ length: 400 }, () => hyperQuickLook(moment, random, SECTION_COLORS[0], "", false).type));
+  };
+  it("adds no light to a page that is nearly white", () => {
+    expect(seen({ brightness: 0.9 }).has("hyper-light-burst")).toBe(false);
+    expect(seen({ brightness: 0.4 }).has("hyper-light-burst")).toBe(true);
+  });
+  it("does not turn an empty picture into one flat color", () => {
+    expect(seen({ brightness: 0.4, plain: true }).has("hyper-melt")).toBe(false);
   });
 });

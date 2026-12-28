@@ -35,6 +35,8 @@ test("every Hyperjumper effect draws the same picture on the graphics card and o
       ["depth-sculptor", { style: "blocks", height: 40 }], ["depth-sculptor", { style: "rods", height: 60 }], ["depth-eclipse", { takes: 1.5 }], ["depth-eclipse", { reveal: true, takes: 1.2 }],
       ["spot-hide", { style: "pixels" }], ["spot-hide", { style: "solid" }], ["spot-hide", { shape: "box" }], ["spot-light", { shape: "box" }],
       ...core.lookEffects.LOOK_PRESETS.map((preset: { type: string; params: Record<string, unknown> }) => [preset.type, preset.params] as [string, Record<string, unknown>]),
+      // Fitted to the light of a dark and of a pale clip.
+      ...[...core.proEffects.PRO_EFFECT_TYPES as string[]].filter((type) => "fit" in fx.PRO_EFFECT_DEFAULTS[type]).flatMap((type) => ["0.00 0.10 0.35", "0.45 0.70 0.95"].map((clipLight) => [type, { clipLight }] as [string, Record<string, unknown>])),
       ["look-water", { kind: "pane" }], ["look-photo", { takes: 0, turn: 20, blur: 80 }], ["look-view", { kind: "heat", marks: "aim" }],
       // These move the picture, and light shows beside it: both on a cut-out too.
       ...["look-shake", "look-kaleido", "look-water", "look-glints", "look-glow"].map((type) => [type, { cut: true }] as [string, Record<string, unknown>]),

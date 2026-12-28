@@ -9,6 +9,7 @@
  * Changes that jump instead of glide use `rate` (changes per second) and a pure hash of (seed, step), so the preview, the
  * export and a second export are the same picture.
  */
+import { evened, isLightLed, lightUniforms, onItsOwnLight } from "./clip-light";
 import { ELECTRIC_MODES } from "./electric-contour";
 import { isLookEffectType, LOOK, LOOK_EFFECT_TYPES, LOOK_MOVES, type LookEffectType } from "./look-effects";
 import { HYPER_LIGHT, HYPER_LIGHT_TYPES, type HyperLightType } from "./hyper-light-effects";
@@ -53,7 +54,7 @@ const spec = (type: HyperEffectType, label: string, description: string, params:
 
 const spot: readonly ProEffectParamSpec[] = [...point(50, 50), num("width", "Width", 0, 200, 0.5, 25, "%"), num("height", "Height", 0, 200, 0.5, 35, "%")];
 
-export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>> = {
+const SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>> = {
   "hyper-melt": spec("hyper-melt", "Melt", "Bands of color follow the light in the picture while it warps like liquid", [
     strength(), num("bands", "Bands", 0.5, 12, 0.1, 1.8), num("speed", "Slide speed", 0, 5, 0.05, 0.8), num("warp", "Warp", 0, 400, 1, 70, "px"),
     num("ink", "Ink", 0, 100, 1, 0, "%"), num("inkIn", "Ink arrives over", 0, 5, 0.05, 0, "s", false), num("level", "Ink level", 0, 100, 1, 45, "%"),
@@ -119,6 +120,10 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
   ...(Object.fromEntries(LOOK_EFFECT_TYPES.map((type) => [type, { type, label: LOOK[type].label, description: LOOK[type].description, category: LOOK[type].category, params: LOOK[type].params }])) as Record<LookEffectType, ProEffectSpec>),
 };
 
+/** Effects led by light can be fitted to the light of the clip they are on (clip-light.ts). */
+export const HYPER_EFFECT_SPECS = Object.fromEntries(Object.entries(SPECS).map(([type, one]) =>
+  [type, isLightLed(type) ? { ...one, params: [...one.params, ...advanced(toggle("fit", "Fit to the clip's light", true))] } : one])) as unknown as Readonly<Record<HyperEffectType, ProEffectSpec>>;
+
 /** The ready-made versions in the "Hyperjumper Style" folder, next to the effects themselves. */
 export const HYPER_PRESETS: readonly { readonly id: string; readonly type: HyperEffectType; readonly label: string; readonly description: string; readonly params: Record<string, number | string | boolean> }[] = [
   { id: "hyper-ink-snap", type: "hyper-melt", label: "Ink Snap", description: "Melt that collapses to pure black and white shapes", params: { ink: 100, inkIn: 0.4, bands: 2.5, warp: 110 } },
@@ -162,8 +167,8 @@ export function resolveQuickChanges<T extends { type: string; params: Record<str
   const of = (key: string, def: number) => { const v = effect.params[key]; return typeof v === "number" && Number.isFinite(v) ? v : def; };
   const look = hyperQuickLookAt(of("time", 0), { rate: of("rate", 10), burst: Math.max(0.05, of("burst", 1)), rest: of("rest", 1), seed: Math.floor(of("seed", 1)), softer: effect.params.softer === true });
   if (!look) return { ...effect, params: { ...effect.params, amount: 0 } };
-  const { onlyOn } = effect.params;
-  return { ...effect, type: look.type, params: { ...look.params, amount: (Number(look.params.amount) * of("amount", 100)) / 100, time: of("time", 0), ...(onlyOn !== undefined ? { onlyOn } : {}) } };
+  const { onlyOn, clipLight } = effect.params;
+  return { ...effect, type: look.type, params: { ...look.params, amount: (Number(look.params.amount) * of("amount", 100)) / 100, time: of("time", 0), ...(onlyOn !== undefined ? { onlyOn } : {}), ...(clipLight !== undefined ? { clipLight } : {}) } };
 }
 
 /** A lamp that goes mad: a new level nearly every step, mostly very dark or very bright, and now and then one that stays for two. Levels are even in exposure, as the eye sees them. */
@@ -198,7 +203,11 @@ const lampOf = (flicker: number, roll: number): number =>
   mix(1 + flicker * (roll - 0.7), roll < 0.36 ? 0.14 + roll * 0.7 : roll > 0.78 ? 2 + (roll - 0.78) * 9 : 0.4 + roll * 0.9, smooth(0.4, 1, flicker));
 
 export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams): HyperUniforms {
-  const amount = Math.min(1, Math.max(0, n(p, "amount") / 100));
+  const amount = Math.min(1, Math.max(0, n(p, "amount") / 100)), own = ownUniforms(type, p, amount);
+  return isLightLed(type) ? { ...own, ...lightUniforms(type, p, amount) } : own;
+}
+
+function ownUniforms(type: HyperEffectType, p: ResolvedProParams, amount: number): HyperUniforms {
   const pct = (key: string) => n(p, key) / 100;
   const rad = (key: string) => (n(p, key) * Math.PI) / 180;
   if (isLookEffectType(type)) return LOOK[type].uniforms(p, amount);
@@ -712,6 +721,7 @@ export const hyperAddsLight = (type: string): boolean => ADDS_LIGHT.has(type);
 export function applyHyperEffect(type: HyperEffectType, p: ResolvedProParams, data: Uint8ClampedArray, width: number, height: number): void {
   if (isHyperNeutral(p)) return;
   const src = new Uint8ClampedArray(data), u = hyperEffectUniforms(type, p), shade = SHADE[type], moves = hyperMovesAlpha(type), adds = hyperAddsLight(type) || moves;
+  const even = u.fitMix > 0 ? (v: number) => evened(v, u) : (v: number) => v;
   // The light is worked out as if the picture lay on black: what is see-through counts as dark.
   const cover = (o: number) => (adds ? src[o + 3] / 255 : 1);
   const fetch: Fetch = (x, y) => {
@@ -722,7 +732,7 @@ export function applyHyperEffect(type: HyperEffectType, p: ResolvedProParams, da
     // The fourth number is how solid it is, for one that lays a part of the picture over another.
     if (moves) return [...[0, 1, 2].map((k) => mix(mix(src[at[0] + k] * cover(at[0]), src[at[1] + k] * cover(at[1]), fx), mix(src[at[2] + k] * cover(at[2]), src[at[3] + k] * cover(at[3]), fx), fy) / 255), mix(mix(cover(at[0]), cover(at[1]), fx), mix(cover(at[2]), cover(at[3]), fx), fy)];
     const there = adds ? mix(mix(cover(at[0]), cover(at[1]), fx), mix(cover(at[2]), cover(at[3]), fx), fy) : 1;
-    return [0, 1, 2].map((k) => (mix(mix(src[at[0] + k], src[at[1] + k], fx), mix(src[at[2] + k], src[at[3] + k], fx), fy) / 255) * there);
+    return [0, 1, 2].map((k) => even((mix(mix(src[at[0] + k], src[at[1] + k], fx), mix(src[at[2] + k], src[at[3] + k], fx), fy) / 255) * there));
   };
   const there: Fetch = (x, y) => {
     x = clamp(x, 0, width - 1); y = clamp(y, 0, height - 1);
@@ -731,10 +741,12 @@ export function applyHyperEffect(type: HyperEffectType, p: ResolvedProParams, da
   };
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const o = (y * width + x) * 4;
-    const c = shade(x, y, [(src[o] / 255) * cover(o), (src[o + 1] / 255) * cover(o), (src[o + 2] / 255) * cover(o)], fetch, width, height, u);
+    const own = [(src[o] / 255) * cover(o), (src[o + 1] / 255) * cover(o), (src[o + 2] / 255) * cover(o)] as const, lit = [even(own[0]), even(own[1]), even(own[2])] as const;
+    const c = shade(x, y, lit, fetch, width, height, u);
+    if (u.fitAdds > 0) for (let k = 0; k < 3; k++) c[k] = onItsOwnLight(clamp(c[k], 0, 1), own[k], lit[k], u);
     if (moves) {
       // The same movement again for how solid the picture is.
-      const own = src[o + 3] / 255, solid = clamp(shade(x, y, [own, own, own], there, width, height, { ...u, solid: 1 })[0], 0, 1);
+      const full = src[o + 3] / 255, solid = clamp(shade(x, y, [full, full, full], there, width, height, { ...u, solid: 1 })[0], 0, 1);
       for (let k = 0; k < 3; k++) data[o + k] = solid > 0 ? Math.round(clamp(c[k] / solid, 0, 1) * 255) : 0;
       data[o + 3] = Math.round(solid * 255);
       continue;

@@ -7,6 +7,7 @@ import { getPersonSegmentationEngine } from "../ai/person-segmentation-engine";
 import { drawElectric, isElectric } from "./electric-contour";
 import { labHandlesPerson } from "./lab-types";
 import { cleanMask } from "./person-mask";
+import { standoutMask } from "./standout-mask";
 import { isTemporalEffectType } from "./temporal-effects";
 
 export type EffectScope = "subject" | "background";
@@ -60,6 +61,16 @@ export const findPerson: MaskSource = async (image) => {
   return mask;
 };
 
+/** What stands out instead of a person, for clips the editor found nobody in (`nobody` in the effect's settings). */
+function standout(image: ImageBitmap): ImageData | null {
+  const scale = 96 / Math.max(image.width, image.height), width = Math.max(8, Math.round(image.width * scale)), height = Math.max(8, Math.round(image.height * scale));
+  const { ctx } = canvasOf(width, height);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(image, 0, 0, width, height);
+  const mask = standoutMask(ctx.getImageData(0, 0, width, height).data, width, height);
+  return mask && new ImageData(mask as Uint8ClampedArray<ArrayBuffer>, width, height);
+}
+
 const canvasOf = (width: number, height: number) => {
   const canvas = new OffscreenCanvas(width, height);
   return { canvas, ctx: canvas.getContext("2d")! };
@@ -74,7 +85,8 @@ export async function applyScopedEffects(
 ): Promise<ImageBitmap> {
   const { width, height } = image;
   const own = effects.some(isElectric) ? cutOutOf(image) : null;
-  const mask = own && !effects.some(effectScope) ? null : await person(image);
+  const nobody = effects.some((effect) => effect.params.nobody === true && needsPerson(effect));
+  const who = own && !effects.some(effectScope) ? null : await person(image), mask = who ?? (nobody ? standout(image) : null);
   let shape: OffscreenCanvas | null = null;
   if (mask) {
     const small = canvasOf(mask.width, mask.height);
@@ -105,10 +117,13 @@ export async function applyScopedEffects(
       adopt(await apply(current, group));
       continue;
     }
-    // Nobody in the picture: everything is background.
-    if (!shape && scope === "subject") continue;
+    // Nobody in the picture: everything is background. In a clip that never has anybody the effect covers the whole picture.
+    if (!shape && scope === "subject" && !group.some((effect) => effect.params.nobody === true)) continue;
+    // A cut-out with nothing to cut out would leave an empty frame.
+    if (!shape && nobody && group[0].type === "hyper-cutout") continue;
     const changed = await apply(current, group);
-    if (!shape) {
+    // A thing that merely stands out can come and go; only what belongs on it is kept to it.
+    if (!shape || (!who && scope === "background" && group[0].type !== "hyper-cutout")) {
       adopt(changed);
       continue;
     }

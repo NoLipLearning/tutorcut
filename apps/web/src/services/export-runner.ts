@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { prepareObjectRemovalForExport } from "./export-object-removal";
 import { ensureProjectFonts } from "./project-fonts";
+import { fitProject } from "./clip-light-service";
 import { assertReadyToExport, missingMediaError, checkFinishedBlob, checkFinishedPath, type CheckedWritable } from "./export-safety";
 import { toast } from "../stores/notification-store";
 import { reportExportLoudness } from "./export-loudness-report";
@@ -577,23 +578,24 @@ export function useExportRunner(options: ExportRunnerOptions): UseExportRunner {
         await engine.initialize();
         checkCurrent();
         await ensureProjectFonts(project);
+        const fitted = await fitProject(project);
         checkCurrent();
         // A cleared Remove Object cache is re-analysed here, with progress, rather than failing the export.
-        await prepareObjectRemovalForExport(project, {
+        await prepareObjectRemovalForExport(fitted, {
           isCancelled: () => epoch.current !== runEpoch || cancelled.current,
           onProgress: (fraction, label) => setState((prev) => ({ ...prev, progress: fraction * 100, phase: label })),
         });
         checkCurrent();
         // "Use previews": frames already in the render cache replace re-rendering.
         const cachedFrames = getUseExportPreviews()
-          ? createExportFrameSource(project, {
+          ? createExportFrameSource(fitted, {
               width: videoSettings.width ?? 1920,
               height: videoSettings.height ?? 1080,
               frameRate: videoSettings.frameRate ?? 30,
               upscaling: videoSettings.upscaling,
             })
           : null;
-        generator = engine.exportVideo(project, videoSettings, writableStream, cachedFrames ? { cachedFrames } : {});
+        generator = engine.exportVideo(fitted, videoSettings, writableStream, cachedFrames ? { cachedFrames } : {});
         let finalResult: ExportResult | undefined;
 
         while (true) {

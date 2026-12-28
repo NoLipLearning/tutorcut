@@ -21,6 +21,7 @@ import { useLatch } from "./use-latch";
 import { PanelErrorBoundary } from "../ErrorBoundary";
 import { useTourHostRequested } from "./tour/tour-launch";
 import { useProjectStore, registerSmoothKeyframeRefresh } from "../../stores/project-store";
+import { watchClipLight } from "../../services/clip-light-service";
 import { watchMagneticTracks } from "../../services/magnetic-tracks";
 import { useLayersWindowStore } from "../../stores/layers-window-store";
 import { useUIStore } from "../../stores/ui-store";
@@ -155,6 +156,7 @@ const useAutoSave = () => {
   }, [initializeAutoSave]);
 
   useEffect(watchMagneticTracks, []);
+  useEffect(watchClipLight, []);
 };
 
 /**

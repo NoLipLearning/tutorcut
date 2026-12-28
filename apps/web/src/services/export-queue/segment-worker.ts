@@ -4,6 +4,7 @@ import {
   type VideoExportSettings,
 } from "@openreel/core";
 import { loadEngineModules } from "../lazy-engines";
+import { fitProject } from "../clip-light-service";
 import { ensureProjectFonts } from "../project-fonts";
 import { useProjectStore } from "../../stores/project-store";
 import { NativeFFmpegBackend, SegmentAudioBackend } from "../native-ffmpeg-backend";
@@ -50,8 +51,9 @@ export async function runSegmentWorker(sessionId: string, role: SegmentWorkerRol
   if (!bridge) throw new Error("Parallel export needs the desktop app.");
   try {
     const init = (await bridge.init(sessionId)) as { jobId: string; settings: VideoExportSettings };
-    const project = await loadSnapshot(init.jobId);
-    if (!project) throw new Error("The queued project could not be read back for the export workers.");
+    const saved = await loadSnapshot(init.jobId);
+    if (!saved) throw new Error("The queued project could not be read back for the export workers.");
+    const project = await fitProject(saved);
     await ensureProjectFonts(project);
     // A blob read back from storage has lost the file it came from; native decode (ProRes ...) needs that path again.
     hydrateNativePaths(project.mediaLibrary.items);

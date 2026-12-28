@@ -21,7 +21,21 @@ export interface QuickMoment {
   readonly brightness: number;
   readonly person?: HyperPerson;
   readonly light?: { readonly x: number; readonly y: number };
+  /** Where the eye goes when nobody is there: what moves, or stands out. */
+  readonly spot?: { readonly x: number; readonly y: number };
+  /** There is hardly anything to see: an empty road, a bare wall. */
+  readonly plain?: boolean;
 }
+
+/** Looks that add light: nothing is left of a page or a white wall under them. */
+export const TOO_BRIGHT = 0.72;
+const LIGHTENS: ReadonlySet<string> = new Set(["hyper-rays", "hyper-light-burst", "hyper-holy-glow"]);
+/** Looks that color by light alone: an empty picture becomes one flat color. */
+const NEEDS_SHAPES: ReadonlySet<string> = new Set(["hyper-melt", "hyper-burn", "hyper-one-color", "hyper-band", "hyper-relief", "hyper-outline"]);
+
+/** Whether a look leaves something to see on this moment. */
+export const suitsMoment = (type: string, moment: { readonly brightness: number; readonly plain?: boolean }) =>
+  !(moment.brightness > TOO_BRIGHT && LIGHTENS.has(type)) && !(moment.plain && NEEDS_SHAPES.has(type));
 
 export function hyperRandom(seed: number): () => number {
   let a = (Math.imul(seed | 0, 2654435761) ^ 0x9e3779b9) >>> 0;
@@ -48,7 +62,7 @@ export const SECTION_COLORS: readonly { tint: [number, number, number]; dark: [n
 export const FLASHY: ReadonlySet<string> = new Set(["hyper-invert", "hyper-blocks", "hyper-light-burst", "hyper-fractal", "hyper-band", "hyper-relief", "hyper-burn"]);
 
 type Paint = (typeof SECTION_COLORS)[number];
-export const middleOf = (moment: QuickMoment) => ({ centerX: Math.round((moment.person?.x ?? moment.light?.x ?? 0.5) * 100), centerY: Math.round((moment.person?.y ?? moment.light?.y ?? 0.45) * 100) });
+export const middleOf = (moment: QuickMoment) => ({ centerX: Math.round((moment.person?.x ?? moment.light?.x ?? moment.spot?.x ?? 0.5) * 100), centerY: Math.round((moment.person?.y ?? moment.light?.y ?? moment.spot?.y ?? 0.45) * 100) });
 
 /** One quick look that suits this moment, never the same kind as `last`. */
 export function hyperQuickLook(moment: QuickMoment, random: () => number, paint: Paint, last: string, softer: boolean): HyperLook {
@@ -73,7 +87,7 @@ export function hyperQuickLook(moment: QuickMoment, random: () => number, paint:
     ["hyper-outline", 1.4, () => ({ amount: 100, keep: chance(0.5) ? 0 : 35, width: 5 + random() * 8, ...tint })],
     ["hyper-tv", 1, () => ({ amount: 100, split: 24 + random() * 40, seed: seed() })],
   ];
-  const open = all.filter(([type, weight]) => weight > 0 && type !== last && (!softer || !FLASHY.has(type)));
+  const open = all.filter(([type, weight]) => weight > 0 && type !== last && suitsMoment(type, moment) && (!softer || !FLASHY.has(type)));
   let roll = random() * open.reduce((sum, item) => sum + item[1], 0);
   const chosen = open.find((item) => (roll -= item[1]) <= 0) ?? open[open.length - 1];
   return { type: chosen[0], params: chosen[2]() };
