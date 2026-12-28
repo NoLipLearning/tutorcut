@@ -125,7 +125,7 @@ const plaster: HyperParts = {
     strength(), choice("kind", "Surface", [["plaster", "Old plaster"], ["concrete", "Raw concrete"], ["brick", "Painted brick"], ["canvas", "Rough canvas"], ["stone", "Volcanic stone"], ["planks", "Planks"]]),
     num("rough", "Roughness", 0, 100, 1, 65, "%"), num("grain", "Grain size", 10, 500, 1, 100, "%"), num("catch", "Light catch", 0, 200, 1, 110, "%"),
     num("angle", "Light from", 0, 360, 1, 215, "°"), num("height", "Light height", 5, 85, 1, 32, "°"),
-    ...advanced(num("depth", "Relief depth", 0, 30, 0.1, 7, "px"), num("fine", "Fine grain", 0, 100, 1, SURFACE_MIX.fine * 100, "%"), num("bumps", "Large bumps", 0, 100, 1, SURFACE_MIX.bumps * 100, "%"), num("pits", "Pits", 0, 100, 1, SURFACE_MIX.pits * 100, "%"),
+    ...advanced(num("depth", "Relief depth", 0, 30, 0.1, 7), num("fine", "Fine grain", 0, 100, 1, SURFACE_MIX.fine * 100, "%"), num("bumps", "Large bumps", 0, 100, 1, SURFACE_MIX.bumps * 100, "%"), num("pits", "Pits", 0, 100, 1, SURFACE_MIX.pits * 100, "%"),
       num("cracks", "Cracks", 0, 100, 1, SURFACE_MIX.cracks * 100, "%"), num("crackWidth", "Crack width", 0.25, 12, 0.05, SURFACE_MIX.crackWidth), num("loss", "Paint loss", 0, 100, 1, SURFACE_MIX.loss * 100, "%"),
       num("shadows", "Small shadows", 0, 100, 1, 65, "%"), num("occlusion", "Dark hollows", 0, 100, 1, 40, "%"), num("shine", "Shine", 0, 100, 1, 8, "%"), num("gloss", "Shine width", 5, 100, 1, 85, "%"),
       num("warp", "Picture warp", 0, 100, 1, 20, "%"), num("turn", "Turn the surface", -180, 180, 1, 0, "°"), ...rgb("tint", "Wall color", [216, 211, 199]), num("tintMix", "Wall color amount", 0, 100, 1, 15, "%"), num("seed", "Seed", 0, 9999, 1, 1, undefined, false)),

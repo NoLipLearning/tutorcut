@@ -30,6 +30,6 @@ it("Detail Light leaves the transparency alone", () => {
   expect(lit.filter((_, i) => i % 4 === 3)).toEqual(from.filter((_, i) => i % 4 === 3));
 });
 it("Broken Shutter keeps black black", () => {
-  const out = run("hyper-projector", { amount: 100, unstable: 100, warmth: 0, dust: 0, time: 1.3 }, drawing(0, 0).fill(255, 0, 0).map((v, i) => (i % 4 === 3 ? 255 : 0)));
+  const out = run("hyper-projector", { amount: 100, unstable: 100, warmth: 0, dust: 0, time: 1.3 }, drawing(0, 0).fill(255, 0, 0).map((_, i) => (i % 4 === 3 ? 255 : 0)));
   expect(Math.max(...out.filter((_, i) => i % 4 !== 3))).toBeLessThanOrEqual(8);
 });

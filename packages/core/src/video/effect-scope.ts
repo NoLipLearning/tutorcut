@@ -40,13 +40,19 @@ function cutOutOf(image: ImageBitmap): OffscreenCanvas | null {
 
 export type MaskSource = (image: ImageBitmap) => Promise<ImageData | null>;
 
+const LOOK = 512;
 let clock = 0;
 /** Every frame is looked at on its own: an export that starts in the middle must cut out the same shape as a full one. */
 export const findPerson: MaskSource = async (image) => {
   const engine = getPersonSegmentationEngine();
   if (!engine.isInitialized()) await engine.initialize();
   clock += 60_000;
-  const result = await engine.getPersonMask(image, { streamId: "effect-scope", timestampMs: clock });
+  // Always looked at in the same size, or a bigger export could find somebody the preview did not.
+  const scale = LOOK / Math.max(image.width, image.height), { canvas, ctx } = canvasOf(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)));
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const small = canvas.transferToImageBitmap(), result = await engine.getPersonMask(small, { streamId: "effect-scope", timestampMs: clock });
+  small.close();
   return result?.mask ?? null;
 };
 
