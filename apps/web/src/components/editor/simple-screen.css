@@ -154,7 +154,7 @@
   & span:has(> span > [role="slider"]):not(.simple-zoom) { width: 100%; }
   & span:has(> span > [role="slider"]) > span:first-child { height: 4px; background: var(--bg-3); }
   & span:has(> span > [role="slider"]) > span:first-child > span { background: var(--accent); }
-  & [role="slider"] { display: block; opacity: 1; width: 14px; height: 14px; border: 1px solid rgb(0 0 0 / 35%); border-radius: 50%; background: #fff; }
+  & [role="slider"]:not(svg) { display: block; opacity: 1; width: 14px; height: 14px; border: 1px solid rgb(0 0 0 / 35%); border-radius: 50%; background: #fff; }
 }
 /* The part of a clip where its last frame is held. */
 .clip-hold { display: flex; align-items: end; justify-content: end; padding: 2px; color: #fff; border-left: 1px dashed rgb(255 255 255 / .75);
@@ -174,6 +174,17 @@
 .simple-audio-heading { margin: 0 0 8px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; }
 .simple-audio-heading + .simple-audio-buttons { padding-top: 0; border-top: 0; }
 .simple-audio-buttons button { height: 30px; font-size: 12px; font-weight: 400; }
+
+/* Track something */
+.track-panel { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.track-panel > header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.track-panel h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.track-panel .simple-audio { padding: 12px 14px 20px; gap: 14px; }
+.track-heading { margin: 4px 0 0; font-size: 13px; font-weight: 600; }
+.track-slips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.track-follower { display: grid; gap: 8px; padding: 8px 10px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.track-follower > div:first-child { display: flex; align-items: center; justify-content: space-between; min-width: 0; font-size: 12px; font-weight: 500; }
+.track-follower > div:first-child > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Audio effects to click or drag */
 .audio-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }

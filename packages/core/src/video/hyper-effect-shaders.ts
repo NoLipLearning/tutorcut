@@ -79,6 +79,11 @@ vec3 brokenLine(vec3 c, float x, float off, float w, float h, float salt, float 
 }
 `;
 
+/** `k`: 1 inside a spot, 0 outside, with the soft edge around it. */
+const SPOT = `
+  vec2 away = abs((p + 0.5) / u_resolution - vec2(u_cx, u_cy)) / max(vec2(u_hw, u_hh), 1e-4);
+  float k = 1.0 - smoothT(1.0, 1.0 + u_edge, u_box > 0.5 ? max(away.x, away.y) : length(away));`;
+
 const BODY: Record<HyperEffectType, string> = {
   "hyper-melt": `
   float s = h * 0.2, f = u_flow;
@@ -331,6 +336,27 @@ const BODY: Record<HyperEffectType, string> = {
   return mix(own, clamp(mix(base + tint * halo, vec3(1.0), max(line, min(1.0, u_fill * 2.0) * smoothT(0.55, 0.72, l))), 0.0, 1.0), u_amount);`,
   "hyper-cutout": `
   return own;`,
+  "spot-hide": `${SPOT}
+  k *= u_amount;
+  if (k <= 0.0) return own;
+  if (u_style > 1.5) return mix(own, vec3(u_c0, u_c1, u_c2), k);
+  float reach = min(u_hw * w, u_hh * h) * u_size;
+  vec3 sum = vec3(0.0);
+  if (u_style > 0.5) {
+    float cell = max(2.0, reach * 0.8);
+    vec2 o = vec2(u_cx * w, u_cy * h) - 0.5, corner = o + floor((p - o) / cell) * cell;
+    for (int i = 0; i < 25; i++) sum += px(corner + (vec2(float(i % 5), float(i / 5)) + 0.5) / 5.0 * cell) / 25.0;
+    return mix(own, sum, k);
+  }
+  float all = 0.0;
+  for (int i = 0; i < 48; i++) {
+    float at = sqrt((float(i) + 0.5) / 48.0), t = float(i) * 2.399963229728653, weight = exp(-2.0 * at * at);
+    sum += softPx(p + vec2(cos(t), sin(t)) * at * reach, reach * 0.14) * weight; all += weight;
+  }
+  return mix(own, sum / all, k);`,
+  "spot-light": `${SPOT}
+  k = (1.0 - k) * u_amount;
+  return mix(own, vec3(lum(own)), k * u_gray) * (1.0 - k * u_dim);`,
 };
 
 /** The uniform names of one effect are the keys its mapping returns for the default settings. */

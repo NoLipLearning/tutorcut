@@ -1,10 +1,11 @@
-import {
-  PRO_EFFECT_NEUTRAL_PARAMS, interpretedDisplaySize, planarCornersAt, resolveCanvasFitDimensions,
-  type Clip, type Effect, type Keyframe, type MediaItem, type PlanarTrackData, type Project,
-} from "@openreel/core";
+import type { Clip, Effect, Keyframe, MediaItem, PlanarTrackData, Project } from "@openreel/core";
+import { interpretedDisplaySize } from "@openreel/core/media/interpretation";
+import { resolveCanvasFitDimensions } from "@openreel/core/video/canvas-fit";
+import { PRO_EFFECT_NEUTRAL_PARAMS } from "@openreel/core/video/pro-effects";
+import { planarCornersAt } from "@openreel/core/video/planar-track";
 import { effectInstanceKeyframeProperty } from "@openreel/core/video/effect-instance-keyframes";
 import type { Mask, MaskKeyframe } from "@openreel/core/video/mask-engine";
-import { compactLinearKeys, projectTrackedPoint, replaceTarget } from "./motion-tracking-edit";
+import { compactLinearKeys, projectTrackedPoint, replaceTarget } from "./tracked-point";
 
 /**
  * Pure maths for "apply a planar track to a clip". A tracked surface becomes, on the target clip, one of:
@@ -15,6 +16,7 @@ import { compactLinearKeys, projectTrackedPoint, replaceTarget } from "./motion-
  * Everything is derived from the saved analysis, so re-tracking re-derives the keyframes. No stores, no DOM.
  */
 
+export const PLANAR_ANALYSIS = "workspacePlanarTrackAnalysis";
 export const PLANAR_APPLICATION = "workspacePlanarTrackApplication";
 export type PlanarApplyMode = "corner-pin" | "mask" | "transform";
 export interface PlanarApplyOptions { smoothing: number; mode?: PlanarApplyMode }
@@ -194,4 +196,16 @@ export function applyTrackToProject(project: Project, source: Clip, media: Media
   }
   const built = maskFollow(clean, source, media, target, data, options, prior);
   return { ...replaceTarget(clean, targetId, { keyframes: target.keyframes, metadata: { ...target.metadata, [PLANAR_APPLICATION]: built.application } }), masks: built.masks };
+}
+
+/** Fits everything pinned to this clip's tracked surface again, for example after the clip itself moved. */
+export function refreshPlanarTargets(project: Project, sourceId: string): Project {
+  let next = project;
+  for (const { id, trackId, metadata } of applicationTargets(project, sourceId)) {
+    const source = allClips(next).find(c => c.id === sourceId), media = next.mediaLibrary.items.find(item => item.id === source?.mediaId);
+    const saved = source?.metadata?.[PLANAR_ANALYSIS] as { data?: PlanarTrackData } | undefined;
+    if (!source || !media || !saved?.data || !next.timeline.tracks.some(t => t.id === trackId && !t.locked)) continue;
+    try { next = applyTrackToProject(next, source, media, id, saved.data, (metadata![PLANAR_APPLICATION] as PlanarApplication).options); } catch { /* a target that cannot follow keeps its last result */ }
+  }
+  return next;
 }

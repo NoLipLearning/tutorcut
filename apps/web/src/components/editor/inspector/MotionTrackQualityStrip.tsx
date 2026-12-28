@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { trackQualityRuns, type TrackingData } from "@openreel/core";
+import type { TrackingData } from "@openreel/core";
+import { trackQualityRuns } from "@openreel/core/video/motion-track-data";
 import { useT } from "@openreel/i18n/react";
 
 const HEIGHT = 44;

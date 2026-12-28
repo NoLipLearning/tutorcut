@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { dragPlanarCorner, dragPlanarQuad, usePlanarTrackOverlayStore } from "../../../stores/planar-track-overlay-store";
 import { useT } from "@openreel/i18n/react";
+import { useAnimatedBounds } from "./animated-bounds";
 
 interface Bounds { x: number; y: number; width: number; height: number }
 const NAMES = ["top left", "top right", "bottom right", "bottom left"];
@@ -10,7 +11,8 @@ const NAMES = ["top left", "top right", "bottom right", "bottom left"];
  * arrow keys, Shift = 10 px) to fit the surface; drag inside the quad to move all four. `bounds` is the clip's
  * picture on the monitor, in the monitor frame's own pixels.
  */
-export const PlanarTrackOverlay: React.FC<{ clipId: string | null; bounds: Bounds | null }> = ({ clipId, bounds }) => {
+export const PlanarTrackOverlay: React.FC<{ clipId: string | null; bounds: Bounds | null }> = ({ clipId, bounds: still }) => {
+  const bounds = useAnimatedBounds(clipId, still);
   const t = useT();
   const state = usePlanarTrackOverlayStore();
   const drag = useRef<{ corner: number | "quad"; x: number; y: number; start: number[] } | null>(null);
@@ -75,7 +77,7 @@ export const PlanarTrackOverlay: React.FC<{ clipId: string | null; bounds: Bound
         />
       ))}
       <span className="pointer-events-none absolute rounded bg-black/65 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white/85" style={{ left: pts[0].x, top: Math.max(0, pts[0].y - 18) }}>
-        {t("Planar surface")}
+        {t("Screen or sign")}
       </span>
     </div>
   );

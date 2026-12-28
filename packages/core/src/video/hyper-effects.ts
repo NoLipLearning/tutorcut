@@ -16,6 +16,8 @@ export const HYPER_EFFECT_TYPES = [
   "hyper-melt", "hyper-burn", "hyper-one-color", "hyper-blocks", "hyper-tv", "hyper-drift", "hyper-lens", "hyper-light-burst",
   "hyper-stretch", "hyper-relief", "hyper-band", "hyper-fractal", "hyper-rays", "hyper-projector", "hyper-invert", "hyper-holy-glow", "hyper-cutout",
   "hyper-flicker", "hyper-outline", "hyper-quick",
+  // Not Hyperjumper looks: spots that motion tracking moves along. They only share this drawing code.
+  "spot-hide", "spot-light",
 ] as const;
 export type HyperEffectType = (typeof HYPER_EFFECT_TYPES)[number];
 
@@ -58,6 +60,8 @@ const choice = (key: string, label: string, options: readonly (readonly [string,
 
 const spec = (type: HyperEffectType, label: string, description: string, params: readonly ProEffectParamSpec[]): ProEffectSpec =>
   ({ type, label, description, category: "Hyperjumper", params });
+
+const spot: readonly ProEffectParamSpec[] = [...point(50, 50), num("width", "Width", 0, 200, 0.5, 25, "%"), num("height", "Height", 0, 200, 0.5, 35, "%")];
 
 export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>> = {
   "hyper-melt": spec("hyper-melt", "Melt", "Bands of color follow the light in the picture while it warps like liquid", [
@@ -106,6 +110,12 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
     strength(), num("width", "Line width", 1, 40, 0.5, 7, "px"), num("glow", "Glow size", 0, 200, 1, 55, "px"), num("level", "Edge level", 1, 100, 1, 22, "%"), num("keep", "Picture", 0, 100, 1, 35, "%"), num("fill", "Fill", 0, 100, 1, 50, "%"), ...rgb("tint", "Color", [255, 40, 160])]),
   "hyper-quick": spec("hyper-quick", "Quick Changes", "A burst of strong looks, a new one every few frames, then a rest on the plain picture", [
     strength(), rate(10), num("burst", "Burst length", 0.2, 10, 0.1, 1, "s"), num("rest", "Rest length", 0, 10, 0.1, 1, "s"), toggle("softer", "Softer, no hard flashes", false), ...seeded]),
+  "spot-hide": { ...spec("spot-hide", "Hide a Spot", "Blurs, pixelates or covers one part of the picture, such as a face or a number plate", [
+    strength(), ...spot, choice("style", "Style", [["blur", "Blur"], ["pixels", "Pixels"], ["solid", "One color"]]), num("size", "Blur size", 5, 100, 1, 45, "%"),
+    choice("shape", "Shape", [["oval", "Oval"], ["box", "Box"]]), num("edge", "Soft edge", 0, 100, 1, 15, "%"), ...rgb("tint", "Color", [0, 0, 0])]), category: "Blur" },
+  "spot-light": { ...spec("spot-light", "Spotlight", "Keeps one part of the picture bright and darkens the rest", [
+    strength(), ...spot, num("dim", "Darken the rest", 0, 100, 1, 65, "%"), num("gray", "Gray the rest", 0, 100, 1, 40, "%"),
+    choice("shape", "Shape", [["oval", "Oval"], ["box", "Box"]]), num("edge", "Soft edge", 0, 100, 1, 35, "%")]), category: "Stylize" },
 };
 
 /** The ready-made versions in the "Hyperjumper Style" folder, next to the effects themselves. */
@@ -230,6 +240,11 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
     }
     case "hyper-outline":
       return { amount, width: n(p, "width"), glow: n(p, "glow"), level: pct("level"), keep: pct("keep"), fill: pct("fill"), ...colorOf(p, "tint", "c") };
+    case "spot-hide":
+      return { amount, cx: pct("centerX"), cy: pct("centerY"), hw: pct("width") / 2, hh: pct("height") / 2, box: p.shape === "box" ? 1 : 0, edge: pct("edge") * 0.5 + 0.004,
+        style: p.style === "solid" ? 2 : p.style === "pixels" ? 1 : 0, size: pct("size"), ...colorOf(p, "tint", "c") };
+    case "spot-light":
+      return { amount, cx: pct("centerX"), cy: pct("centerY"), hw: pct("width") / 2, hh: pct("height") / 2, box: p.shape === "box" ? 1 : 0, edge: pct("edge") + 0.004, dim: pct("dim"), gray: pct("gray") };
     case "hyper-quick":
     case "hyper-invert":
     case "hyper-cutout":
@@ -316,6 +331,13 @@ const brokenLine = (c: Pixel, x: number, off: number, w: number, h: number, salt
   if (x < from || x > from + w * (0.25 + 0.6 * hash(salt, step, 74)) || hash(id, step, 75) < 0.22) return c;
   const color = own && hash(id, step, 79) < 0.45 ? own : signal([7, 4, 0, 1, 5, 7, 2, 3][Math.floor(hash(id, step, 76) * 8)]);
   return blend(c, color, Math.min(1, tall));
+};
+
+/** 1 inside a spot, 0 outside. The soft edge lies outside, so what the spot covers is covered whole. */
+const spotAt = (x: number, y: number, w: number, h: number, u: HyperUniforms): number => {
+  const dx = Math.abs((x + 0.5) / w - u.cx) / Math.max(u.hw, 1e-4), dy = Math.abs((y + 0.5) / h - u.cy) / Math.max(u.hh, 1e-4);
+  const d = u.box > 0.5 ? Math.max(dx, dy) : Math.hypot(dx, dy);
+  return 1 - smooth(1, 1 + u.edge, d);
 };
 
 const SHADE: Record<HyperEffectType, Shade> = {
@@ -600,6 +622,29 @@ const SHADE: Record<HyperEffectType, Shade> = {
     return blend(own, c, u.amount);
   },
   "hyper-cutout": (_x, _y, own) => [own[0], own[1], own[2]],
+  "spot-hide": (x, y, own, fetch, w, h, u) => {
+    const k = spotAt(x, y, w, h, u) * u.amount;
+    if (k <= 0) return [own[0], own[1], own[2]];
+    if (u.style > 1.5) return blend(own, [u.c0, u.c1, u.c2], k);
+    const reach = Math.min(u.hw * w, u.hh * h) * u.size, sum: Pixel = [0, 0, 0];
+    if (u.style > 0.5) {
+      // The squares hang on the spot's middle, so they travel with it.
+      const cell = Math.max(2, reach * 0.8), ox = u.cx * w - 0.5, oy = u.cy * h - 0.5, left = ox + Math.floor((x - ox) / cell) * cell, top = oy + Math.floor((y - oy) / cell) * cell;
+      for (let i = 0; i < 25; i++) { const c = fetch(left + (((i % 5) + 0.5) / 5) * cell, top + ((Math.floor(i / 5) + 0.5) / 5) * cell); for (let j = 0; j < 3; j++) sum[j] += c[j] / 25; }
+      return blend(own, sum, k);
+    }
+    let all = 0;
+    for (let i = 0; i < 48; i++) {
+      const at = Math.sqrt((i + 0.5) / 48), t = i * GOLDEN, weight = Math.exp(-2 * at * at), c = softPx(fetch, x + Math.cos(t) * at * reach, y + Math.sin(t) * at * reach, reach * 0.14);
+      for (let j = 0; j < 3; j++) sum[j] += c[j] * weight;
+      all += weight;
+    }
+    return blend(own, [sum[0] / all, sum[1] / all, sum[2] / all], k);
+  },
+  "spot-light": (x, y, own, _f, w, h, u) => {
+    const k = (1 - spotAt(x, y, w, h, u)) * u.amount, l = luma(own);
+    return [0, 1, 2].map((j) => mix(own[j], l, k * u.gray) * (1 - k * u.dim)) as Pixel;
+  },
 };
 
 export function applyHyperEffect(type: HyperEffectType, p: ResolvedProParams, data: Uint8ClampedArray, width: number, height: number): void {

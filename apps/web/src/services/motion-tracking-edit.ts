@@ -1,17 +1,17 @@
-import { interpretedDisplaySize, keyframeEngine, resolveCanvasFitDimensions, type Clip, type ClipMetadata, type Effect, type Keyframe, type MediaItem, type Project, type TrackingData, type Transform } from "@openreel/core";
+import type { Clip, ClipMetadata, Keyframe, MediaItem, Project, TrackingData } from "@openreel/core";
 import { useProjectStore } from "../stores/project-store";
 import { useTimelineStore } from "../stores/timeline-store";
 import { useUIStore } from "../stores/ui-store";
 import { EditingSession } from "./agent/editing-session";
 import { motionTrackingSourceSignature } from "./motion-tracking-source";
+import { refreshPlanarTargets } from "./planar-track-apply";
+import { cameraZoom, followAgain } from "./track-followers";
+import { TRACKING_APPLICATION, animatedTransform, compactLinearKeys, originalKeys, projectTrackedPoint, replaceTarget, type Application, type MotionTrackingApplyOptions, type Target } from "./tracked-point";
+
+export { TRACKING_APPLICATION, compactLinearKeys, projectTrackedPoint, replaceTarget, type MotionTrackingApplyOptions } from "./tracked-point";
 
 const TRACKING_ANALYSIS = "workspaceMotionTrackingAnalysis";
-export const TRACKING_APPLICATION = "workspaceMotionTrackingApplication";
 export interface MotionTrackingAnalysis { version: 1; signature: string; data: TrackingData }
-export interface MotionTrackingApplyOptions { offset: { x: number; y: number }; applyScale: boolean; applyRotation: boolean; smoothing: number; mode: "follow" | "pin" }
-interface Application { version: 1; sourceClipId: string; generatedIds: string[]; replacedKeys: Keyframe[]; options: MotionTrackingApplyOptions }
-type Target = Pick<Clip, "id" | "trackId" | "startTime" | "duration" | "keyframes" | "transform"> & { metadata?: ClipMetadata };
-
 export function getMotionTrackingTarget(project: Project, id: string): { clip: Target; normalized: boolean } | null {
   const regular = project.timeline.tracks.flatMap(track => track.clips).find(clip => clip.id === id);
   if (regular) {
@@ -54,16 +54,6 @@ export function readMotionTrackingApplication(targetId: string): Application | n
   return value?.version === 1 && Array.isArray(value.generatedIds) && Array.isArray(value.replacedKeys) ? value : null;
 }
 
-export function replaceTarget(project: Project, id: string, changes: Pick<Target, "keyframes" | "metadata"> & { effects?: Effect[] }): Project {
-  return { ...project,
-    timeline: { ...project.timeline, tracks: project.timeline.tracks.map(track => ({ ...track, clips: track.clips.map(clip => clip.id === id ? { ...clip, ...changes } : clip) })) },
-    textClips: project.textClips?.map(clip => clip.id === id ? { ...clip, ...changes } : clip),
-    shapeClips: project.shapeClips?.map(clip => clip.id === id ? { ...clip, ...changes } : clip),
-    svgClips: project.svgClips?.map(clip => clip.id === id ? { ...clip, ...changes } : clip),
-    stickerClips: project.stickerClips?.map(clip => clip.id === id ? { ...clip, ...changes } : clip),
-  };
-}
-
 export function assertEditable(project: Project, target: Target) {
   if (!project.timeline.tracks.some(track => track.id === target.trackId && !track.locked)
     || useUIStore.getState().exportState.isExporting || useUIStore.getState().effectApplicationClipId !== null || useTimelineStore.getState().playbackLockedReason) throw new Error("Unlock the target and finish exporting before applying tracking");
@@ -75,71 +65,40 @@ export async function persistMotionTrackingAnalysis(projectId: string, analysis:
   const media = project.mediaLibrary.items.find(item => item.id === clip?.mediaId);
   if (project.id !== projectId || !clip || !media || !validAnalysis(analysis, clip.id) || motionTrackingSourceSignature(project, clip, media) !== analysis.signature) throw new Error("The tracking source changed; analyze it again");
   assertEditable(project, clip);
-  let next = replaceTarget(project, clip.id, { keyframes: clip.keyframes, metadata: { ...clip.metadata, [TRACKING_ANALYSIS]: structuredClone(analysis) } });
-  // Anything already attached to this path follows the new path inside the same undo step.
-  for (const id of attachedTargetIds(next, clip.id)) {
-    const target = getMotionTrackingTarget(next, id), application = target?.clip.metadata?.[TRACKING_APPLICATION] as Application | undefined;
-    if (!target || !application || !project.timeline.tracks.some(track => track.id === target.clip.trackId && !track.locked)) continue;
-    try { next = replaceTarget(next, id, computeApplication(next, clip, media, target, analysis, application.options)); } catch { /* leave a target that cannot follow as it was */ }
-  }
-  session.replaceDraft(next);
+  session.replaceDraft(moveFollowers(replaceTarget(project, clip.id, { keyframes: clip.keyframes, metadata: { ...clip.metadata, [TRACKING_ANALYSIS]: structuredClone(analysis) } }), clip.id));
   await session.commitTransaction(transaction, label);
 }
 
-function attachedTargetIds(project: Project, sourceId: string): string[] {
+/** The saved, still valid track of a clip in this project. */
+export function trackOf(project: Project, clipId: string): { clip: Clip; media: MediaItem; analysis: MotionTrackingAnalysis } | null {
+  const clip = project.timeline.tracks.flatMap(track => track.clips).find(clip => clip.id === clipId);
+  const media = project.mediaLibrary.items.find(item => item.id === clip?.mediaId);
+  const analysis = clip?.metadata?.[TRACKING_ANALYSIS] as MotionTrackingAnalysis | undefined;
+  return clip && media && validAnalysis(analysis, clipId) && analysis.signature === motionTrackingSourceSignature(project, clip, media) ? { clip, media, analysis } : null;
+}
+
+/** Everything that follows this clip's track goes to the path again: spots and the camera first, because the camera moves the clip that the rest is attached to. */
+export function moveFollowers(project: Project, clipId: string): Project {
+  const tracked = trackOf(project, clipId);
+  if (!tracked) return project;
+  const { media, analysis } = tracked, clip = followAgain(project, tracked.clip, media, analysis.data);
+  let next = replaceTarget(project, clipId, { keyframes: clip.keyframes, metadata: clip.metadata });
+  for (const id of attachedTargetIds(next, clipId)) {
+    const target = getMotionTrackingTarget(next, id), application = target?.clip.metadata?.[TRACKING_APPLICATION] as Application | undefined;
+    if (!target || !application || !next.timeline.tracks.some(track => track.id === target.clip.trackId && !track.locked)) continue;
+    try { next = replaceTarget(next, id, computeApplication(next, clip, media, target, analysis, application.options)); } catch { /* leave a target that cannot follow as it was */ }
+  }
+  return refreshPlanarTargets(next, clipId);
+}
+
+export function attachedTargetIds(project: Project, sourceId: string): string[] {
   const clips: Array<{ id: string; metadata?: ClipMetadata }> = [...project.timeline.tracks.flatMap(track => track.clips), ...(project.textClips ?? []),
     ...(project.shapeClips ?? []), ...(project.svgClips ?? []), ...(project.stickerClips ?? [])];
   return clips.filter(clip => (clip.metadata?.[TRACKING_APPLICATION] as Application | undefined)?.sourceClipId === sourceId).map(clip => clip.id);
 }
 
-function originalKeys(target: Target): Keyframe[] {
-  const application = target.metadata?.[TRACKING_APPLICATION] as Application | undefined;
-  if (application?.version !== 1) return target.keyframes;
-  const generated = new Set(application.generatedIds);
-  return [...target.keyframes.filter(key => !generated.has(key.id)), ...application.replacedKeys];
-}
-
-function animatedTransform(target: Target, time: number): Transform {
-  const base = target.transform, keys = originalKeys(target);
-  const sample = (property: string, fallback: number) => {
-    const value = keyframeEngine.getValueAtTime(keyframeEngine.getKeyframesForProperty(keys, property), time).value;
-    return typeof value === "number" && Number.isFinite(value) ? value : fallback;
-  };
-  return { ...base, position: { x: sample("position.x", base.position.x), y: sample("position.y", base.position.y) },
-    scale: { x: sample("scale.x", base.scale.x), y: sample("scale.y", base.scale.y) }, rotation: sample("rotation", base.rotation) };
-}
-
-/** A tracked source-pixel point, mapped through the source clip's animated transform onto the canvas (pixels from the top left). */
-export function projectTrackedPoint(project: Project, source: Clip, media: MediaItem, position: { x: number; y: number }, localTime: number): { x: number; y: number; transform: Transform } {
-  const transform = animatedTransform(source, localTime), crop = transform.crop;
-  // Tracker samples are in stored pixels; the render fits the display shape (pixel aspect applied to the width).
-  const display = interpretedDisplaySize(media), parX = display.width / media.metadata.width;
-  const width = display.width * (crop?.width ?? 1), height = display.height * (crop?.height ?? 1);
-  const fitted = resolveCanvasFitDimensions(transform.fitMode, width, height, project.settings.width, project.settings.height);
-  const x = (position.x * parX - (crop?.x ?? 0) * display.width - width * transform.anchor.x) * fitted.width / width * transform.scale.x;
-  const y = (position.y - (crop?.y ?? 0) * media.metadata.height - height * transform.anchor.y) * fitted.height / height * transform.scale.y;
-  const radians = transform.rotation * Math.PI / 180;
-  return { x: project.settings.width / 2 + transform.position.x + x * Math.cos(radians) - y * Math.sin(radians),
-    y: project.settings.height / 2 + transform.position.y + x * Math.sin(radians) + y * Math.cos(radians), transform };
-}
-
-/** Remove only numerically collinear points; retain the authored sampled path. */
-export function compactLinearKeys(keys: Keyframe[]): Keyframe[] {
-  const output: Keyframe[] = [];
-  for (const key of keys) {
-    while (output.length > 1) {
-      const a = output[output.length - 2], b = output[output.length - 1];
-      const predicted = Number(a.value) + (Number(key.value) - Number(a.value)) * (b.time - a.time) / (key.time - a.time);
-      if (Math.abs(predicted - Number(b.value)) > 1e-8) break;
-      output.pop();
-    }
-    output.push(key);
-  }
-  return output;
-}
-
 /** Pure: the target's keyframes and metadata once `analysis` is applied to it. Throws a user-facing Error when it cannot be. */
-function computeApplication(project: Project, source: Clip, media: MediaItem, target: { clip: Target; normalized: boolean }, analysis: MotionTrackingAnalysis, options: MotionTrackingApplyOptions): Pick<Target, "keyframes" | "metadata"> {
+export function computeApplication(project: Project, source: Clip, media: MediaItem, target: { clip: Target; normalized: boolean }, analysis: MotionTrackingAnalysis, options: MotionTrackingApplyOptions): Pick<Target, "keyframes" | "metadata"> {
   const sourceId = source.id;
   if (![options.offset.x, options.offset.y, options.smoothing].every(Number.isFinite)
     || !["follow", "pin"].includes(options.mode)) throw new Error("Choose valid tracking options");
@@ -149,7 +108,8 @@ function computeApplication(project: Project, source: Clip, media: MediaItem, ta
   if (overlapEnd <= overlapStart) throw new Error("The source and target clips do not overlap");
   const radius = Math.max(0, Math.min(10, Math.round(options.smoothing)));
   const samples = frames.map((frame, index) => {
-    const neighborhood = frames.slice(Math.max(0, index - radius), Math.min(frames.length, index + radius + 1));
+    // Equally far to both sides, so the ends of a moving path are not pulled inward.
+    const reach = Math.min(radius, index, frames.length - 1 - index), neighborhood = frames.slice(index - reach, index + reach + 1);
     return { ...frame, position: { x: neighborhood.reduce((sum, key) => sum + key.position.x, 0) / neighborhood.length,
       y: neighborhood.reduce((sum, key) => sum + key.position.y, 0) / neighborhood.length } };
   });
@@ -177,10 +137,12 @@ function computeApplication(project: Project, source: Clip, media: MediaItem, ta
   const properties = new Map<string, Keyframe[]>();
   for (const [index, sample] of selected.entries()) {
     const point = projectPoint(sample), deltaX = point.x - anchor.x, deltaY = point.y - anchor.y;
+    // When the camera moves in, the distance to the tracked thing grows as the thing itself does.
+    const zoom = cameraZoom(source, point.transform), offset = { x: options.offset.x * zoom, y: options.offset.y * zoom };
     const divisorX = target.normalized ? project.settings.width : 1, divisorY = target.normalized ? project.settings.height : 1;
     const values: Record<string, number> = {
-      "position.x": options.mode === "pin" ? (point.x - (target.normalized ? 0 : project.settings.width / 2) + options.offset.x) / divisorX : base.position.x + (deltaX + options.offset.x) / divisorX,
-      "position.y": options.mode === "pin" ? (point.y - (target.normalized ? 0 : project.settings.height / 2) + options.offset.y) / divisorY : base.position.y + (deltaY + options.offset.y) / divisorY,
+      "position.x": options.mode === "pin" ? (point.x - (target.normalized ? 0 : project.settings.width / 2) + offset.x) / divisorX : base.position.x + (deltaX + offset.x) / divisorX,
+      "position.y": options.mode === "pin" ? (point.y - (target.normalized ? 0 : project.settings.height / 2) + offset.y) / divisorY : base.position.y + (deltaY + offset.y) / divisorY,
       "scale.x": base.scale.x * (sample.scale ?? 1) / (first.scale ?? 1) * (Math.abs(anchor.transform.scale.x) < .000001 ? 1 : point.transform.scale.x / anchor.transform.scale.x),
       "scale.y": base.scale.y * (sample.scale ?? 1) / (first.scale ?? 1) * (Math.abs(anchor.transform.scale.y) < .000001 ? 1 : point.transform.scale.y / anchor.transform.scale.y),
       rotation: base.rotation + (sample.rotation ?? 0) - (first.rotation ?? 0) + point.transform.rotation - anchor.transform.rotation,

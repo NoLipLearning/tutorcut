@@ -25,6 +25,9 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
 - Every effect looks the same in the preview and in the export, while paused.
 - The layers window (`docs/layers.md`): clips opened as layers look the same however they were edited, text added there
   exports as it is shown, and undo gives the plain clip back.
+- Tracking (`docs/tracking.md`): text, pictures, a blur, a spotlight and the camera follow a person or thing, and a
+  picture covers a screen. Preview and exported file are compared with the known path. Also tried on real videos of
+  faces, a car, a computer screen and a fast-moving ball.
 
 ## Not checked yet
 

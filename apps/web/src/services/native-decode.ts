@@ -5,15 +5,9 @@
  * MPEG-4 part 2, ...) are decoded on demand by the main process instead of waiting for a proxy. The
  * main process streams raw RGBA frames; this module turns them into canvases and records latency.
  */
-import {
-  parseSourceColor,
-  registerNativeFrameProvider,
-  isNativeContainerName,
-  type NativeFrame,
-  type NativeFrameProvider,
-  type NativeFrameRequest,
-  type NativeSourceInfo,
-} from "@openreel/core";
+// The welcome screen waits for this file: the two small modules, never the whole core package.
+import { parseSourceColor } from "@openreel/core/color/source-color";
+import { isNativeContainerName, registerNativeFrameProvider, type NativeFrame, type NativeFrameProvider, type NativeFrameRequest, type NativeSourceInfo } from "@openreel/core/media/native-frame-source";
 
 /** Codecs Chromium's WebCodecs decodes; the rest are native-decode candidates. Mirrors the main process. */
 export const WEB_DECODABLE_CODECS: ReadonlySet<string> = new Set(["h264", "hevc", "vp8", "vp9", "av1"]);

@@ -20,10 +20,11 @@ test("every Hyperjumper effect draws the same picture on the graphics card and o
     g.fillStyle = "#0a5"; g.fillRect(W * 0.1, H * 0.3, W * 0.2, H * 0.6);
     const src = g.getImageData(0, 0, W, H), renderer = new core.motionShaderRenderer.MotionShaderRenderer();
     const cases: [string, Record<string, unknown>][] = [
-      ...(fx.PRO_EFFECT_TYPES as string[]).filter((type) => type.startsWith("hyper-") && type !== "hyper-quick").map((type) => [type, {}] as [string, Record<string, unknown>]),
+      ...(fx.PRO_EFFECT_TYPES as string[]).filter((type) => /^(hyper|spot)-/.test(type) && type !== "hyper-quick").map((type) => [type, {}] as [string, Record<string, unknown>]),
       ["hyper-melt", { ink: 25 }], ["hyper-melt", { ink: 100, holes: 50, palette: "candy", shade: 60 }], ["hyper-stretch", { color: 100 }],
       ["hyper-stretch", { color: 100, shape: "rays", bend: 40 }], ["hyper-rays", { mode: "lines" }], ["hyper-blocks", { strips: 6, lines: 100, seed: 4 }],
       ["hyper-flicker", { pattern: "blink" }], ["hyper-light-burst", { amount: 90 }],
+      ["spot-hide", { style: "pixels" }], ["spot-hide", { style: "solid" }], ["spot-hide", { shape: "box" }], ["spot-light", { shape: "box" }],
     ];
     return cases.map(([type, extra]) => {
       const params = { ...fx.PRO_EFFECT_DEFAULTS[type], ...extra, ...("time" in fx.PRO_EFFECT_DEFAULTS[type] ? { time: 0.73 } : {}) };

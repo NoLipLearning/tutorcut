@@ -65,6 +65,8 @@ import { resetClipTransform } from "../../services/reset-clip-transform";
 import { selectedGraphicInstance } from "../../services/graphic-commands";
 import { linkedInstanceOfBakedClip, sceneOfClip } from "@openreel/core";
 import { OpenLayers } from "./OpenLayers";
+import { TrackButton } from "./OpenTrack";
+import { useTrackPanelStore } from "../../stores/track-panel-store";
 import { lazyWithRetry } from "./inspector/lazy-retry";
 import { useT } from "@openreel/i18n/react";
 import { translateNow } from "@openreel/i18n/translate";
@@ -73,6 +75,7 @@ const SubtitleInspector = lazyWithRetry(() =>
   import("./inspector/SubtitleInspector").then((module) => ({ default: module.SubtitleInspector })),
 );
 const SceneSection = lazyWithRetry(() => import("./inspector/SceneSection").then((module) => ({ default: module.SceneSection })));
+const TrackPanel = lazyWithRetry(() => import("./TrackPanel").then((module) => ({ default: module.TrackPanel })));
 const MultiCameraPanel = lazyWithRetry(
   () => import("./inspector/MultiCameraPanel"),
 );
@@ -122,6 +125,7 @@ interface InspectorPanelBodyProps {
 const InspectorPanelBody = React.memo(function InspectorPanelBody({ selectedItems }: InspectorPanelBodyProps) {
   const t = useT();
   const simple = useSimpleScreen();
+  const trackClipId = useTrackPanelStore((state) => state.clipId);
   // Stores
   const {
     getClip,
@@ -931,6 +935,15 @@ const InspectorPanelBody = React.memo(function InspectorPanelBody({ selectedItem
     </div>
   ) : null;
 
+  // Tracking takes the place of the clip's properties until it is done. Selecting something else shows that instead.
+  if (trackClipId && (!clipId || clipId === trackClipId) && selectedClipIds.length < 2 && project.timeline.tracks.some((track) => track.clips.some((clip) => clip.id === trackClipId))) {
+    return (
+      <div data-tour="inspector" data-clip-type="track" className="w-full min-w-0 bg-bg-1 flex flex-col h-full overflow-hidden">
+        <InspectorTabErrorBoundary><React.Suspense fallback={null}><TrackPanel key={`${project.id}:${trackClipId}`} clipId={trackClipId} /></React.Suspense></InspectorTabErrorBoundary>
+      </div>
+    );
+  }
+
   // Essential Graphics: a selected graphic shows only the controls its author exposed.
   const graphicInstance =
     project.graphicInstances?.length && selectedClipIds.length > 0
@@ -1025,6 +1038,7 @@ const InspectorPanelBody = React.memo(function InspectorPanelBody({ selectedItem
               {visibleInspectorTab === "transform" && selectedTimelineClip && sceneOfClip(project, selectedTimelineClip) && (
                 <React.Suspense fallback={null}><SceneSection key={clipId} clipId={clipId} /><OpenLayers clipId={clipId} /></React.Suspense>
               )}
+              {visibleInspectorTab === "transform" && selectedTimelineClip && <TrackButton clipId={clipId} />}
               <div className="workspace-inspector-tab-stack" data-clip-type={clipType}>
                 {tabIds.includes("transform") && (
                   <div
