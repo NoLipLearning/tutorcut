@@ -215,8 +215,8 @@ export interface StageBeam {
 export const STAGE_BEAM_LOOKS: readonly { readonly id: string; readonly label: string; readonly softness: number; readonly power: number; readonly beam: StageBeam }[] = [
   { id: "attic", label: "Dusty Attic", softness: 0.35, power: -0.8, beam: { density: 0.25, depth: 0.5, turbulence: 0.45, bleed: 0.15 } },
   { id: "cinema", label: "Sacred Cinema", softness: 0.22, power: 0, beam: { density: 0.45, depth: 0.65, turbulence: 0.1, bleed: 0.15 } },
-  { id: "heaven", label: "Heaven Opens", softness: 0.48, power: 1, beam: { density: 0.85, depth: 0.85, turbulence: 0.2, bleed: 0.4 } },
-  { id: "dream", label: "Dream", softness: 0.8, power: 0, beam: { density: 0.8, depth: 0.8, turbulence: 0.35, bleed: 0.75 } },
+  { id: "heaven", label: "Heaven Opens", softness: 0.48, power: 0.8, beam: { density: 0.55, depth: 0.85, turbulence: 0.2, bleed: 0.4 } },
+  { id: "dream", label: "Dream", softness: 0.8, power: 0, beam: { density: 0.6, depth: 0.8, turbulence: 0.35, bleed: 0.75 } },
   { id: "haunted", label: "Haunted", softness: 0.4, power: 0.2, beam: { density: 0.6, depth: 0.6, turbulence: 0.9, bleed: 0.2, waver: 0.6 } },
 ];
 

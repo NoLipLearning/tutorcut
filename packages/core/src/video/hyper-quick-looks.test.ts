@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hyperEffectFlashes } from "./hyper-effects";
+import { hyperEffectFlashes, hyperEffectUniforms } from "./hyper-effects";
 import { hyperQuickLookAt } from "./hyper-quick-looks";
 import { withProEffectTime } from "./pro-effects";
 
@@ -41,5 +41,26 @@ describe("Quick Changes", () => {
     expect(hyperEffectFlashes(quick({ seed: 4, softer: true }))).toBe(0);
     expect(hyperEffectFlashes({ type: "hyper-flicker", params: { pattern: "blink", rate: 10 } })).toBe(5);
     expect(hyperEffectFlashes({ type: "hyper-melt", params: {} })).toBe(0);
+  });
+});
+
+describe("Light Flicker, burst", () => {
+  const levels = (more: Record<string, unknown> = {}) => Array.from({ length: 300 }, (_, i) => hyperEffectUniforms("hyper-flicker", { amount: 100, pattern: "burst", rate: 30, dark: 12, bright: 500, whites: true, seed: 3, time: (i + 0.5) / 30, ...more } as never).gain);
+
+  it("jumps between nearly dark and very bright, and stays at most two steps", () => {
+    const all = levels();
+    expect(Math.min(...all)).toBeGreaterThanOrEqual(0.12 - 1e-9);
+    expect(Math.max(...all)).toBeLessThanOrEqual(5 + 1e-9);
+    expect(all.filter((level) => level < 0.35).length).toBeGreaterThan(75);
+    expect(all.filter((level) => level > 1.8).length).toBeGreaterThan(75);
+    const same = all.map((level, i) => i > 0 && level === all[i - 1]), held = same.filter(Boolean).length;
+    expect(held).toBeGreaterThan(30);
+    expect(held).toBeLessThan(110);
+    expect(same.some((one, i) => one && same[i - 1])).toBe(false);
+  });
+
+  it("is the same every time, and other for another seed", () => {
+    expect(levels()).toEqual(levels());
+    expect(levels()).not.toEqual(levels({ seed: 4 }));
   });
 });

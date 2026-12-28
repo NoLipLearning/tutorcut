@@ -94,7 +94,7 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
     strength(80), num("level", "Bright level", 0, 100, 1, 50, "%"), num("size", "Glow size", 0, 100, 1, 45, "%"), num("rays", "Rays", 0, 100, 1, 60, "%"), ...point(50, 40)]),
   "hyper-cutout": spec("hyper-cutout", "Person Cut-Out", "Takes away everything but the person, so the track below shows behind them", [strength()]),
   "hyper-flicker": spec("hyper-flicker", "Light Flicker", "The brightness jumps every few frames, like a broken lamp", [
-    strength(80), rate(15), choice("pattern", "Pattern", [["random", "Random"], ["blink", "Bright and dark"], ["hit", "Flash and fade"]]), num("dark", "Darkest", 0, 100, 1, 15, "%"), num("bright", "Brightest", 100, 400, 1, 190, "%"), toggle("whites", "Keep whites", true), ...seeded]),
+    strength(80), rate(15), choice("pattern", "Pattern", [["random", "Random"], ["blink", "Bright and dark"], ["hit", "Flash and fade"], ["burst", "Burst: wild jumps"]]), num("dark", "Darkest", 0, 100, 1, 15, "%"), num("bright", "Brightest", 100, 1000, 1, 190, "%"), toggle("whites", "Keep whites", true), ...seeded]),
   "hyper-outline": spec("hyper-outline", "Neon Outline", "Draws thick white outlines with a colored glow, or lets short electric lines race around the person", [
     strength(), choice("mode", "Kind", [["steady", "Whole outline"], ["runner", "Electric: racing"], ["ignition", "Electric: igniting"], ["impact", "Electric: impact"], ["heartbeat", "Electric: heartbeat"], ["reverse", "Electric: gathering"]]),
     ...onlyWhen("mode", ["steady", undefined], num("width", "Line width", 1, 40, 0.5, 7, "px")), ...onlyWhen("mode", ELECTRIC_MODES, num("lines", "Lines", 1, 100, 1, 12), num("lineLength", "Line length", 2, 400, 1, 65, "px"), num("travel", "Travel speed", -2000, 2000, 10, 380, "px/s")),
@@ -125,6 +125,7 @@ export const HYPER_PRESETS: readonly { readonly id: string; readonly type: Hyper
   { id: "hyper-neon-glow", type: "hyper-holy-glow", label: "Neon Glow", description: "A wide, strong glow in the picture's own colors", params: { amount: 100, rays: 0, size: 70, level: 8 } },
   { id: "hyper-neon-rings", type: "hyper-outline", label: "Neon Rings", description: "A neon outline with fine red and purple lines spreading from it, for one or two frames", params: { rings: 85, fill: 60, glow: 40 } },
   { id: "hyper-neon-lines", type: "hyper-rays", label: "Neon Lines", description: "Clusters of sharp neon lines and small boxes behind the person", params: { mode: "lines", onlyOn: "background" } },
+  { id: "hyper-wild-light", type: "hyper-flicker", label: "Wild Light", description: "The light jumps from nearly black to nearly white, almost every frame", params: { amount: 100, pattern: "burst", rate: 30, dark: 12, bright: 550 } },
   { id: "hyper-shutter-family", type: "hyper-projector", label: "Family Film", description: "An old home film whose light breathes a little", params: { amount: 80, oval: 0, warmth: 40, flicker: 10, rate: 0, dust: 30, unstable: 25, shutter: 6, blackout: 20, missed: 4 } },
   { id: "hyper-shutter-forgotten", type: "hyper-projector", label: "Forgotten Cinema", description: "A worn projector: uneven light, a passing shadow and frames that go missing", params: { amount: 100, oval: 0, warmth: 15, flicker: 0, rate: 0, dust: 35, unstable: 75, shutter: 12, blackout: 65 } },
   { id: "hyper-shutter-failure", type: "hyper-projector", label: "Projector Failure", description: "The light nearly dies and comes back with a jolt", params: { amount: 100, oval: 0, warmth: 15, flicker: 0, rate: 0, dust: 45, unstable: 100, shutter: 19, blackout: 95, missed: 22, vary: 2, jitter: 5, double: 30, rolling: 60 } },
@@ -151,12 +152,19 @@ export function resolveQuickChanges<T extends { type: string; params: Record<str
   return { ...effect, type: look.type, params: { ...look.params, amount: (Number(look.params.amount) * of("amount", 100)) / 100, time: of("time", 0), ...(onlyOn !== undefined ? { onlyOn } : {}) } };
 }
 
+/** A lamp that goes mad: a new level nearly every step, mostly very dark or very bright, and now and then one that stays for two. Levels are even in exposure, as the eye sees them. */
+function burstLight(seed: number, step: number, dark: number, bright: number): number {
+  const stays = (at: number) => at > 0 && hash(seed, at, 62) < 0.3, from = stays(step) && !stays(step - 1) ? step - 1 : step;
+  const roll = hash(seed, from, 61), far = roll < 0.5 ? 0.5 * (2 * roll) ** 1.7 : 1 - 0.5 * (2 - 2 * roll) ** 1.7, low = Math.max(0.03, dark);
+  return low * (Math.max(low, bright) / low) ** far;
+}
+
 /** About how many times in one second this effect flashes the whole picture. */
 export function hyperEffectFlashes({ type, enabled, params }: { readonly type: string; readonly enabled?: boolean; readonly params: Readonly<Record<string, unknown>> }): number {
   if (enabled === false || (type !== "hyper-quick" && type !== "hyper-flicker")) return 0;
   const p = Object.fromEntries(HYPER_EFFECT_SPECS[type].params.map(({ key, default: def }) => [key, params[key] ?? def])), rate = Number(p.rate);
   if (Number(p.amount) < 25 || rate <= 0) return 0;
-  if (type === "hyper-flicker") return Number(p.bright) - Number(p.dark) < 25 ? 0 : Math.round(rate * (p.pattern === "hit" ? 1 : p.pattern === "blink" ? 0.5 : 0.35));
+  if (type === "hyper-flicker") return Number(p.bright) - Number(p.dark) < 25 ? 0 : Math.round(rate * (p.pattern === "hit" ? 1 : p.pattern === "blink" ? 0.5 : p.pattern === "burst" ? 0.4 : 0.35));
   // Every hard look comes and goes: one flash.
   let flashes = 0;
   for (let i = 0; i < rate; i++) if (FLASHY.has(resolveQuickChanges({ type, params: { ...p, time: i / rate } }).type)) flashes++;
@@ -236,6 +244,7 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
     case "hyper-flicker": {
       const step = stepOf(p), since = n(p, "rate") > 0 ? timeOf(p) * n(p, "rate") - step : 0, dark = pct("dark"), bright = pct("bright");
       const roll = hash(seedOf(p), step, 61), at = p.pattern === "blink" ? (step + seedOf(p)) % 2 : p.pattern === "hit" ? 1 - Math.min(1, Math.max(0, since)) : roll;
+      if (p.pattern === "burst") return { whites: p.whites === false ? 0 : 1, gain: 1 + (burstLight(seedOf(p), step, dark, bright) - 1) * amount };
       return { whites: p.whites === false ? 0 : 1, gain: 1 + (dark + (bright - dark) * at - 1) * amount };
     }
     case "hyper-outline":

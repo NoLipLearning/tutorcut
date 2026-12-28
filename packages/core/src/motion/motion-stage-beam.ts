@@ -29,6 +29,9 @@ void main() {
       float seen = on.z < 1.0 && on.z > 0.0 ? texture(tShade, vec3(on.xy, on.z - 0.0012)) : 1.0;
       if (seen > 0.0) {
         vec3 picture = uSlide > 0.5 ? mix(texture2D(tSlide, on.xy, 2.0).rgb, texture2D(tSlide, on.xy, 6.5).rgb, uBleed) : vec3(1.0);
+        // Shafts: seen from the lamp, dark gaps between the bright parts, which run through the whole room.
+        float shaft = air(vec3(on.xy * 7.0, uSeed)) * 0.65 + air(vec3(on.xy * 19.0, uSeed + 9.0)) * 0.35;
+        picture *= mix(0.12 + 2.2 * smoothstep(0.4, 0.78, shaft), 1.0, 0.2 + 0.6 * uBleed);
         // Dust throws most of the light onward, so the beam is brightest looking towards the lamp.
         float g = 0.45, onward = dot(way, -from / away), phase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * onward, 1.5);
         sum += picture * seen * smoothstep(uCone, mix(uCone, 1.0, uSoft), turn) * phase * left * thick * step_ * exp(-away * (1.0 - uDepth) * 0.28) / max(away * away, 1.5);
@@ -38,7 +41,7 @@ void main() {
     t += step_;
   }
   // Air never gets brighter than what it lights: a bright picture fills it with color, not with white.
-  vec3 glow = sum * uColor * uStrength; float most = max(glow.r, max(glow.g, glow.b)), room = 0.3 + 0.55 * uDensity;
+  vec3 glow = sum * uColor * uStrength; float most = max(glow.r, max(glow.g, glow.b)), room = 0.2 + 0.45 * uDensity;
   gl_FragColor = vec4(glow * (room * (1.0 - exp(-most * 0.7 / room)) / max(most, 1e-5)), 1.0 - left);
 }`;
 /** Smooths the steps out and lays the light over the picture; the air in front of a thing also dims it. */
