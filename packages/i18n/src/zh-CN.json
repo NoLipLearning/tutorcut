@@ -8201,5 +8201,7 @@
   "{name} could not be loaded. Choose another title font.": "无法加载 {name}。请选择其他标题字体。",
   "Select titles, shapes or graphics first.": "请先选择标题、形状或图形。",
   "There are no titles, shapes or graphics yet.": "还没有标题、形状或图形。",
-  "{count} titles, shapes and graphics now use this theme.": "{count} 个标题、形状和图形现在使用此主题。"
+  "{count} titles, shapes and graphics now use this theme.": "{count} 个标题、形状和图形现在使用此主题。",
+  "Soft light and haze": "柔光与薄雾",
+  "Soft light (black is see-through)": "柔光（黑色透明）"
 }

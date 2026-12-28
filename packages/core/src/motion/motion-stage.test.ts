@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MotionAsset } from "./types";
 import { stageFoldAngles, stageFoldPage, stageLetters, stagePulled, stageSwarmAt, stageVisitAt } from "./motion-stage-acts";
-import { buildStage, createStageComposition, rebuildStage, STAGE_DETAIL_LOOKS, STAGE_LOOKS, STAGE_PRESETS, stageBend, stageCameraAt, stageDetailAt, stageItemAt, stageLightAt, stageOf, stagePick, stageRandom, stageTypeAt, type StageIngredients, type StagePresetId } from "./motion-stage";
+import { buildStage, createStageComposition, rebuildStage, stageAssetIds, STAGE_DETAIL_LOOKS, STAGE_LOOKS, STAGE_PRESETS, stageBend, stageCameraAt, stageDetailAt, stageItemAt, stageLightAt, stageOf, stagePick, stageRandom, stageTypeAt, type StageIngredients, type StagePresetId } from "./motion-stage";
 
 const asset = (id: string, width = 600, height = 900): MotionAsset => ({ id, type: "image", name: id, mediaId: id, width, height });
 const given = (extra: Partial<StageIngredients> = {}): StageIngredients => ({ cast: [asset("a"), asset("b")], pictures: [asset("p", 1600, 900), asset("q", 1600, 900)], words: "late night show", seed: 7, duration: 4, width: 1920, height: 1080, ...extra });
@@ -191,5 +191,22 @@ describe("scenes where the picture comes apart", () => {
       const parts = (pieces?: number) => still(preset, { pieces }).items.find((item) => item.sheet)!.sheet!.parts;
       expect(parts(0.5)).toBeLessThan(parts()); expect(parts(2)).toBeGreaterThan(parts());
     }
+  });
+});
+
+describe("pictures and soft light of a scene", () => {
+  it("names every picture a scene shows, once: on items, on folded pages and thrown by lights", () => {
+    const item = { position: [0, 0, 0] as const, height: 1 };
+    expect(stageAssetIds({
+      items: [{ ...item, id: "a", assets: ["x", "y"] }, { ...item, id: "b", sheet: { kind: "fold", pages: ["p", "x"] } as never }, { ...item, id: "c" }],
+      lights: [{ color: "#fff", strength: 1, position: [0, 1, 0], target: [0, 0, 0], assets: ["l"] }],
+    })).toEqual(["x", "y", "p", "l"]);
+  });
+  it("keeps the soft light when the scene is built again, and leaves it out when it is not asked for", () => {
+    const given = { cast: [], pictures: [], seed: 1, duration: 3, width: 1280, height: 720, frameRate: 30 };
+    expect(stageOf(createStageComposition("projector-stage", given))?.wash).toBeUndefined();
+    const soft = createStageComposition("projector-stage", { ...given, wash: 0.6 });
+    expect(stageOf(rebuildStage(soft, { seed: 9 }))?.wash).toBe(0.6);
+    expect(stageOf(rebuildStage(soft, { wash: 0 }))?.wash).toBeUndefined();
   });
 });

@@ -509,6 +509,8 @@ uniform float u_cx;
 uniform float u_cy;
 uniform float u_light;
 uniform float u_sizePct;
+uniform float u_streaks;
+uniform float u_rainbow;
 vec3 ghost(vec2 p, vec2 f, vec2 a, float t, float r, float i, vec3 c, float s) {
   float gd = length(p - (f + a * t));
   float rr = r * s;
@@ -522,8 +524,26 @@ void main() {
   float core = exp(-(d / s) * (d / s));
   float halo = 0.35 * exp(-(d / (4.0 * s)) * (d / (4.0 * s)));
   float rg = (d - 5.0 * s) / (0.6 * s);
-  float ring = 0.25 * exp(-rg * rg);
+  float ring = 0.25 * exp(-rg * rg) * (1.0 - u_rainbow);
   vec3 col = core * vec3(1.0, 0.93, 0.8) + halo * vec3(1.0, 0.75, 0.45) + ring * vec3(0.6, 0.8, 1.0);
+  if (u_rainbow > 0.0) {
+    // Blue inside, red outside, each color its own soft ring.
+    vec3 at = (d - vec3(6.1, 5.35, 4.6) * s) / (0.85 * s);
+    col += 0.2 * u_rainbow * exp(-at * at);
+  }
+  if (u_streaks > 0.0) {
+    float star = 0.0;
+    vec2 q = p - f;
+    for (int k = 0; k < 6; k++) {
+      float turn = float(k) * 0.5235987755982988 + 0.12 * sin(float(k) * 2.3);
+      float along = abs(q.x * cos(turn) + q.y * sin(turn));
+      float off = q.y * cos(turn) - q.x * sin(turn);
+      float reach = s * (k == 0 ? 6.0 : k % 2 == 1 ? 1.8 : 3.4);
+      float thin = max(0.7, s * 0.05);
+      star += exp(-(off / thin) * (off / thin)) * exp(-along / reach);
+    }
+    col += star * u_streaks * vec3(0.8, 0.78, 0.74);
+  }
   vec2 a = u_resolution * 0.5 - f;
   col += ghost(p, f, a, 0.55, 0.9, 0.3, vec3(0.4, 1.0, 0.6), s);
   col += ghost(p, f, a, 1.0, 0.5, 0.22, vec3(1.0, 0.6, 0.5), s);
@@ -634,7 +654,7 @@ export const EXTRA_UNIFORMS: Readonly<Record<ExtraProEffectType, readonly string
     "opacity",
     "blend",
   ],
-  "lens-flare": ["cx", "cy", "light", "sizePct"],
+  "lens-flare": ["cx", "cy", "light", "sizePct", "streaks", "rainbow"],
   "strobe-light": ["flashR", "flashG", "flashB", "opacity", "on", "add"],
   grid: ["size", "border", "lineR", "lineG", "lineB", "opacity"],
 };

@@ -8201,5 +8201,7 @@
   "{name} could not be loaded. Choose another title font.": "{name} could not be loaded. Choose another title font.",
   "Select titles, shapes or graphics first.": "Select titles, shapes or graphics first.",
   "There are no titles, shapes or graphics yet.": "There are no titles, shapes or graphics yet.",
-  "{count} titles, shapes and graphics now use this theme.": "{count} titles, shapes and graphics now use this theme."
+  "{count} titles, shapes and graphics now use this theme.": "{count} titles, shapes and graphics now use this theme.",
+  "Soft light and haze": "Soft light and haze",
+  "Soft light (black is see-through)": "Soft light (black is see-through)"
 }

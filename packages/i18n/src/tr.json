@@ -8201,5 +8201,7 @@
   "{name} could not be loaded. Choose another title font.": "{name} yüklenemedi. Başka bir başlık yazı tipi seçin.",
   "Select titles, shapes or graphics first.": "Önce başlık, şekil veya grafik seçin.",
   "There are no titles, shapes or graphics yet.": "Henüz başlık, şekil veya grafik yok.",
-  "{count} titles, shapes and graphics now use this theme.": "{count} başlık, şekil ve grafik artık bu temayı kullanıyor."
+  "{count} titles, shapes and graphics now use this theme.": "{count} başlık, şekil ve grafik artık bu temayı kullanıyor.",
+  "Soft light and haze": "Yumuşak ışık ve pus",
+  "Soft light (black is see-through)": "Yumuşak ışık (siyah saydamdır)"
 }

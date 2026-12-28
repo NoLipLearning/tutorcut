@@ -1,6 +1,6 @@
 /** Ready-made 3D scenes: adding one to the timeline and changing it from its simple controls. */
 import { editSceneOfClip, insertScene, type MediaItem, type SequenceEditResult } from "@openreel/core";
-import { createStageComposition, rebuildStage, type MotionStage, type StageItem, type StageChange, type StagePresetId } from "@openreel/core/motion/motion-stage";
+import { createStageComposition, rebuildStage, stageAssetIds, stageOf, type MotionStage, type StageItem, type StageChange, type StagePresetId } from "@openreel/core/motion/motion-stage";
 import type { MotionAsset } from "@openreel/core";
 import { useProjectStore } from "../../stores/project-store";
 import { useTimelineStore } from "../../stores/timeline-store";
@@ -80,6 +80,8 @@ export interface SceneRequest {
   readonly moment?: number;
   readonly pointX?: number;
   readonly pointY?: number;
+  /** 0 to 1: soft light and haze over everything, as in MotionStage. */
+  readonly wash?: number;
   /** Another look of the scene, strong light that keeps drawings, and the light coming on, as in StageIngredients. */
   readonly look?: string;
   readonly detail?: string;
@@ -98,9 +100,14 @@ const known = (ids: readonly string[] = []) => ids.flatMap((id) => { const item 
 /** Adds a scene at the playhead and selects it. One undo step (cut-outs stay in the project's media). */
 export async function addScene(request: SceneRequest, onProgress?: (done: number) => void): Promise<SequenceEditResult> {
   const sorted = request.cast || request.pictures ? { cast: known(request.cast), pictures: known(request.pictures) } : await sortForScene(request.mediaIds ?? mediaForScene(), onProgress);
-  const { width, height, frameRate } = useProjectStore.getState().project.settings, { preset, startTime, trackId, words, color, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, look, detail, opening } = request;
-  const plain = createStageComposition(preset, { ...sorted, words, color, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, look, detail, opening, seed: request.seed ?? 1 + Math.floor(Math.random() * 999_983), duration: request.duration ?? 4, width, height, frameRate });
-  const composition = request.stage || request.add ? { ...plain, layers: plain.layers.map((layer) => (layer.type === "scene3d" && layer.stage ? { ...layer, stage: ((stage: MotionStage): MotionStage => ({ ...stage, items: [...stage.items, ...(request.add ?? []).map((item, index) => ({ ...item, id: `added-${index}` }))] }))({ ...layer.stage, ...request.stage }) } : layer)) } : plain;
+  const { width, height, frameRate } = useProjectStore.getState().project.settings, { preset, startTime, trackId, words, color, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, wash, look, detail, opening } = request;
+  const plain = createStageComposition(preset, { ...sorted, words, color, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, wash, look, detail, opening, seed: request.seed ?? 1 + Math.floor(Math.random() * 999_983), duration: request.duration ?? 4, width, height, frameRate });
+  const changed = (stage: MotionStage): MotionStage => { const next = { ...stage, ...request.stage }; return { ...next, items: [...next.items, ...(request.add ?? []).map((item, index) => ({ ...item, id: `added-${index}` }))] }; };
+  let composition = request.stage || request.add ? { ...plain, layers: plain.layers.map((layer) => (layer.type === "scene3d" && layer.stage ? { ...layer, stage: changed(layer.stage) } : layer)) } : plain;
+  // A picture that only an item or a light uses belongs to the scene too.
+  const stage = stageOf(composition), more = stage ? stageAssetIds(stage).filter((id) => !composition.assets.some((asset) => asset.id === id)) : [], found = known(more), missing = more.filter((id) => !found.some((asset) => asset.id === id));
+  if (missing.length) return { ok: false, message: `These pictures of the scene are not in the project's media: ${missing.join(", ")}` };
+  if (found.length) composition = { ...composition, assets: [...composition.assets, ...found] };
   const done = await commitSequenceEdit("Add 3D scene", (project) => insertScene(project, composition, { trackId, startTime: startTime ?? useTimelineStore.getState().playheadPosition }));
   if (done.ok && done.clipId) {
     const track = useProjectStore.getState().project.timeline.tracks.find((one) => one.clips.some((clip) => clip.id === done.clipId));

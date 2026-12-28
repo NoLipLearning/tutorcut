@@ -508,6 +508,8 @@ export const EXTRA_PRO_EFFECT_SPECS: Readonly<
       num("centerY", "Light Y", 0, 100, 0.5, 30, 30, "%"),
       num("brightness", "Brightness", 0, 200, 1, 100, 0, "%"),
       num("size", "Size", 1, 200, 1, 100, 100, "%"),
+      num("streaks", "Star streaks", 0, 100, 1, 70, 0, "%"),
+      num("rainbow", "Soft rainbow ring", 0, 100, 1, 80, 0, "%"),
     ],
   ),
   "strobe-light": spec(
@@ -979,11 +981,34 @@ function flareAt(
   const d = Math.hypot(x - fx, y - fy);
   const core = Math.exp(-((d / s) * (d / s)));
   const halo = 0.35 * Math.exp(-((d / (4 * s)) * (d / (4 * s))));
+  const rainbow = n(p, "rainbow") / 100;
   const rg = (d - 5 * s) / (0.6 * s);
-  const ring = 0.25 * Math.exp(-rg * rg);
+  const ring = 0.25 * Math.exp(-rg * rg) * (1 - rainbow);
   out[0] = core * 1.0 + halo * 1.0 + ring * 0.6;
   out[1] = core * 0.93 + halo * 0.75 + ring * 0.8;
   out[2] = core * 0.8 + halo * 0.45 + ring * 1.0;
+  if (rainbow > 0) {
+    // Blue inside, red outside, each color its own soft ring.
+    for (let ch = 0; ch < 3; ch++) {
+      const at = (d - (6.1 - 0.75 * ch) * s) / (0.85 * s);
+      out[ch] += 0.2 * rainbow * Math.exp(-at * at);
+    }
+  }
+  const streaks = n(p, "streaks") / 100;
+  if (streaks > 0) {
+    let star = 0;
+    for (let k = 0; k < 6; k++) {
+      const turn = k * (Math.PI / 6) + 0.12 * Math.sin(k * 2.3);
+      const along = Math.abs((x - fx) * Math.cos(turn) + (y - fy) * Math.sin(turn));
+      const off = (y - fy) * Math.cos(turn) - (x - fx) * Math.sin(turn);
+      const long = s * (k === 0 ? 6 : k % 2 ? 1.8 : 3.4);
+      const thin = Math.max(0.7, s * 0.05);
+      star += Math.exp(-(off / thin) * (off / thin)) * Math.exp(-along / long);
+    }
+    out[0] += star * streaks * 0.8;
+    out[1] += star * streaks * 0.78;
+    out[2] += star * streaks * 0.74;
+  }
   const ax = width / 2 - fx;
   const ay = height / 2 - fy;
   for (const g of FLARE_GHOSTS) {
@@ -1698,6 +1723,8 @@ export function extraProEffectGpuUniforms(
         cy: n(p, "centerY") / 100,
         light: n(p, "brightness") / 100,
         sizePct: n(p, "size") / 100,
+        streaks: n(p, "streaks") / 100,
+        rainbow: n(p, "rainbow") / 100,
       };
     case "strobe-light":
       return {

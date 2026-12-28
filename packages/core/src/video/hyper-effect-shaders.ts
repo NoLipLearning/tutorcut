@@ -323,6 +323,17 @@ const BODY: Record<HyperEffectType, string> = {
   vec3 pic = 1.0 - exp(-raw * 1.7);
   vec3 v = (pic * (1.0 - spot * 0.85) * shade + 0.03 * u_oval * min(1.5, u_gain) * tint) * lit + wall * u_oval * tint;
   return mix(own, clamp(v, 0.0, 1.0), u_amount);`,
+  "hyper-pull": `
+  if (u_pull <= 0.0) return own;
+  float t = u_step * 5.7, big = u_bulge * u_pull * h;
+  vec2 q = p + vec2((noise(p / h * 2.2 + vec2(40.0, t), u_seed + 1.0) - 0.5) * 0.42, (noise(p / h * 2.6 + vec2(40.0, t), u_seed + 2.0) - 0.5) * 0.24) * big;
+  float v = q.y / h + 8.0;
+  // Which rows are caught, how hard each one is, and which way it goes.
+  float caught = smoothT(0.36, 0.56, noise(vec2(v * 3.4, t), u_seed + 3.0) * 0.75 + noise(vec2(v * 10.0, t), u_seed + 4.0) * 0.25), hair = noise(vec2(v * 140.0, t), u_seed + 5.0) * 0.55 + noise(vec2(v * 38.0, t), u_seed + 6.0) * 0.45;
+  float lean = u_way != 0.0 ? u_way : clamp((noise(vec2(v * 1.9, t), u_seed + 7.0) - 0.5) * 10.0, -1.0, 1.0), pull = u_pull * caught * abs(lean) * mix(1.0, 0.25 + hair, u_streaks), way = lean < 0.0 ? -1.0 : 1.0;
+  // From a point inside the picture on, one thin slice of it is drawn out over the length of the pull; the rest is pushed along.
+  float at = w * (0.2 + 0.6 * noise(vec2(v * 1.4, t), u_seed + 8.0)), d = (q.x - at) * way, far = u_long * w * mix(1.0, 0.4 + 1.2 * hair, u_streaks), k = 0.985 * min(1.0, pull);
+  return px(vec2(at + (d <= 0.0 ? d : d < far ? d * (1.0 - k) : d - far * k) * way, q.y));`,
   "hyper-quick": `
   return own;`,
   "hyper-invert": `
@@ -340,9 +351,9 @@ const BODY: Record<HyperEffectType, string> = {
   }
   return clamp(1.0 - (1.0 - own) * exp(-sum * u_amount * 1.3), 0.0, 1.0);`,
   "hyper-flicker": `
-  float gain = mix(u_gain, 1.0, u_gain < 1.0 ? u_whites * smoothT(0.72, 0.92, lum(own)) : 0.0);
-  // Bright light is rolled off, so dark lines stay darker than what they are drawn on.
-  return mix(clamp(own * gain, 0.0, 1.0), own * gain / (1.0 + own * max(0.0, gain - 1.0)), gain > 1.0 ? u_lines : 0.0);`,
+  float gain = mix(u_gain, 1.0, u_gain < 1.0 ? u_whites * smoothT(u_white, u_white + 0.2, lum(own)) : 0.0);
+  // Bright light is rolled off, so dark lines stay darker than what they are drawn on. What was near white still ends up white.
+  return mix(clamp(own * gain, 0.0, 1.0), own * gain / (1.0 + own * max(0.0, gain - 1.0)), gain > 1.0 ? u_lines * (1.0 - u_whites * smoothT(0.6, 0.85, lum(own))) : 0.0);`,
   "hyper-outline": `
   float line = smoothT(u_level * 0.6, u_level, disc(p, u_width, 0.0).w * 2.0), halo = 0.0;
   if (u_glow > 0.0) {

@@ -85,8 +85,8 @@ export interface StageItem {
   readonly arch?: number;
   /** Height of a wave running through it, in item heights. */
   readonly wave?: number;
-  /** "lit" takes the light of the room, "glow" shines by itself, "shape" is one flat color. */
-  readonly look?: "lit" | "glow" | "shape";
+  /** "lit" takes the light of the room, "glow" shines by itself, "shape" is one flat color, "light" adds its picture as soft light: black is see-through and edges stay soft. */
+  readonly look?: "lit" | "glow" | "shape" | "light";
   readonly color?: string;
   readonly strength?: number;
   readonly shadow?: boolean;
@@ -310,6 +310,8 @@ export interface StageRecipe {
   readonly moment?: number;
   readonly pointX?: number;
   readonly pointY?: number;
+  /** As `MotionStage.wash`. */
+  readonly wash?: number;
 }
 
 export interface MotionStage {
@@ -338,6 +340,8 @@ export interface MotionStage {
   readonly raysFrom?: StageVector;
   /** 0 to 1: broad shafts of light hanging in the air below `raysFrom`. They grow with the distance to what the camera looks at. */
   readonly beams?: number;
+  /** 0 to 1: the main light spills softly over everything, hangs as haze in front of what stands there, and never burns to flat white. */
+  readonly wash?: number;
   /** Strong light keeps the drawing of what it falls on instead of burning it to white. Left out, it does. */
   readonly keepDrawing?: boolean;
   readonly detail?: StageDetailLight;
@@ -518,6 +522,7 @@ export interface StageIngredients {
   readonly moment?: number;
   readonly pointX?: number;
   readonly pointY?: number;
+  readonly wash?: number;
 }
 
 const shape = (asset: MotionAsset | undefined) => (asset?.width && asset.height ? asset.width / asset.height : undefined);
@@ -564,12 +569,13 @@ export function buildStage(preset: StagePresetId, given: StageIngredients): Moti
     ...stage,
     lights: stage.lights.map((one) => ({ ...one, strength: one.strength * light })),
     blur: Math.min(1, (stage.blur ?? 0) * blur), shake: (stage.shake ?? 0) * shake,
+    ...(given.wash ? { wash: Math.min(1, given.wash) } : {}),
     recipe: {
       cast: given.cast.map((asset) => asset.id), pictures: given.pictures.map((asset) => asset.id), words: given.words ?? "", color: given.color ?? "",
       every: Math.max(1, Math.round(given.every ?? 2)), duration: given.duration, light, blur, shake,
       letters: given.letters ?? "", lines: Math.max(0, Math.round(given.lines ?? 0)),
       ...(given.look ? { look: given.look } : {}), ...(given.detail ? { detail: given.detail } : {}), ...(given.opening ? { opening: true } : {}),
-      ...(given.pieces !== undefined ? { pieces: given.pieces } : {}), ...(given.moment !== undefined ? { moment: given.moment } : {}), ...(given.pointX !== undefined ? { pointX: given.pointX } : {}), ...(given.pointY !== undefined ? { pointY: given.pointY } : {}),
+      ...(given.pieces !== undefined ? { pieces: given.pieces } : {}), ...(given.moment !== undefined ? { moment: given.moment } : {}), ...(given.pointX !== undefined ? { pointX: given.pointX } : {}), ...(given.pointY !== undefined ? { pointY: given.pointY } : {}), ...(given.wash ? { wash: given.wash } : {}),
     },
   };
 }
@@ -794,6 +800,11 @@ export function starterStage(words: string): MotionStage {
     ],
     camera: [{ time: 0, position: [0, 1.4, 8], target: [0, 0.7, 0], fov: 38 }, { time: 4, position: [0.8, 1.3, 6.5], target: [0, 0.7, 0], fov: 38, ease: "smooth" }],
   };
+}
+
+/** Every picture a stage shows, wherever it is used: on items, on the pages of a sheet, thrown by lights. */
+export function stageAssetIds(stage: Pick<MotionStage, "items" | "lights">): string[] {
+  return [...new Set([...stage.items.flatMap((item) => [...(item.assets ?? []), ...((item.sheet?.kind === "fold" && item.sheet.pages) || [])]), ...stage.lights.flatMap((light) => light.assets ?? [])])];
 }
 
 /** The stage of a scene, when it has one. */
