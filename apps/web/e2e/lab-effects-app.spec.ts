@@ -61,8 +61,8 @@ test("the settings: three looks, listening to the sound, and undo", async ({ pag
   if (process.env.LOOK_OUT) await page.screenshot({ path: `${process.env.LOOK_OUT}/ui5.png` });
 });
 
-/** Every third effect goes together: that keeps the two slow ones, which look for the person in many moments of each frame, apart. */
-const PARTS = 3;
+/** Each effect by itself, so that the slow ones, which look for the person in many moments of each frame, run on different machines. */
+const PARTS = 9;
 for (let part = 0; part < PARTS; part++) {
   test(`an exported file shows what the preview shows (part ${part + 1}/${PARTS})`, async ({ page }, testInfo) => {
     test.setTimeout(1_500_000);
@@ -97,7 +97,7 @@ for (let part = 0; part < PARTS; part++) {
     const started = Date.now();
     await exportTo(page, file, 900_000);
     console.log(`[lab] exported in ${Math.round((Date.now() - started) / 1000)} s`);
-    expect(types).toHaveLength(3);
+    expect(types).toHaveLength(1);
     const rows = types.map((type, i) => {
       const out = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-vf", `select=eq(n\\,${frames[i]}),scale=160:90:flags=area:in_color_matrix=bt709,format=rgb24`, "-frames:v", "1", "-f", "rawvideo", "-"], { maxBuffer: 1 << 24 });
       expect(out.length, type).toBe(160 * 90 * 3);

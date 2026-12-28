@@ -160,6 +160,8 @@ test("any effect from the panel, a person's own included, on everything below an
   const add = async (name: string) => {
     await page.getByRole("button", { name: "Add Effect", exact: true }).last().click();
     const picker = page.getByRole("dialog", { name: "Add video effect" });
+    // The panel above may still be filling up. The list stays on the screen all the same.
+    await page.getByRole("button", { name: "Add Effect", exact: true, includeHidden: true }).last().evaluate((button) => { const late = document.createElement("div"); late.style.height = "900px"; button.before(late); setTimeout(() => late.remove(), 3000); });
     await picker.getByLabel("Search visual effects").fill(name);
     await picker.getByRole("button", { name: `Preview and add ${name}`, exact: true }).click();
   };
