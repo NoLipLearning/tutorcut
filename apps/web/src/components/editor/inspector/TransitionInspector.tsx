@@ -514,6 +514,16 @@ export const TransitionInspector: React.FC<TransitionInspectorProps> = ({
           </>
         );
 
+      case "tornSmear":
+        return (
+          <>
+            <DirectionSelector value={(params.direction as string) || "left"} onChange={(direction) => handleParamChange("direction", direction)} />
+            <TransitionSlider label={t("Smear length")} value={((params.length as number) ?? 0.8) * 100} onChange={(value) => handleParamChange("length", value / 100)} min={0} max={100} step={5} unit="%" />
+            <TransitionSlider label={t("Patch size")} value={((params.patch as number) ?? 0.4) * 100} onChange={(value) => handleParamChange("patch", value / 100)} min={0} max={100} step={5} unit="%" />
+            <TransitionSlider label={t("Tear")} value={((params.tear as number) ?? 0.6) * 100} onChange={(value) => handleParamChange("tear", value / 100)} min={0} max={100} step={5} unit="%" />
+          </>
+        );
+
       case "lightBurst": {
         const center = (params.center as { x: number; y: number }) ?? { x: 0.5, y: 0.45 };
         return (

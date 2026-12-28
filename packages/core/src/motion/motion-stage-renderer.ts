@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { isBent, stageBend, stageCameraAt, stageFrame, stageItemAt, stageLightAt, stagePick, stageRandom, type MotionStage, type StageDebris, type StageItem } from "./motion-stage";
+import { gemMaterial, gemShape, gemSparkles, SPARKLES } from "./motion-stage-gem";
+import { surfaceMaps, SURFACE_SIZE } from "./motion-stage-surfaces";
 
 export interface MotionStageRenderInput {
   readonly stage: MotionStage;
@@ -35,7 +37,7 @@ const SCREEN = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(pos
 
 /** Blur by distance: every point gathers what is around it, as far as it is out of focus. */
 const FOCUS = `
-varying vec2 vUv; uniform sampler2D tPicture, tDepth; uniform vec2 uSize; uniform float uNear, uFar, uFocus, uReach;
+varying vec2 vUv; uniform sampler2D tPicture, tDepth; uniform vec2 uSize; uniform float uNear, uFar, uFocus, uReach, uKeep;
 float far(vec2 p) { float d = texture2D(tDepth, p).x; return uNear * uFar / (uFar - d * (uFar - uNear)); }
 float soft(float z) { return clamp(abs(1.0 - uFocus / z) - 0.06, 0.0, 1.0) * uReach; }
 void main() {
@@ -49,12 +51,17 @@ void main() {
     float w = smoothstep(r - 1.0, r + 1.0, reach);
     sum += texture2D(tPicture, p).rgb * w; total += w;
   }
-  gl_FragColor = vec4(sum / total, 1.0);
+  vec3 c = sum / total; float top = max(c.r, max(c.g, c.b));
+  // Whatever is too bright comes down as a whole, so dark lines on it stay darker than the rest and the glow stays small.
+  float held = top < 0.55 ? top : 0.55 + 0.75 * (1.0 - exp(-(top - 0.55) / 1.6));
+  gl_FragColor = vec4(uKeep > 0.5 && top > 0.55 ? c * held / top : c, 1.0);
 }`;
 
 /** Light rays, then the look of a lens and film, and light to screen numbers. */
 const FINISH = `
-varying vec2 vUv; uniform sampler2D tPicture; uniform vec2 uSize, uFrom; uniform float uRays, uGrain, uVignette, uFrame;
+varying vec2 vUv; uniform sampler2D tPicture, tDepth; uniform vec2 uSize, uFrom, uAbove; uniform float uRays, uGrain, uVignette, uFrame, uBeams, uTime, uNear, uFar, uFocus; uniform vec3 uBeam; uniform vec4 uStars[${SPARKLES}];
+float far(vec2 p) { float d = texture2D(tDepth, p).x; return uNear * uFar / (uFar - d * (uFar - uNear)); }
+float wave(float x, float s) { return 0.5 + 0.5 * sin(x + s + sin(x * 0.47 + s * 1.7) * 1.9); }
 float dots(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uFrame * 3.17) * 43758.5453); }
 void main() {
   vec3 c = texture2D(tPicture, vUv).rgb;
@@ -65,6 +72,21 @@ void main() {
       beam += max(s - 0.45, 0.0) * fade; fade *= 0.972; p += step_;
     }
     c += min(beam / 48.0, vec3(1.6)) * uRays * 1.7;
+  }
+  if (uBeams > 0.0) {
+    // Wide shafts fanning out from the lamp above: a slow pattern over the angle, softer and wider with the distance.
+    vec2 way = (vUv - uAbove) * vec2(uSize.x / uSize.y, 1.0); float turn = atan(way.x, -way.y) * 10.0, along = length(way);
+    float shaft = smoothstep(0.2, 1.05, wave(turn * 1.3, uTime * 0.21) * 0.6 + wave(turn * 2.9, 2.0 - uTime * 0.13) * 0.25 + wave(turn * 7.3, uTime * 0.17) * 0.15);
+    float air = smoothstep(0.35, 1.05, far(vUv) / uFocus) * exp(-along * 0.22) * mix(1.0, 0.25, smoothstep(0.85, 0.0, vUv.y));
+    c += uBeam * shaft * air * uBeams;
+  }
+  for (int i = 0; i < ${SPARKLES}; i++) {
+    vec4 star = uStars[i];
+    if (star.z > 0.0 && far(star.xy) > star.w - 0.12) {
+      vec2 d = abs((vUv - star.xy) * vec2(uSize.x / uSize.y, 1.0)) / (0.02 + 0.075 * star.z);
+      float arm = max(0.0, 1.0 - max(d.x, d.y));
+      c += vec3(1.0, 0.98, 0.92) * star.z * (0.02 * arm * arm / (d.x * d.y + 0.006) + 0.6 * exp(-dot(d, d) * 26.0));
+    }
   }
   vec2 q = vUv - 0.5; c *= 1.0 - uVignette * smoothstep(0.18, 0.62, dot(q, q) * 1.55);
   float top = max(c.r, max(c.g, c.b));
@@ -81,9 +103,11 @@ export class MotionStageRenderer {
   private canvas: Canvas | null = null;
   private renderer: THREE.WebGLRenderer | null = null;
   private skins = new Map<string, Skin>();
-  private built: { key: string; scene: THREE.Scene; pieces: Map<string, Piece>; lights: THREE.SpotLight[]; ambient: THREE.AmbientLight; floor?: THREE.Mesh; debris: THREE.InstancedMesh[] } | null = null;
+  private built: { key: string; scene: THREE.Scene; pieces: Map<string, Piece>; lights: THREE.SpotLight[]; ambient: THREE.AmbientLight; floor?: THREE.Mesh; debris: THREE.InstancedMesh[]; maps: THREE.Texture[] } | null = null;
   private drawn: THREE.WebGLRenderTarget | null = null;
   private focused: THREE.WebGLRenderTarget | null = null;
+  /** The scene without its gems, for them to bend. */
+  private behind: THREE.WebGLRenderTarget | null = null;
   private bloom: UnrealBloomPass | null = null;
   private readonly plane = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   private readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
@@ -120,12 +144,12 @@ export class MotionStageRenderer {
       this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
       const pass = (fragmentShader: string, uniforms: Record<string, unknown>) =>
         new THREE.ShaderMaterial({ vertexShader: SCREEN, fragmentShader, uniforms: Object.fromEntries(Object.entries(uniforms).map(([key, value]) => [key, { value }])), depthTest: false, depthWrite: false, toneMapped: false });
-      this.focusPass = pass(FOCUS, { tPicture: null, tDepth: null, uSize: new THREE.Vector2(), uNear: 0.1, uFar: 200, uFocus: 5, uReach: 0 });
-      this.finishPass = pass(FINISH, { tPicture: null, uSize: new THREE.Vector2(), uFrom: new THREE.Vector2(), uRays: 0, uGrain: 0, uVignette: 0, uFrame: 0 });
+      this.focusPass = pass(FOCUS, { tPicture: null, tDepth: null, uSize: new THREE.Vector2(), uNear: 0.1, uFar: 200, uFocus: 5, uReach: 0, uKeep: 1 });
+      this.finishPass = pass(FINISH, { tPicture: null, uSize: new THREE.Vector2(), uFrom: new THREE.Vector2(), uRays: 0, uGrain: 0, uVignette: 0, uFrame: 0, tDepth: null, uAbove: new THREE.Vector2(), uBeams: 0, uBeam: new THREE.Vector3(1, 1, 1), uTime: 0, uNear: 0.1, uFar: 200, uFocus: 5, uStars: Array.from({ length: SPARKLES }, () => new THREE.Vector4()) });
       this.bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 1, 0.6, 0.75);
     }
     if (!this.drawn || this.drawn.width !== width || this.drawn.height !== height) {
-      this.drawn?.dispose(); this.drawn?.depthTexture?.dispose(); this.focused?.dispose();
+      this.drawn?.dispose(); this.drawn?.depthTexture?.dispose(); this.focused?.dispose(); this.behind?.dispose(); this.behind = null;
       this.renderer.setPixelRatio(1);
       this.renderer.setSize(width, height, false);
       this.drawn = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(width, height, THREE.UnsignedIntType) });
@@ -143,7 +167,7 @@ export class MotionStageRenderer {
     const skins = await Promise.all(stage.items.map((item, i) => this.skin(item, item.assets?.[stagePick(item.assets.length, stepOf(item.every), stage.seed + i * 17)], input)));
     const thrown = await Promise.all(stage.lights.map((light, i) => {
       const id = light.assets?.[stagePick(light.assets.length, stepOf(light.every), stage.seed + 500 + i)];
-      return id ? this.slide(id, input) : null;
+      return id ? this.slide(id, input, Math.max(0, Math.min(1, light.softness ?? 0))) : null;
     }));
     const renderer = this.ensure(input.width, input.height);
     if (!renderer || !this.canvas) return false;
@@ -160,9 +184,18 @@ export class MotionStageRenderer {
         if (!mesh) continue;
         const flip = mesh === piece.mirrored ? -1 : 1;
         mesh.visible = shown;
+        if (item.gem) {
+          mesh.position.set(at.position[0], at.position[1] * flip, at.position[2]);
+          mesh.rotation.set(at.rotation[0] * DEG, at.rotation[1] * DEG, at.rotation[2] * DEG);
+          mesh.rotateY(item.gem.spin * time * Math.PI * 2);
+          mesh.scale.setScalar(item.height);
+          if (flip < 0) { mesh.updateMatrix(); mesh.matrix.premultiply(new THREE.Matrix4().makeScale(1, -1, 1)); mesh.matrix.setPosition(at.position[0], -at.position[1], at.position[2]); mesh.matrixAutoUpdate = false; }
+          continue;
+        }
         mesh.position.set(at.position[0], at.position[1] * flip, at.position[2]);
         mesh.rotation.set(at.rotation[0] * DEG * flip, at.rotation[1] * DEG, at.rotation[2] * DEG * flip);
         mesh.scale.set(wide, item.height * flip, 1);
+        if (item.surface && item.surface !== "plain") for (const map of built.maps) if (map.userData.item === item.id) map.repeat.set(wide / SURFACE_SIZE, item.height / SURFACE_SIZE);
         const material = mesh.material as THREE.MeshBasicMaterial;
         if (skin && material.map !== skin.texture) material.map = skin.texture;
         if (stage.rainbow && item.words !== undefined && mesh !== piece.sides) material.color.set(item.color ?? "#ffffff").lerp(new THREE.Color().setHSL((turn + 0.5) % 1, 1, 0.6), 0.7).multiplyScalar(item.strength ?? 1);
@@ -185,10 +218,24 @@ export class MotionStageRenderer {
     camera.position.set(...view.position); camera.up.set(0, 1, 0); camera.lookAt(...view.target); camera.rotateZ(view.roll * DEG);
     camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
 
+    const gems = stage.items.flatMap((item) => { const piece = item.gem && built.pieces.get(item.id); return piece ? [{ item, piece }] : []; });
+    if (gems.length) {
+      this.behind ??= new THREE.WebGLRenderTarget(Math.ceil(input.width / 2), Math.ceil(input.height / 2), { type: THREE.HalfFloatType });
+      const show = (on: boolean) => { for (const { piece } of gems) for (const mesh of [piece.front, piece.mirrored]) if (mesh) mesh.visible = on; };
+      show(false);
+      renderer.setRenderTarget(this.behind); renderer.clear(); renderer.render(built.scene, camera);
+      show(true);
+      for (const { piece } of gems) for (const mesh of [piece.front, piece.mirrored]) if (mesh) {
+        const uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
+        uniforms.uBehind.value = this.behind.texture; uniforms.uEye.value.copy(camera.position); uniforms.uView.value.copy(camera.matrixWorldInverse);
+        // From the room to the stone's own directions: the turn, undone.
+        uniforms.uTurn.value.setFromMatrix4(new THREE.Matrix4().extractRotation(mesh.matrixWorld)).transpose();
+      }
+    }
     renderer.setRenderTarget(this.drawn); renderer.clear(); renderer.render(built.scene, camera);
     const focus = this.focusPass!.uniforms, finish = this.finishPass!.uniforms, size = [input.width, input.height] as const;
     focus.tPicture.value = this.drawn!.texture; focus.tDepth.value = this.drawn!.depthTexture; focus.uSize.value.set(...size);
-    focus.uFocus.value = Math.max(0.2, view.focus); focus.uReach.value = (stage.blur ?? 0) * input.height * 0.034;
+    focus.uFocus.value = Math.max(0.2, view.focus); focus.uKeep.value = stage.keepDrawing === false ? 0 : 1; focus.uReach.value = (stage.blur ?? 0) * input.height * 0.034;
     this.pass(renderer, this.focusPass!, this.focused);
     if (stage.glow) {
       this.bloom!.strength = stage.glow * 0.7;
@@ -199,9 +246,28 @@ export class MotionStageRenderer {
     const from = stage.raysFrom && new THREE.Vector3(...stage.raysFrom).project(camera), ahead = from && Math.abs(from.z) <= 1;
     finish.uRays.value = ahead ? (stage.rays ?? 0) : 0;
     if (ahead) finish.uFrom.value.set(from.x / 2 + 0.5, from.y / 2 + 0.5);
+    const above = stage.beams && stage.raysFrom ? this.above(stage.raysFrom, camera) : null, lamp = built.lights[0];
+    finish.uBeams.value = above ? stage.beams! * 0.34 * THREE.MathUtils.smoothstep(view.focus, 2, 6) : 0;
+    if (above) {
+      finish.uAbove.value.copy(above);
+      // The shafts belong to the main light: its color, and part of its flicker.
+      const level = lamp ? 0.45 + 0.55 * Math.min(1.4, lamp.intensity / Math.max(1e-6, stage.lights[0].strength)) : 1, tone = new THREE.Color(stage.lights[0]?.color ?? "#ffffff").lerp(new THREE.Color("#ffffff"), 0.4);
+      finish.uBeam.value.set(tone.r, tone.g, tone.b).multiplyScalar(level);
+    }
+    finish.tDepth.value = this.drawn!.depthTexture; finish.uTime.value = time; finish.uFocus.value = Math.max(0.2, view.focus);
+    const stars = gems.flatMap(({ item, piece }, i) => gemSparkles(piece.front, item, camera, stage.seed + i * 41, time)).slice(0, SPARKLES);
+    (finish.uStars.value as THREE.Vector4[]).forEach((star, i) => (stars[i] ? star.copy(stars[i]) : star.set(0, 0, 0, 0)));
     this.pass(renderer, this.finishPass!, null);
     use(this.canvas);
     return true;
+  }
+
+  /** Where a lamp is on the screen, also when that is far above its edge. Nothing when it is behind the camera. */
+  private above(at: readonly [number, number, number], camera: THREE.PerspectiveCamera): THREE.Vector2 | null {
+    const seen = new THREE.Vector3(...at).applyMatrix4(camera.matrixWorldInverse);
+    if (seen.z > -0.5) return null;
+    seen.applyMatrix4(camera.projectionMatrix);
+    return new THREE.Vector2(seen.x / 2 + 0.5, seen.y / 2 + 0.5);
   }
 
   private pass(renderer: THREE.WebGLRenderer, material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null): void {
@@ -221,10 +287,10 @@ export class MotionStageRenderer {
     if (stage.mist) scene.fog = new THREE.FogExp2(air, stage.mist * 0.085);
     const ambient = new THREE.AmbientLight(0xffffff, (stage.ambient ?? 0.3) * 3);
     scene.add(ambient);
-    const mirrored = stage.floor?.kind === "mirror" || stage.floor?.kind === "tiles", pieces = new Map<string, Piece>();
-    for (const item of stage.items) pieces.set(item.id, this.piece(scene, item, mirrored));
+    const mirrored = stage.floor?.kind === "mirror" || stage.floor?.kind === "tiles", pieces = new Map<string, Piece>(), maps: THREE.Texture[] = [];
+    for (const item of stage.items) pieces.set(item.id, this.piece(scene, item, mirrored, maps));
     const lights = stage.lights.map((light) => {
-      const lamp = new THREE.SpotLight(light.color, light.strength, 0, (light.angle ?? 35) * DEG, light.assets?.length ? 0.25 : 0.7, 2);
+      const lamp = new THREE.SpotLight(light.color, light.strength, 0, (light.angle ?? 35) * DEG, light.assets?.length ? 0.25 + 0.6 * Math.max(0, Math.min(1, light.softness ?? 0)) : 0.7, 2);
       lamp.position.set(...light.position); lamp.target.position.set(...light.target);
       // A light only throws a picture when it also casts shadows.
       lamp.castShadow = light.shadow === true || (light.assets?.length ?? 0) > 0;
@@ -239,19 +305,20 @@ export class MotionStageRenderer {
         tiles ? new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.62 })
           : new THREE.MeshStandardMaterial({ color: stage.floor.color, roughness: 0.92, transparent: mirrored, opacity: mirrored ? 0.72 : 1 }));
       floor.receiveShadow = true;
+      if (!tiles) this.rough(floor.material as THREE.MeshStandardMaterial, stage.floor.surface, stage.floor.relief, 160, 160, maps);
       scene.add(floor);
     }
     const debris = (stage.debris ?? []).map((one) => {
-      const count = Math.round({ lines: 420, shards: 160, rain: 900, dust: 320 }[one.kind] * Math.max(0, Math.min(1, one.amount)));
-      const geometry = one.kind === "shards" ? new THREE.CircleGeometry(1, 3) : one.kind === "dust" ? new THREE.CircleGeometry(1, 8) : new THREE.BoxGeometry(1, 1, 1);
+      const count = Math.round({ lines: 420, shards: 160, rain: 900, dust: 320, sparks: 220 }[one.kind] * Math.max(0, Math.min(1, one.amount)));
+      const geometry = one.kind === "shards" ? new THREE.CircleGeometry(1, 3) : one.kind === "dust" || one.kind === "sparks" ? new THREE.CircleGeometry(1, 8) : new THREE.BoxGeometry(1, 1, 1);
       const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), Math.max(1, count));
       mesh.count = count; mesh.castShadow = false; mesh.frustumCulled = false;
-      const bright = one.kind === "lines" ? 2.2 : 1;
+      const bright = one.kind === "lines" || one.kind === "sparks" ? 2.2 : 1;
       for (let i = 0; i < count; i++) mesh.setColorAt(i, new THREE.Color(one.colors[Math.floor(stageRandom(stage.seed, i, 60) * one.colors.length)] ?? "#ffffff").multiplyScalar(bright * (0.4 + stageRandom(stage.seed, i, 61))));
       scene.add(mesh);
       return mesh;
     });
-    this.built = { key, scene, pieces, lights, ambient, floor, debris };
+    this.built = { key, scene, pieces, lights, ambient, floor, debris, maps };
     return this.built;
   }
 
@@ -265,7 +332,24 @@ export class MotionStageRenderer {
     at.needsUpdate = true;
   }
 
-  private piece(scene: THREE.Scene, item: StageItem, mirrored: boolean): Piece {
+  /** Gives a wall or floor its bumps, joints and spots. */
+  private rough(material: THREE.MeshStandardMaterial, surface: StageItem["surface"], relief: number | undefined, wide: number, high: number, maps: THREE.Texture[], item?: string): void {
+    if (!surface || surface === "plain") return;
+    const { shade, bumps } = surfaceMaps(surface, wide, high), deep = Math.max(0, Math.min(1, relief ?? 0.5));
+    material.normalMap = bumps; material.normalScale.set(deep * 1.6, deep * 1.6);
+    // A picture stays the picture: only the bumps come through it.
+    if (material.map) shade.dispose(); else { material.map = shade; maps.push(shade); }
+    maps.push(bumps);
+    for (const map of [shade, bumps]) map.userData.item = item;
+  }
+
+  private piece(scene: THREE.Scene, item: StageItem, mirrored: boolean, maps: THREE.Texture[]): Piece {
+    if (item.gem) {
+      const shape = gemShape(), one = () => { const mesh = new THREE.Mesh(shape, gemMaterial(item)); mesh.frustumCulled = false; scene.add(mesh); return mesh; };
+      const front = one();
+      front.castShadow = item.shadow !== false;
+      return { front, mirrored: mirrored ? one() : undefined };
+    }
     const strength = item.strength ?? 1, tint = new THREE.Color(item.color ?? "#ffffff"), pictured = item.words !== undefined || (item.assets?.length ?? 0) > 0;
     // A cut-out edge: hard for the shadow and the depth, smoothed by the extra samples per pixel.
     const cut = { side: THREE.DoubleSide, map: pictured ? BLANK() : null, ...(pictured ? { alphaTest: 0.5, alphaToCoverage: true } : {}) };
@@ -276,6 +360,7 @@ export class MotionStageRenderer {
     const front = new THREE.Mesh(sheet, skin());
     front.frustumCulled = sheet === this.plane;
     front.castShadow = item.shadow !== false; front.receiveShadow = true;
+    if (item.surface && front.material instanceof THREE.MeshStandardMaterial) this.rough(front.material, item.surface, item.relief, item.height * (item.aspect ?? 1), item.height, maps, item.id);
     scene.add(front);
     let sides: THREE.InstancedMesh | undefined;
     if (item.depth && pictured) {
@@ -285,7 +370,9 @@ export class MotionStageRenderer {
         const along = (i / Math.max(1, layers - 1)) * (item.edge.length - 1), k = Math.min(item.edge.length - 2, Math.floor(along));
         sides.setColorAt(i, k < 0 ? new THREE.Color(item.edge[0]) : new THREE.Color(item.edge[k]).lerp(new THREE.Color(item.edge[k + 1]), along - k));
       }
-      for (let i = 0; i < layers; i++) sides.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0, 0, (-item.depth * (i + 1)) / layers));
+      // In shares of the item, because the whole of it is stretched to its size afterwards.
+      const lean = item.lean ? [item.lean[0] / Math.max(0.01, item.height), item.lean[1] / Math.max(0.01, item.height)] : [0, 0];
+      for (let i = 0; i < layers; i++) sides.setMatrixAt(i, new THREE.Matrix4().makeTranslation((lean[0] * (i + 1)) / layers, (lean[1] * (i + 1)) / layers, (-item.depth * (i + 1)) / layers));
       sides.frustumCulled = false;
       scene.add(sides);
     }
@@ -299,6 +386,15 @@ export class MotionStageRenderer {
     for (let i = 0; i < mesh.count; i++) {
       const r = (n: number) => stageRandom(seed, i, n), wrap = (value: number, size: number) => ((value % size) + size) % size;
       put.rotation.set(0, 0, 0);
+      if (debris.kind === "sparks") {
+        // Crackle: every spark is somewhere else at each jump, close to the middle of the scene, and only some are lit.
+        const jump = Math.floor(time * debris.speed + r(1)), at = (n: number) => stageRandom(seed + jump * 7, i, n), group = stageRandom(seed + jump * 7, i % 14, 80) * 6.283;
+        const turn = group + (at(1) - 0.5) * 0.7, away = 1.5 + at(2) * 2.6;
+        put.position.set(Math.cos(turn) * away * 1.5, Math.sin(turn) * away * 0.7, (at(3) - 0.3) * 2);
+        put.scale.setScalar(at(4) < 0.55 ? 0.0001 : 0.008 + at(5) ** 4 * 0.035);
+        put.updateMatrix(); mesh.setMatrixAt(i, put.matrix);
+        continue;
+      }
       if (debris.kind === "rain") {
         put.position.set((r(1) - 0.5) * 16, 9 - wrap(r(2) * 10 + time * debris.speed * (0.8 + r(4) * 0.4), 10), 4 - r(3) * 14);
         put.scale.set(0.006, 0.35 + r(5) * 0.3, 0.006);
@@ -370,14 +466,27 @@ export class MotionStageRenderer {
     return this.store(key, canvas, moment);
   }
 
-  /** A picture for a light to throw: square, because the beam is round. */
-  private async slide(assetId: string, input: MotionStageRenderInput): Promise<THREE.Texture | null> {
-    const key = `slide:${assetId}`, moment = input.moving?.(assetId) ? input.time : undefined, kept = this.keep(key, moment);
+  /** A picture for a light to throw: square, because the beam is round. A soft one is blurred and gets a dark, uneven edge. */
+  private async slide(assetId: string, input: MotionStageRenderInput, soft: number): Promise<THREE.Texture | null> {
+    const key = `slide:${assetId}:${soft}`, moment = input.moving?.(assetId) ? input.time : undefined, kept = this.keep(key, moment);
     if (kept) return kept.texture;
     const image = await input.picture(assetId);
     if (!image) return null;
-    const [w, h] = sizeOf(image), cover = Math.max(768 / w, 768 / h), canvas = canvasOf(768, 768);
-    context(canvas).drawImage(image, (768 - w * cover) / 2, (768 - h * cover) / 2, w * cover, h * cover);
+    const side = 768, [w, h] = sizeOf(image), cover = Math.max(side / w, side / h), canvas = canvasOf(side, side), ctx = context(canvas);
+    if (soft) ctx.filter = `blur(${(soft * 11).toFixed(1)}px)`;
+    ctx.drawImage(image, (side - w * cover) / 2, (side - h * cover) / 2, w * cover, h * cover);
+    if (soft) {
+      const cells = 32, edge = canvasOf(cells, cells), small = context(edge), data = small.createImageData(cells, cells);
+      for (let y = 0, i = 0; y < cells; y++) for (let x = 0; x < cells; x++, i += 4) {
+        const u = (x + 0.5) / cells - 0.5, v = (y + 0.5) / cells - 0.5, rough = stageRandom(17, x >> 2, y >> 2) * 0.6 + stageRandom(18, x >> 1, y >> 1) * 0.4;
+        const dark = Math.max(0, Math.min(1, (Math.hypot(u, v) * 2 - 0.55 + (rough - 0.5) * 0.5) / 0.6));
+        data.data[i + 3] = Math.round(255 * dark * (0.4 + 0.6 * soft));
+      }
+      small.putImageData(data, 0, 0);
+      ctx.filter = "blur(14px)"; ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(edge as CanvasImageSource, -8, -8, side + 16, side + 16);
+      ctx.filter = "none";
+    }
     if (moment !== undefined) (image as Partial<ImageBitmap>).close?.();
     return this.store(key, canvas, moment).texture;
   }
@@ -413,6 +522,7 @@ export class MotionStageRenderer {
       if ((mesh as unknown as THREE.InstancedMesh).isInstancedMesh) (mesh as unknown as THREE.InstancedMesh).dispose();
       if ((node as THREE.SpotLight).isSpotLight) (node as THREE.SpotLight).dispose();
     });
+    for (const map of this.built?.maps ?? []) map.dispose();
     (this.built?.floor?.material as THREE.MeshBasicMaterial | undefined)?.map?.dispose();
     this.built = null;
   }
@@ -422,10 +532,10 @@ export class MotionStageRenderer {
     this.clear();
     for (const { texture } of this.skins.values()) texture.dispose();
     this.skins.clear();
-    this.drawn?.depthTexture?.dispose(); this.drawn?.dispose(); this.focused?.dispose(); this.bloom?.dispose();
+    this.drawn?.depthTexture?.dispose(); this.drawn?.dispose(); this.focused?.dispose(); this.behind?.dispose(); this.bloom?.dispose();
     this.focusPass?.dispose(); this.finishPass?.dispose();
     this.renderer?.dispose();
-    this.drawn = this.focused = this.bloom = this.focusPass = this.finishPass = this.renderer = this.canvas = null;
+    this.drawn = this.focused = this.behind = this.bloom = this.focusPass = this.finishPass = this.renderer = this.canvas = null;
   }
 
   dispose(): void {

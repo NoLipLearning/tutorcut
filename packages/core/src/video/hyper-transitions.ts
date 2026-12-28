@@ -1,4 +1,4 @@
-/** The two "Hyperjumper Style" moves between shots. The timing is here once; the drawing is WGSL or, without it, Canvas2D. */
+/** The "Hyperjumper Style" moves between shots. The timing is here once; the drawing is WGSL or, without it, Canvas2D. */
 
 type Params = Readonly<Record<string, unknown>>;
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -26,6 +26,56 @@ export function stripWhipAt(params: Params, p: number): { x: number; y: number; 
   const signed = direction === "right" || direction === "down" ? at : -at;
   const vertical = direction === "up" || direction === "down";
   return { x: vertical ? 0 : signed, y: vertical ? signed : 0, blur: at > 0 ? (speed * clamp(num(params.blur, 1), 0, 3)) / at : 0 };
+}
+
+const spot = (seed: number, i: number) => {
+  let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(i, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+/** Between -1 and 1, changing smoothly every `size` rows. */
+const drift = (seed: number, row: number, size: number) => {
+  const at = row / size, i = Math.floor(at), f = at - i, q = f * f * (3 - 2 * f);
+  return (spot(seed, i) * (1 - q) + spot(seed, i + 1) * q) * 2 - 1;
+};
+
+export interface TornSmear {
+  readonly vertical: boolean;
+  /** 1: the new shot comes in from the end (right, bottom), -1: from the start. */
+  readonly side: number;
+  /** Where the two shots meet, before the tear of a row moves it. */
+  readonly front: number;
+  /** Length of a color patch, and where the first one starts. */
+  readonly cell: number;
+  readonly start: number;
+  /** Share of a patch that is picture; the rest is that much stretched. 1 is the untouched shot. */
+  readonly keep: number;
+  /** How far colors run together across the smear. */
+  readonly soft: number;
+  /** Per row: how far it is torn out of line, and how far its picture jumped. */
+  readonly rows: Float32Array<ArrayBuffer>;
+}
+
+/** The picture dragged into long color patches whose ends are torn into shreds; the next shot rips in the same way. In pixels. */
+export function tornSmearAt(params: Params, p: number, w: number, h: number): TornSmear {
+  const direction = params.direction, vertical = direction === "up" || direction === "down", span = vertical ? h : w, wide = vertical ? w : h;
+  const side = direction === "right" || direction === "down" ? -1 : 1, tear = clamp(num(params.tear, 0.6), 0, 1), long = clamp(num(params.length, 0.8), 0, 1);
+  const ramp = clamp(Math.min(p, 1 - p) / 0.22, 0, 1), pull = ramp * ramp * (3 - 2 * ramp);
+  // Whole pixels, so an edge is as sharp on the canvas as it is on the graphics card.
+  const cell = Math.max(2, Math.round(span * (0.1 + 0.55 * clamp(num(params.patch, 0.4), 0, 1)))), count = 216, rows = new Float32Array(count * 2);
+  for (let row = 0; row < count; row++) {
+    // Broad teeth, shreds in them, and hairs on those.
+    rows[row * 2] = Math.round(tear * span * (0.13 * drift(3, row, 34) + 0.1 * drift(5, row, 7) + 0.075 * drift(7, row, 1.6) * spot(9, row >> 3)));
+    // Now and then a whole band has jumped: the sharp steps.
+    const band = Math.floor((row + 6 * drift(11, row >> 5, 1)) / 13);
+    rows[row * 2 + 1] = spot(13, band) < 0.3 ? tear * pull * span * 0.22 * (spot(17, band) - 0.5) : 0;
+  }
+  const reach = 0.32, go = -reach + (1 + 2 * reach) * p;
+  return {
+    vertical, side, cell, rows, front: Math.round(span * (side > 0 ? 1 - go : go)), start: Math.round(-side * span * 0.55 * p),
+    keep: 1 - pull * (0.55 + 0.42 * long), soft: pull * wide * 0.05,
+  };
 }
 
 /** How bright the burst is (1 = white) and which shot it is on. `hold` is the share of the time spent on white. */
@@ -85,6 +135,44 @@ export function drawStripWhip(ctx: Ctx, outgoing: CanvasImageSource, incoming: C
   });
   ctx.clearRect(0, 0, w, h);
   ctx.drawImage(strip.canvas, 0, 0);
+}
+
+export function drawTornSmear(ctx: Ctx, outgoing: CanvasImageSource, incoming: CanvasImageSource, w: number, h: number, params: Params, p: number): void {
+  const { vertical, side, front, cell, start, keep, soft, rows } = tornSmearAt(params, p, w, h), span = vertical ? h : w, wide = vertical ? w : h, count = rows.length / 2;
+  // Both shots with their colors run together across the smear, once for all rows.
+  const shots = [outgoing, incoming].map((image, i) => {
+    const run = spare(12 + i, w, h);
+    average(run, w, h, soft < 0.5 ? 1 : 8, (to, n) => {
+      const off = soft < 0.5 ? 0 : -soft * ((n + 0.5) / 8 - 0.5);
+      to.drawImage(image, 0, 0, w, h);
+      if (off) to.drawImage(image, vertical ? off : 0, vertical ? 0 : off, w, h);
+    });
+    return run.canvas;
+  });
+  ctx.clearRect(0, 0, w, h);
+  for (let row = 0; row < count; row++) {
+    const top = Math.round((row * wide) / count), tall = Math.round(((row + 1) * wide) / count) - top;
+    if (tall <= 0) continue;
+    const tear = rows[row * 2], step = rows[row * 2 + 1], meet = front + tear, first = start + tear;
+    const cuts = new Set([0, span]);
+    if (meet > 0 && meet < span) cuts.add(meet);
+    for (let at = first + Math.ceil(-first / cell) * cell; at < span; at += cell) if (at > 0) cuts.add(at);
+    const edges = [...cuts].sort((a, b) => a - b);
+    const put = (shot: CanvasImageSource, from: number, length: number, a: number, b: number) => {
+      if (b <= a) return;
+      if (vertical) ctx.drawImage(shot, top, from, tall, length, top, a, tall, b - a);
+      else ctx.drawImage(shot, from, top, length, tall, a, top, b - a, tall);
+    };
+    for (let i = 0; i < edges.length - 1; i++) {
+      const a = edges[i], b = edges[i + 1], middle = (a + b) / 2, base = first + Math.floor((middle - first) / cell) * cell, shot = shots[(middle - meet) * side >= 0 ? 1 : 0];
+      const at = (x: number) => base + (x - base) * keep + step, back = (from: number) => Math.round(clamp(base + (from - step - base) / keep, a, b));
+      // Past the ends of the shot its last pixels go on.
+      const low = back(0), high = back(span);
+      put(shot, 0, 1, a, low);
+      put(shot, Math.max(0, at(low)), Math.max(0.01, Math.min(span, at(high)) - Math.max(0, at(low))), low, high);
+      put(shot, span - 1, 1, high, b);
+    }
+  }
 }
 
 export function drawLightBurst(ctx: Ctx, outgoing: CanvasImageSource, incoming: CanvasImageSource, w: number, h: number, params: Params, p: number): void {

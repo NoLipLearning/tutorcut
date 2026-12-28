@@ -86,6 +86,13 @@ export const TRANSITION_CARDS: TransitionTypeInfo[] = [
     hasCustomParams: true,
   },
   {
+    type: "tornSmear",
+    name: "Torn Smear",
+    description: "The picture is dragged into wide color patches with shredded ends, and the next shot rips in",
+    hasDirection: true,
+    hasCustomParams: true,
+  },
+  {
     type: "lightBurst",
     name: "Light Burst",
     description: "Light grows until the screen is white, then opens on the next shot",

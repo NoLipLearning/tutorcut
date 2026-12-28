@@ -1,5 +1,5 @@
 import type { TransitionType, TransitionParams } from "../types/effects";
-import { drawLightBurst, drawStripWhip } from "./hyper-transitions";
+import { drawLightBurst, drawStripWhip, drawTornSmear } from "./hyper-transitions";
 import { TRANSITION_TYPES } from "../types/effects";
 import { isMaskTransition } from "./transition-masks";
 import { getDefaultTransitionParams } from "./transition-default-params";
@@ -452,6 +452,9 @@ export class TransitionEngine {
         break;
       case "stripWhip":
         drawStripWhip(this.getContext(), outgoing, incoming, this.width, this.height, transition.params, easedProgress);
+        break;
+      case "tornSmear":
+        drawTornSmear(this.getContext(), outgoing, incoming, this.width, this.height, transition.params, easedProgress);
         break;
       case "lightBurst":
         drawLightBurst(this.getContext(), outgoing, incoming, this.width, this.height, transition.params, easedProgress);

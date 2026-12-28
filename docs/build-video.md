@@ -45,15 +45,19 @@ Times are in frames, unless `"unit": "seconds"`.
 
 ## 3D scenes
 
-Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `bent-words`, `deep-collage`, `light-tunnel`.
+Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `bent-words`, `deep-collage`, `glass-gem`, `light-tunnel`.
 - Any item in `stage.items` can take `depth` (thickness), `edge` (colors of that thickness, front to back), `bend` (degrees it curves around the viewer), `arch` and `wave` (in item heights).
 
 - `cast`: cut-outs with nothing around them (PNG or WebP), the most important first. `pictures`: whole pictures or video, for thrown light, backdrops and inside letters. Neither is sorted or cut out here; the app's own button does that.
 - `words`, `color` (`"#ff2a14"`), `every` (a new picture every so many frames), `seed` (another arrangement).
 - `light`, `blur`, `shake`: 1 is as designed, 0 is none.
-- `stage` replaces whole parts of the finished scene: `camera`, `items`, `lights`, `debris`, `floor`, `mist`, `glow`, `rays`, `rainbow` and the rest of `MotionStage` in `packages/core/src/motion/motion-stage.ts`. Its times are in **seconds** from the start of the scene, whatever `unit` says, and it names media by the app's ids, so change pictures with `cast` and `pictures`. One person is about 2 tall, the floor is at y = 0, and the camera looks towards -z.
+- `add` puts more things next to the scene's own: `[{ "gem": { "spin": 0.2, "clear": 0.5, "glints": 0.8 }, "color": "#17b56c", "position": [0, 1.2, 1], "rotation": [10, 0, 8], "height": 0.9 }]`. A thing has `words`, `assets`, a `gem`, or none of them (a board or wall, with `surface` `plaster`, `brick` or `planks` and `relief` 0 to 1).
+- `bent-words` also takes `letters` (their color) and `lines` (how many lines the words make, 0 is automatic).
+- `stage` replaces whole parts of the finished scene: `camera`, `items`, `lights`, `debris`, `floor`, `mist`, `glow`, `rays`, `rainbow` and the rest of `MotionStage` in `packages/core/src/motion/motion-stage.ts`. Its times are in **seconds** from the start of the scene, whatever `unit` says, and `items` and `lights` name their pictures in `assets` like everything else in the file. One person is about 2 tall, the floor is at y = 0, and the camera looks towards -z.
 
 ```json
 { "scene": "light-tunnel", "cast": ["face"], "at": 0, "for": 48,
   "stage": { "camera": [{ "time": 0, "position": [0, 0, 4], "target": [0, 0, -30], "fov": 60 }, { "time": 2, "position": [0, 0, 2], "target": [0, 0, -30], "fov": 90, "roll": 40, "ease": "in" }] } }
 ```
+
+The build stops with a message when the app loads again in the middle, when the page crashes, or after an hour. `--minutes 120` gives it longer.

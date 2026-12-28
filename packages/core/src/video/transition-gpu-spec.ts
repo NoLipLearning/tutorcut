@@ -8,7 +8,7 @@
 import { MASK_RASTER_MAX_WIDTH } from "./transition-extra-render";
 import { additiveWeights } from "./transition-extra-render";
 import { getDefaultTransitionParams } from "./transition-default-params";
-import { lightBurstAt, stripWhipAt } from "./hyper-transitions";
+import { lightBurstAt, stripWhipAt, tornSmearAt } from "./hyper-transitions";
 import { isMaskTransition, rasterizeMaskTransition } from "./transition-masks";
 import type { DrawPlan } from "./transition-plans";
 import type { GpuPixelShader } from "./transition-gpu-shaders";
@@ -130,6 +130,10 @@ export function buildGpuTransitionSpec(
     case "stripWhip": {
       const { x, y, blur } = stripWhipAt(params, p);
       return pixel("stripWhip", [x * w, y * h, blur * Math.abs(x) * w, blur * Math.abs(y) * h, x === 0 ? 1 : 0]);
+    }
+    case "tornSmear": {
+      const smear = tornSmearAt(params, p, w, h);
+      return pixel("tornSmear", [smear.front, smear.cell, smear.keep, smear.start, smear.soft, smear.rows.length / 2, smear.vertical ? 1 : 0, smear.side], 0, { aux: smear.rows });
     }
     case "lightBurst": {
       const { amount, incoming } = lightBurstAt(params, p);

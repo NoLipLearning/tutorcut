@@ -24,6 +24,7 @@ test("every Hyperjumper effect draws the same picture on the graphics card and o
       ["hyper-melt", { ink: 25 }], ["hyper-melt", { ink: 100, holes: 50, palette: "candy", shade: 60 }], ["hyper-stretch", { color: 100 }],
       ["hyper-stretch", { color: 100, shape: "rays", bend: 40 }], ["hyper-rays", { mode: "lines" }], ["hyper-blocks", { strips: 6, lines: 100, seed: 4 }],
       ["hyper-flicker", { pattern: "blink" }], ["hyper-light-burst", { amount: 90 }],
+      ["hyper-stretch", { soft: 70 }], ["hyper-relief", { smooth: 30 }], ["hyper-rays", { mode: "lines", near: 100, length: 15 }], ["hyper-outline", { rings: 90 }], ["hyper-projector", { flicker: 100, rate: 0, warmth: 80 }],
       ["spot-hide", { style: "pixels" }], ["spot-hide", { style: "solid" }], ["spot-hide", { shape: "box" }], ["spot-light", { shape: "box" }],
     ];
     return cases.map(([type, extra]) => {

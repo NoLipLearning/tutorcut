@@ -97,6 +97,8 @@ import { planColorGrading } from "./lumetri-pipeline";
 import { GpuGradeChain, type GpuGradeStats } from "./gpu-grade-chain";
 import { planGpuGradeChain } from "./gpu-grade-plan";
 import { TransitionEngine } from "./transition-engine";
+import { clipFillsFrameAsIs } from "./transition-side";
+import { getCompoundClipId } from "../timeline/timeline-items";
 import { scaleBorderToFrame } from "./transition-defaults";
 import { MaskEngine, splitMasksByTarget, type Mask } from "./mask-engine";
 import { applyObjectRemovalToBitmap, consumedMaskId } from "./content-aware-fill/apply";
@@ -1218,6 +1220,7 @@ export class VideoEngine {
             ctx,
             project.masks,
             transitions,
+            project,
           ));
           renderedOnCanvas = true;
         }
@@ -1465,41 +1468,7 @@ export class VideoEngine {
           if (hdr && bitmap) hdrDirty = true;
 
           if (bitmap) {
-            let finalTransform = clipInfo.transform;
-            const clipLocalTime = time - clip.startTime;
-
-            if (
-              clip.emphasisAnimation &&
-              (clip.emphasisAnimation as EmphasisAnimation).type !== "none"
-            ) {
-              const emphasisState = this.applyEmphasisAnimation(
-                clip.emphasisAnimation as EmphasisAnimation,
-                clipLocalTime,
-              );
-              finalTransform = {
-                ...finalTransform,
-                opacity: finalTransform.opacity * emphasisState.opacity,
-                scale: {
-                  x:
-                    finalTransform.scale.x *
-                    emphasisState.scale *
-                    emphasisState.scaleX,
-                  y:
-                    finalTransform.scale.y *
-                    emphasisState.scale *
-                    emphasisState.scaleY,
-                },
-                position: {
-                  x:
-                    finalTransform.position.x +
-                    emphasisState.offsetX * settings.width,
-                  y:
-                    finalTransform.position.y +
-                    emphasisState.offsetY * settings.height,
-                },
-                rotation: finalTransform.rotation + emphasisState.rotation,
-              };
-            }
+            const finalTransform = this.withEmphasis(clip, clipInfo.transform, time - clip.startTime, settings);
 
             const scaledTransform: Transform = {
               ...finalTransform,
@@ -3226,6 +3195,7 @@ export class VideoEngine {
     ctx: OffscreenCanvasRenderingContext2D,
     masks?: readonly Mask[],
     transitions?: RenderedTransition[],
+    project?: Project,
   ): Promise<Set<string>> {
     const rendered = new Set<string>();
 
@@ -3233,15 +3203,21 @@ export class VideoEngine {
     if (!active) return rendered;
 
     const { transition, clipA, clipB, progress } = active;
+    // Groups and 3D scenes have no footage of their own: their picture comes from the compositor.
+    const compounds = new Set((project?.compoundClips ?? []).map((compound) => compound.id));
+    const compoundOf = (clip: Clip): string | null => {
+      const id = getCompoundClipId(clip);
+      return id !== null && compounds.has(id) ? id : null;
+    };
+    const compoundA = compoundOf(clipA), compoundB = clipB ? compoundOf(clipB) : null;
 
     const mediaA = mediaLibrary.items.find((m) => m.id === clipA.mediaId);
     const mediaB = clipB
       ? mediaLibrary.items.find((m) => m.id === clipB.mediaId)
       : undefined;
     if (
-      !mediaA?.blob ||
-      !getMediaItemCapabilities(mediaA).visual ||
-      (clipB &&
+      (!compoundA && (!mediaA?.blob || !getMediaItemCapabilities(mediaA).visual)) ||
+      (clipB && !compoundB &&
         (!mediaB?.blob || !getMediaItemCapabilities(mediaB).visual))
     ) {
       return rendered;
@@ -3258,18 +3234,23 @@ export class VideoEngine {
     let baseB: ImageBitmap | null = null;
 
     try {
+      const decode = (clip: Clip, media: MediaItem | undefined, compoundId: string | null): Promise<ImageBitmap | null> =>
+        compoundId && project
+          ? this.renderCompoundFrame(project, compoundId, this.heldCompoundTime(project, compoundId, clip, time), width, height)
+          : media
+            ? this.decodeClipBitmap(clip, media, time, width, height)
+            : Promise.resolve(null);
       const decodeB = (): Promise<ImageBitmap | null> =>
-        clipB && mediaB
-          ? this.decodeClipBitmap(clipB, mediaB, time, width, height)
-          : this.createTransparentTransitionBitmap(width, height);
-      if (this.exportMode) {
+        clipB ? decode(clipB, mediaB, compoundB) : this.createTransparentTransitionBitmap(width, height);
+      if (this.exportMode || (compoundA && compoundB)) {
+        // Two pieces of one group are drawn by the same engine, so not at the same time.
         // The export decoder hands every caller the same reusable canvas. Both sides of a transition are very often
         // two positions of ONE file (a jump cut), so they are decoded one after the other: concurrent requests could
         // see the second side's frame in the first side's bitmap.
-        bitmapA = await this.decodeClipBitmap(clipA, mediaA, time, width, height);
+        bitmapA = await decode(clipA, mediaA, compoundA);
         bitmapB = await decodeB();
       } else {
-        [bitmapA, bitmapB] = await Promise.all([this.decodeClipBitmap(clipA, mediaA, time, width, height), decodeB()]);
+        [bitmapA, bitmapB] = await Promise.all([decode(clipA, mediaA, compoundA), decodeB()]);
       }
       if (!bitmapA || !bitmapB) {
         return rendered;
@@ -3288,21 +3269,23 @@ export class VideoEngine {
         getAnimatedColorGrading(clipA, time - clipA.startTime),
         width,
         height,
-        {
-          clip: clipA,
-          media: mediaA,
-          localTime: posterizedClipTime(effectsA, time - clipA.startTime),
-          decodeWidth: width,
-          decodeHeight: height,
-        },
+        mediaA && !compoundA
+          ? {
+              clip: clipA,
+              media: mediaA,
+              localTime: posterizedClipTime(effectsA, time - clipA.startTime),
+              decodeWidth: width,
+              decodeHeight: height,
+            }
+          : undefined,
       );
       const effectsB =
-        clipB && mediaB ? this.getAnimatedEffects(clipB, time - clipB.startTime) : [];
+        clipB ? this.getAnimatedEffects(clipB, time - clipB.startTime) : [];
       const removedBFrame = clipB ? await this.applyObjectRemoval(clipB, bitmapB, time) : bitmapB;
       if (removedBFrame !== bitmapB) removedB = removedBFrame;
       if (clipB && splitMasksByTarget(masksB).effects.length) baseB = await createImageBitmap(removedBFrame);
       processedB =
-        clipB && mediaB
+        clipB
           ? await this.applyClipVideoProcessing(
               clipB.id,
               removedBFrame,
@@ -3311,15 +3294,41 @@ export class VideoEngine {
               getAnimatedColorGrading(clipB, time - clipB.startTime),
               width,
               height,
-              {
-                clip: clipB,
-                media: mediaB,
-                localTime: posterizedClipTime(effectsB, time - clipB.startTime),
-                decodeWidth: width,
-                decodeHeight: height,
-              },
+              mediaB && !compoundB
+                ? {
+                    clip: clipB,
+                    media: mediaB,
+                    localTime: posterizedClipTime(effectsB, time - clipB.startTime),
+                    decodeWidth: width,
+                    decodeHeight: height,
+                  }
+                : undefined,
             )
           : bitmapB;
+
+      // Zoom, position, crop and the rest: each side enters the blend exactly where it stands on the canvas.
+      const placedA = await this.placeTransitionSide(clipA, processedA, time, width, height, settings);
+      if (placedA !== processedA) {
+        if (processedA !== bitmapA) processedA.close();
+        processedA = placedA;
+        if (baseA) {
+          const base = await this.placeTransitionSide(clipA, baseA, time, width, height, settings);
+          baseA.close();
+          baseA = base;
+        }
+      }
+      if (clipB && processedB) {
+        const placedB = await this.placeTransitionSide(clipB, processedB, time, width, height, settings);
+        if (placedB !== processedB) {
+          if (processedB !== bitmapB) processedB.close();
+          processedB = placedB;
+          if (baseB) {
+            const base = await this.placeTransitionSide(clipB, baseB, time, width, height, settings);
+            baseB.close();
+            baseB = base;
+          }
+        }
+      }
 
       // Clip masks act in transitions too, on each side's own picture, before the transition mixes the two.
       if (masksA.length > 0) {
@@ -3345,7 +3354,7 @@ export class VideoEngine {
         this.transitionEngine = new TransitionEngine({ width, height });
       }
 
-      if (transition.type === "morphCut" && clipB && mediaB) {
+      if (transition.type === "morphCut" && clipB && mediaA && mediaB) {
         // Export waits for the analysis so every frame is a morph; the preview dissolves until it is ready.
         const analysing = this.analyseMorphCutTransition(transition, clipA, clipB, mediaA, mediaB, settings);
         if (this.exportMode) await analysing;
@@ -3388,11 +3397,60 @@ export class VideoEngine {
       // the footage with the fill; applyClipVideoProcessing closes it when it replaces it, closing twice is harmless
       if (removedA && removedA !== processedA) this.closeBitmap(removedA);
       if (removedB && removedB !== processedB) this.closeBitmap(removedB);
-      if (bitmapA && mediaA.type !== "image") bitmapA.close();
-      if (bitmapB && (!mediaB || mediaB.type !== "image")) bitmapB.close();
+      if (bitmapA && (compoundA || mediaA?.type !== "image")) bitmapA.close();
+      if (bitmapB && (compoundB || mediaB?.type !== "image")) bitmapB.close();
     }
 
     return rendered;
+  }
+
+  /** Where a group or 3D scene stands during a transition that reaches past its ends: a scene looks after itself, a group holds its first and last frame. */
+  private heldCompoundTime(project: Project, compoundId: string, clip: Clip, time: number): number {
+    const { sourceTime } = this.createClipRenderInfo(clip, time);
+    if (project.compoundClips?.find((item) => item.id === compoundId)?.compositionId) return Math.max(0, sourceTime);
+    return Math.max(clip.inPoint, Math.min(clip.outPoint - 0.5 / (project.settings.frameRate || 30), sourceTime));
+  }
+
+  /** One side of a transition laid out on the canvas like the clip itself. Returns `picture` when the clip simply fills the frame. */
+  private async placeTransitionSide(
+    clip: Clip,
+    picture: ImageBitmap,
+    time: number,
+    width: number,
+    height: number,
+    settings: Project["settings"],
+  ): Promise<ImageBitmap> {
+    const { transform, sourceTime } = this.createClipRenderInfo(clip, time);
+    const shown = this.withEmphasis(clip, transform, time - clip.startTime, settings);
+    const scaled: Transform = {
+      ...shown,
+      position: { x: (shown.position.x * width) / settings.width, y: (shown.position.y * height) / settings.height },
+    };
+    const placed = getVidstabEngine().hasStabilized(clip.id)
+      ? scaled
+      : getStabilizedTransform(clip, scaled, sourceTime, {
+          canvasWidth: width, canvasHeight: height, sourceWidth: picture.width, sourceHeight: picture.height,
+        });
+    if (clipFillsFrameAsIs(placed)) return picture;
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return picture;
+    this.drawFrameToContext(ctx, picture, placed, placed.opacity, width, height);
+    return createImageBitmap(canvas);
+  }
+
+  /** A clip's transform with its attention animation (pulse, shake...) of this moment on top. */
+  private withEmphasis(clip: Clip, transform: Transform, localTime: number, settings: Project["settings"]): Transform {
+    const emphasis = clip.emphasisAnimation as EmphasisAnimation | undefined;
+    if (!emphasis || emphasis.type === "none") return transform;
+    const state = this.applyEmphasisAnimation(emphasis, localTime);
+    return {
+      ...transform,
+      opacity: transform.opacity * state.opacity,
+      scale: { x: transform.scale.x * state.scale * state.scaleX, y: transform.scale.y * state.scale * state.scaleY },
+      position: { x: transform.position.x + state.offsetX * settings.width, y: transform.position.y + state.offsetY * settings.height },
+      rotation: transform.rotation + state.rotation,
+    };
   }
 
   private createClipRenderInfo(clip: Clip, time: number): VideoClipRenderInfo {

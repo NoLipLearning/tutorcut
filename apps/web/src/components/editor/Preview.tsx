@@ -165,6 +165,7 @@ import {
 } from "./preview/index";
 import { preloadVrRuntimeForProject } from "@openreel/core/video/vr-runtime-loader";
 import { displayLayoutWidth, normalizeSequencePar, snapshotInDisplaySpace, withDisplaySpace } from "@openreel/core/video/sequence-par";
+import { clipFillsFrameAsIs } from "@openreel/core/video/transition-side";
 import { blendPlaybackTransitions, type PlaybackLayer } from "./preview/playback-transitions";
 import { snapCanvasPosition } from "./preview/canvas-snapping";
 import { textSelectionLayout } from "./preview/text-selection-layout";
@@ -3986,6 +3987,13 @@ export const Preview: React.FC = () => {
         for (const clip of track.clips) {
           if (clip.startTime + clip.duration > startPosition) {
             if (clipMasksById.has(clip.id) || clipBlends(clip)) {
+              return { canUse: false, clips: [] };
+            }
+            // The quick player blends raw video elements: a zoomed or moved clip needs the frame loop, which lays it out first.
+            if (
+              track.transitions?.some((transition) => transition.clipAId === clip.id || transition.clipBId === clip.id) &&
+              (clip.keyframes?.length || (clip.emphasisAnimation && clip.emphasisAnimation.type !== "none") || !clipFillsFrameAsIs(clip.transform))
+            ) {
               return { canUse: false, clips: [] };
             }
             const mediaItem = getMediaItem(clip.mediaId);

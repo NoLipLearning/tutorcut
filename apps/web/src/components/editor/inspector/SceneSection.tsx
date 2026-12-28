@@ -8,6 +8,8 @@ import { useProjectStore } from "../../../stores/project-store";
 import { toast } from "../../../stores/notification-store";
 import type { SceneChange } from "../../../services/scenes/scenes";
 
+type Simple = "every" | "light" | "blur" | "shake" | "lines";
+
 /** The simple controls of a 3D scene: what is in it, what it says, its color, and how lively it is. */
 export function SceneSection({ clipId }: { readonly clipId: string }) {
   const t = useT(), id = useId();
@@ -15,7 +17,7 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
   const clip = useMemo(() => project.timeline.tracks.flatMap((track) => track.clips).find((one) => one.id === clipId), [project.timeline.tracks, clipId]);
   const scene = clip && sceneOfClip(project, clip), stage = scene ? stageOf(scene.composition) : null, recipe = stage?.recipe;
   const [words, setWords] = useState(recipe?.words ?? "");
-  const [draft, setDraft] = useState<Partial<Record<"every" | "light" | "blur" | "shake", number>>>({});
+  const [draft, setDraft] = useState<Partial<Record<Simple, number>>>({});
   const [work, setWork] = useState<number | null>(null);
   useEffect(() => { setWords(recipe?.words ?? ""); setDraft({}); }, [recipe]);
   const used = useMemo(() => new Set([...(recipe?.cast ?? []), ...(recipe?.pictures ?? [])]), [recipe]);
@@ -33,8 +35,8 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
     }
   };
   const busy = work !== null, length = clip.duration * Math.abs(clip.speed ?? 1);
-  const slider = (key: "every" | "light" | "blur" | "shake", label: string, min: number, max: number, step: number, show: (value: number) => string) => {
-    const value = draft[key] ?? recipe[key];
+  const slider = (key: Simple, label: string, min: number, max: number, step: number, show: (value: number) => string) => {
+    const value = draft[key] ?? recipe[key] ?? 0;
     return (
       <div className="flex items-center gap-2 text-xs">
         <Label className="w-24 shrink-0">{t(label)}</Label>
@@ -68,6 +70,14 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
             onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} onBlur={() => { if (words !== recipe.words) void change({ words }); }} />
         </div>
       )}
+      {stage.preset === "bent-words" && <>
+        {slider("lines", "Lines", 0, 6, 1, (value) => (value ? String(value) : t("Auto")))}
+        <div className="flex items-center justify-between text-xs">
+          <Label htmlFor={`${id}-letters`}>{t("Letter color")}</Label>
+          <input key={recipe.letters} id={`${id}-letters`} type="color" defaultValue={recipe.letters || "#ffffff"} disabled={busy} className="h-7 w-10 cursor-pointer rounded border border-border bg-transparent"
+            onBlur={(event) => { const { value } = event.currentTarget; if (value !== (recipe.letters || "#ffffff")) void change({ letters: value }); }} />
+        </div>
+      </>}
       <div className="space-y-1.5">
         <Label className="text-xs">{t("Pictures in the scene")}</Label>
         {media.length ? (
@@ -84,7 +94,7 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
         {busy && <div role="status"><Progress value={work * 100} /></div>}
       </div>
       <div className="flex items-center justify-between text-xs">
-        <Label htmlFor={`${id}-color`}>{t("Color")}</Label>
+        <Label htmlFor={`${id}-color`}>{t(stage.preset === "bent-words" ? "Edge color" : "Color")}</Label>
         <div className="flex items-center gap-2">
           {recipe.color && <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" disabled={busy} onClick={() => void change({ color: "" })}>{t("Scene colors")}</Button>}
           <input key={recipe.color} id={`${id}-color`} type="color" defaultValue={recipe.color || "#ffffff"} disabled={busy} className="h-7 w-10 cursor-pointer rounded border border-border bg-transparent"

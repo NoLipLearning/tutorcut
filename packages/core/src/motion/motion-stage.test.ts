@@ -49,6 +49,22 @@ describe("ready-made 3D scenes", () => {
     expect(rows(long).join(" ")).toBe(long);
   });
 
+  it("splits bent words into the lines asked for, and gives the letters a color", () => {
+    const rows = (lines: number) => buildStage("bent-words", given({ words: "one two three four five six", lines })).items.filter((one) => one.words !== undefined);
+    expect(rows(1).map((one) => one.words)).toEqual(["one two three four five six"]);
+    expect(rows(2)).toHaveLength(2);
+    expect(rows(6)).toHaveLength(6);
+    expect(buildStage("bent-words", given({ words: "hi", letters: "#ff00aa" })).items.find((one) => one.words)?.color).toBe("#ff00aa");
+    expect(rows(1)[0].color).toBe("#ffffff");
+  });
+
+  it("lets a strong flicker go nearly dark and far too bright", () => {
+    const stage = buildStage("projector-stage", given({ every: 1 })), full = { ...stage, lights: [{ ...stage.lights[0], strength: 1, flicker: 1, flickerEvery: 1 }] };
+    const levels = Array.from({ length: 200 }, (_, frame) => stageLightAt(full, 0, frame));
+    expect(Math.min(...levels)).toBeLessThan(0.1);
+    expect(Math.max(...levels)).toBeGreaterThan(2);
+  });
+
   it("goes through every picture before one comes back, never twice in a row", () => {
     const shown = Array.from({ length: 12 }, (_, step) => stagePick(4, step, 5));
     expect(new Set(shown.slice(0, 4)).size).toBe(4);

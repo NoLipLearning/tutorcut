@@ -5,8 +5,9 @@ import type { TimeRange } from "./time-ranges";
  * Bump when a compositor change alters rendered pixels for an unchanged project, so render files written
  * by an older build are never trusted after an update.
  * 5: export decodes both sides of a transition one after the other (a same-file jump cut could get the wrong side).
+ * 6: a transition keeps each clip's zoom, position and crop, and works on groups and 3D scenes.
  */
-export const RENDER_PIXEL_VERSION = 5;
+export const RENDER_PIXEL_VERSION = 6;
 
 /** Two independent 53-bit cyrb53 passes: 106 bits, 27 hex chars. Not cryptographic; collisions are accidental-only. */
 export function hashString(input: string): string {

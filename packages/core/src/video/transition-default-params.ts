@@ -28,6 +28,8 @@ export function getDefaultTransitionParams(type: TransitionType): Record<string,
       return { intensity: 1 };
     case "stripWhip":
       return { direction: "left", blur: 1, overshoot: 0.06 };
+    case "tornSmear":
+      return { direction: "left", length: 0.8, patch: 0.4, tear: 0.6 };
     case "lightBurst":
       return { center: { x: 0.5, y: 0.45 }, hold: 0.2, stretch: 0.7 };
     case "whipPan":

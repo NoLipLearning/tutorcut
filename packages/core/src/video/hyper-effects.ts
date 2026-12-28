@@ -86,9 +86,9 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
   "hyper-stretch": spec("hyper-stretch", "Stretch Melt", "Pulls the edges of the picture into long bands and bends them around a point", [
     strength(), num("angle", "Direction", 0, 360, 1, 0, "°"), ...point(50, 50), num("edge", "Keep", 0, 100, 1, 34, "%"),
     num("bend", "Bend", -360, 360, 1, 25, "°"), num("color", "Color", 0, 100, 1, 0, "%"),
-    num("streaks", "Streaks", 0, 100, 1, 60, "%"), choice("shape", "Shape", [["bands", "Long bands"], ["rays", "Out from the center"]]), rate(10, "Color changes per second"), ...seeded]),
+    num("streaks", "Streaks", 0, 100, 1, 60, "%"), choice("shape", "Shape", [["bands", "Long bands"], ["rays", "Out from the center"]]), num("soft", "Smooth", 0, 100, 1, 0, "%"), rate(10, "Color changes per second"), ...seeded]),
   "hyper-relief": spec("hyper-relief", "Gray Relief", "Turns the picture into smooth gray depth, with the dark parts torn out to black", [
-    strength(), num("depth", "Depth", 0, 10, 0.1, 4), num("smooth", "Smoothness", 0, 20, 0.1, 5, "%"), num("edge", "Black areas", 0, 100, 1, 40, "%"), num("seed", "Seed", 0, 9999, 1, 1, undefined, false)]),
+    strength(), num("depth", "Depth", 0, 10, 0.1, 4), num("smooth", "Smoothness", 0, 40, 0.1, 5, "%"), num("edge", "Black areas", 0, 100, 1, 40, "%"), num("seed", "Seed", 0, 9999, 1, 1, undefined, false)]),
   "hyper-band": spec("hyper-band", "Color Band", "A white figure on one flat band of color between black bars", [
     strength(), num("height", "Band height", 5, 100, 1, 55, "%"), num("level", "Figure level", 0, 100, 1, 50, "%"),
     num("bow", "Bow", 0, 100, 1, 40, "%"), num("lines", "Edge lines", 0, 100, 1, 60, "%"),
@@ -96,7 +96,7 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
   "hyper-fractal": spec("hyper-fractal", "Mirror Fractal", "Mirrors the picture into a hard repeating pattern", [
     strength(), num("copies", "Copies", 1, 6, 1, 3), num("angle", "Angle", 0, 360, 1, 35, "°"), num("contrast", "Black and white", 0, 100, 1, 100, "%")]),
   "hyper-rays": spec("hyper-rays", "Streak Rays", "Colored streaks shoot out from the bright parts, or thin neon lines run across", [
-    strength(), choice("mode", "Look", [["light", "From the light"], ["lines", "Thin lines"]]), num("clusters", "Clusters", 0, 8, 1, 4), num("length", "Length", 0, 100, 1, 60, "%"), ...point(50, 45), ...rgb("ray", "Color", [255, 60, 30]), rate(12), ...seeded]),
+    strength(), choice("mode", "Look", [["light", "From the light"], ["lines", "Thin lines"]]), num("clusters", "Clusters", 0, 8, 1, 4), num("length", "Length", 0, 100, 1, 60, "%"), num("near", "Near the subject", 0, 100, 1, 0, "%"), ...point(50, 45), ...rgb("ray", "Color", [255, 60, 30]), rate(12), ...seeded]),
   "hyper-projector": spec("hyper-projector", "Old Projector", "An oval of warm light on a dark wall; every new picture starts too bright and settles", [
     strength(), num("size", "Size", 20, 160, 1, 82, "%"), num("warmth", "Warmth", 0, 100, 1, 60, "%"), num("flicker", "Flicker", 0, 100, 1, 35, "%"),
     num("dust", "Dust", 0, 100, 1, 50, "%"), rate(6, "Pictures per second"), ...seeded]),
@@ -107,7 +107,7 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
   "hyper-flicker": spec("hyper-flicker", "Light Flicker", "The brightness jumps every few frames, like a broken lamp", [
     strength(80), rate(15), choice("pattern", "Pattern", [["random", "Random"], ["blink", "Bright and dark"], ["hit", "Flash and fade"]]), num("dark", "Darkest", 0, 100, 1, 15, "%"), num("bright", "Brightest", 100, 400, 1, 190, "%"), toggle("whites", "Keep whites", true), ...seeded]),
   "hyper-outline": spec("hyper-outline", "Neon Outline", "Draws thick white outlines with a colored glow", [
-    strength(), num("width", "Line width", 1, 40, 0.5, 7, "px"), num("glow", "Glow size", 0, 200, 1, 55, "px"), num("level", "Edge level", 1, 100, 1, 22, "%"), num("keep", "Picture", 0, 100, 1, 35, "%"), num("fill", "Fill", 0, 100, 1, 50, "%"), ...rgb("tint", "Color", [255, 40, 160])]),
+    strength(), num("width", "Line width", 1, 40, 0.5, 7, "px"), num("glow", "Glow size", 0, 200, 1, 55, "px"), num("level", "Edge level", 1, 100, 1, 22, "%"), num("keep", "Picture", 0, 100, 1, 35, "%"), num("fill", "Fill", 0, 100, 1, 50, "%"), num("rings", "Rings", 0, 100, 1, 0, "%"), ...rgb("tint", "Color", [255, 40, 160])]),
   "hyper-quick": spec("hyper-quick", "Quick Changes", "A burst of strong looks, a new one every few frames, then a rest on the plain picture", [
     strength(), rate(10), num("burst", "Burst length", 0.2, 10, 0.1, 1, "s"), num("rest", "Rest length", 0, 10, 0.1, 1, "s"), toggle("softer", "Softer, no hard flashes", false), ...seeded]),
   "spot-hide": { ...spec("spot-hide", "Hide a Spot", "Blurs, pixelates or covers one part of the picture, such as a face or a number plate", [
@@ -129,6 +129,7 @@ export const HYPER_PRESETS: readonly { readonly id: string; readonly type: Hyper
   { id: "hyper-stretch-rays", type: "hyper-stretch", label: "Stretch Melt Rays", description: "Colored streaks run out from one point while the middle stays sharp", params: { color: 100, bend: 12, shape: "rays", edge: 34 } },
   { id: "hyper-melt-holes", type: "hyper-melt", label: "Black Hole Melt", description: "Melt with parts of the bands cut out to pure black", params: { holes: 60, bands: 2.4, palette: "candy" } },
   { id: "hyper-neon-glow", type: "hyper-holy-glow", label: "Neon Glow", description: "A wide, strong glow in the picture's own colors", params: { amount: 100, rays: 0, size: 70, level: 8 } },
+  { id: "hyper-neon-rings", type: "hyper-outline", label: "Neon Rings", description: "A neon outline with fine red and purple lines spreading from it, for one or two frames", params: { rings: 85, fill: 60, glow: 40 } },
   { id: "hyper-neon-lines", type: "hyper-rays", label: "Neon Lines", description: "Clusters of sharp neon lines and small boxes behind the person", params: { mode: "lines", onlyOn: "background" } },
 ];
 
@@ -181,6 +182,10 @@ const hash = (a: number, b: number, c: number): number => {
 
 export type HyperUniforms = Record<string, number>;
 
+/** How bright the projector's lamp is on this frame. A little flicker trembles; a lot of it jumps between nearly out and far too bright. */
+const lampOf = (flicker: number, roll: number): number =>
+  mix(1 + flicker * (roll - 0.7), roll < 0.36 ? 0.14 + roll * 0.7 : roll > 0.78 ? 2 + (roll - 0.78) * 9 : 0.4 + roll * 0.9, smooth(0.4, 1, flicker));
+
 export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams): HyperUniforms {
   const amount = Math.min(1, Math.max(0, n(p, "amount") / 100));
   const pct = (key: string) => n(p, key) / 100;
@@ -212,7 +217,7 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
       return { amount, cx: pct("centerX"), cy: pct("centerY"), stretch: pct("stretch") };
     case "hyper-stretch":
       return { amount, dx: Math.cos(rad("angle")), dy: Math.sin(rad("angle")), cx: pct("centerX"), cy: pct("centerY"), edge: pct("edge"), bend: rad("bend") * amount,
-        color: pct("color"), streaks: pct("streaks"), rays: p.shape === "rays" ? 1 : 0, seed: seedOf(p), hue: hash(seedOf(p), stepOf(p), 2), bands: 1 + 3 * hash(seedOf(p), stepOf(p), 3) };
+        color: pct("color"), streaks: pct("streaks"), soft: pct("soft"), rays: p.shape === "rays" ? 1 : 0, seed: seedOf(p), hue: hash(seedOf(p), stepOf(p), 2), bands: 1 + 3 * hash(seedOf(p), stepOf(p), 3) };
     case "hyper-relief":
       return { amount, depth: n(p, "depth"), smooth: pct("smooth"), edge: pct("edge"), seed: seedOf(p) };
     case "hyper-band": {
@@ -225,11 +230,11 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
     case "hyper-fractal":
       return { amount, copies: Math.round(n(p, "copies")), ca: Math.cos(rad("angle")), sa: Math.sin(rad("angle")), contrast: pct("contrast") };
     case "hyper-rays":
-      return { amount, thin: p.mode === "lines" ? 1 : 0, clusters: n(p, "clusters"), length: pct("length"), cx: pct("centerX"), cy: pct("centerY"), ...colorOf(p, "ray", "c"), step: stepOf(p), seed: seedOf(p) };
+      return { amount, thin: p.mode === "lines" ? 1 : 0, clusters: n(p, "clusters"), length: pct("length"), near: pct("near"), cx: pct("centerX"), cy: pct("centerY"), ...colorOf(p, "ray", "c"), step: stepOf(p), seed: seedOf(p) };
     case "hyper-projector": {
       const since = n(p, "rate") > 0 ? timeOf(p) - stepOf(p) / n(p, "rate") : 1;
       return { amount, size: pct("size"), warmth: pct("warmth"), dust: pct("dust"), frame: frameOf(p), seed: seedOf(p),
-        gain: (1 + 1.2 * Math.exp(-Math.max(0, since) * 24)) * (1 + pct("flicker") * (hash(seedOf(p), frameOf(p), 6) - 0.7)) };
+        gain: (1 + 1.2 * Math.exp(-Math.max(0, since) * 24)) * lampOf(pct("flicker"), hash(seedOf(p), frameOf(p), 6)) };
     }
     case "hyper-holy-glow":
       return { amount, level: pct("level"), size: pct("size"), rays: pct("rays"), cx: pct("centerX"), cy: pct("centerY") };
@@ -239,7 +244,7 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
       return { whites: p.whites === false ? 0 : 1, gain: 1 + (dark + (bright - dark) * at - 1) * amount };
     }
     case "hyper-outline":
-      return { amount, width: n(p, "width"), glow: n(p, "glow"), level: pct("level"), keep: pct("keep"), fill: pct("fill"), ...colorOf(p, "tint", "c") };
+      return { amount, width: n(p, "width"), glow: n(p, "glow"), level: pct("level"), keep: pct("keep"), fill: pct("fill"), rings: pct("rings"), ...colorOf(p, "tint", "c") };
     case "spot-hide":
       return { amount, cx: pct("centerX"), cy: pct("centerY"), hw: pct("width") / 2, hh: pct("height") / 2, box: p.shape === "box" ? 1 : 0, edge: pct("edge") * 0.5 + 0.004,
         style: p.style === "solid" ? 2 : p.style === "pixels" ? 1 : 0, size: pct("size"), ...colorOf(p, "tint", "c") };
@@ -285,11 +290,14 @@ const blend = (a: readonly number[], b: readonly number[], t: number): Pixel => 
 
 const softLuma = (fetch: Fetch, x: number, y: number, r: number) =>
   r <= 0 ? luma(fetch(x, y)) : (luma(fetch(x, y)) * 2 + luma(fetch(x + r, y)) + luma(fetch(x - r, y)) + luma(fetch(x, y + r)) + luma(fetch(x, y - r))) / 6;
+/** The same over a cross turned by (a, b): many crosses standing alike would leave a grid in a wide blur. */
+const turnedLuma = (fetch: Fetch, x: number, y: number, a: number, b: number) =>
+  a === 0 && b === 0 ? luma(fetch(x, y)) : (luma(fetch(x, y)) * 2 + luma(fetch(x + a, y + b)) + luma(fetch(x - a, y - b)) + luma(fetch(x - b, y + a)) + luma(fetch(x + b, y - a))) / 6;
 /** Brightness of a soft disc around a point, plus its lean to each side: a blur and a slope for the price of one. */
 const disc = (fetch: Fetch, x: number, y: number, r: number, turn = 0, soft = 0): [number, number, number, number] => {
   let sum = 0, gx = 0, gy = 0, sq = 0;
   for (let i = 0; i < 32; i++) {
-    const at = Math.sqrt((i + 0.5) / 32), t = i * GOLDEN + turn, cx = Math.cos(t) * at, cy = Math.sin(t) * at, l = softLuma(fetch, x + cx * r, y + cy * r, soft);
+    const at = Math.sqrt((i + 0.5) / 32), t = i * GOLDEN + turn, cx = Math.cos(t) * at, cy = Math.sin(t) * at, l = turnedLuma(fetch, x + cx * r, y + cy * r, Math.cos(t) * soft, Math.sin(t) * soft);
     sum += l; gx += l * cx; gy += l * cy; sq += l * l;
   }
   sum /= 32;
@@ -468,10 +476,17 @@ const SHADE: Record<HyperEffectType, Shade> = {
     }
     // Mostly wide soft bands; thin lines only here and there.
     const some = smooth(0.55, 0.75, noise(lx * 0.7 + 30, ly * 0.7 + 30, u.seed + 3)), fine = noise(lx * 14, ly * 14, u.seed + 1);
-    const side = noise(lx, ly, u.seed + 2) * 0.7 + noise(lx * 3, ly * 3, u.seed + 4) * 0.3 + (fine - 0.5) * some;
+    const side = noise(lx, ly, u.seed + 2) * 0.7 + noise(lx * 3, ly * 3, u.seed + 4) * 0.3 + (fine - 0.5) * some * (1 - u.soft);
     let o = fetch(cx + qx * h, cy + qy * h).slice(0, 3);
-    const wide = beyond * (1 - some * 0.8) * 0.018 * u.streaks;
-    if (wide > 0) {
+    const wide = beyond * (1 - some * 0.8) * 0.018 * u.streaks, blurred = u.soft * 0.075 * mix(0.25, 1, beyond);
+    if (blurred > 0) {
+      // The picture is softened before it is pulled, so it gives broad bands instead of many thin lines.
+      o = [0, 0, 0];
+      for (let i = 0; i < 24; i++) {
+        const at = Math.sqrt((i + 0.5) / 24) * blurred * h, t = i * GOLDEN, one = softPx(fetch, cx + qx * h + Math.cos(t) * at, cy + qy * h + Math.sin(t) * at, blurred * h * 0.2);
+        for (let j = 0; j < 3; j++) o[j] += one[j] / 24;
+      }
+    } else if (wide > 0) {
       o = o.map((v) => v * 0.25);
       [0.18, 0.125, 0.07].forEach((k, i) => {
         const d = ((wide * (i + 1)) / 3) * 1.6, one = fetch(cx + (qx + ax * d) * h, cy + (qy + ay * d) * h), two = fetch(cx + (qx - ax * d) * h, cy + (qy - ay * d) * h);
@@ -485,7 +500,7 @@ const SHADE: Record<HyperEffectType, Shade> = {
   },
   "hyper-relief": (x, y, own, fetch, w, h, u) => {
     const [l, gx, gy] = disc(fetch, x, y, h * u.smooth + 0.5, 0, h * u.smooth * 0.17 + 0.5), slope = (gx * 0.6 + gy * 0.8) * u.depth * 0.16;
-    let v = 0.3 + 0.4 * l - (slope * 0.8) / (1 + Math.abs(slope) * 9) + clamp(softLuma(fetch, x, y, h * 0.002) - l, -0.09, 0.09) * 0.7;
+    let v = 0.3 + 0.4 * l - (slope * 0.8) / (1 + Math.abs(slope) * 9) + clamp((u.smooth > 0.06 ? disc(fetch, x, y, h * u.smooth * 0.22, 0, h * u.smooth * 0.05)[0] : softLuma(fetch, x, y, h * 0.002)) - l, -0.09, 0.09) * 0.7;
     if (u.edge > 0) {
       // Black only where the picture is dark over a large area, sooner toward the edges of the frame, with a finely torn rim.
       const rim = smooth(0.35, 1.05, Math.max(Math.abs((x + 0.5) / w - 0.5) * 2, Math.abs((y + 0.5) / h - 0.5) * 1.6)), big = disc(fetch, x, y, h * 0.11, 0.7)[0];
@@ -528,7 +543,18 @@ const SHADE: Record<HyperEffectType, Shade> = {
         const hairline = Math.max(1, h / 540);
         for (let i = 0; i < 8 && i < u.clusters; i++) {
           const k = u.seed + 400 + i * 13, tall = Math.max(1, Math.round((h / 540) * (1 + 3 * hash(k, u.step, 91)))), high = h * mix(0.03, 0.16, hash(k, u.step, 92));
-          const oy = y - hash(k, u.step, 93) * h, ox = x - hash(k, u.step, 94) * w, reach = w * mix(0.12, 0.5, u.length) * mix(0.5, 1.3, hash(k, u.step, 95));
+          let px = hash(k, u.step, 94), py = hash(k, u.step, 93);
+          if (u.near > 0) {
+            // Of a few places around the center, the one with the hardest edge in the picture: that is mostly the outline.
+            let best = -1, bx = 0, by = 0;
+            for (let j = 0; j < 7; j++) {
+              const tx = clamp(u.cx + (hash(k + j * 97, u.step, 101) - 0.5) * 0.7, 0, 1), ty = clamp(u.cy + (hash(k + j * 97, u.step, 102) - 0.5) * 0.9, 0, 1), r = h * 0.03;
+              const hard = Math.abs(luma(fetch(tx * w + r, ty * h)) - luma(fetch(tx * w - r, ty * h))) + Math.abs(luma(fetch(tx * w, ty * h + r)) - luma(fetch(tx * w, ty * h - r)));
+              if (hard > best) { best = hard; bx = tx; by = ty; }
+            }
+            px = mix(px, bx, u.near); py = mix(py, by, u.near);
+          }
+          const oy = y - py * h, ox = x - px * w, reach = w * (0.03 + 0.53 * u.length) * mix(0.5, 1.3, hash(k, u.step, 95));
           if (Math.abs(oy) < high) {
             const row = Math.floor(oy / tall), id = k * 7 + row, from = (hash(id, u.step, 83) * 2 - 1) * reach, long = reach * mix(0.15, 1, hash(id, u.step, 84));
             if (hash(id, u.step, 81) < 0.95 * (1 - Math.abs(oy) / high) + 0.1 && ox > from - long && ox < from + long && hash(id, Math.floor(ox / (w * 0.05)), 85) > 0.12) {
@@ -575,9 +601,9 @@ const SHADE: Record<HyperEffectType, Shade> = {
     const warm: Pixel = [1, 0.7, 0.38];
     return [0, 1, 2].map((k) => {
       const tint = mix(1, warm[k], Math.min(1, u.warmth * 1.5)), flat = mix(c[k], l, Math.min(1, u.warmth * 1.2));
-      // Deeper darks the warmer it is; the bright start is rolled off, so the picture never burns away.
-      const pic = 1 - Math.exp(-Math.max(0, mix(flat, (flat - 0.4) * 1.6 + 0.36, Math.min(1, u.warmth))) * tint * u.gain * 1.7);
-      const v = (pic * (1 - spot * 0.85) + 0.05 * tint) * lit + wall * tint;
+      // Dark pictures stay dark: the contrast is always there, and more of it the warmer it is.
+      const pic = 1 - Math.exp(-Math.max(0, mix(flat, (flat - 0.4) * 1.45 + 0.4, mix(0.5, 1, Math.min(1, u.warmth)))) * tint * u.gain * 1.7);
+      const v = (pic * (1 - spot * 0.85) + 0.03 * Math.min(1.5, u.gain) * tint) * lit + wall * tint;
       return mix(own[k], clamp(v, 0, 1), u.amount);
     }) as Pixel;
   },
@@ -604,7 +630,7 @@ const SHADE: Record<HyperEffectType, Shade> = {
     const gain = mix(u.gain, 1, u.gain < 1 ? u.whites * smooth(0.72, 0.92, luma(own)) : 0);
     return [clamp(own[0] * gain, 0, 1), clamp(own[1] * gain, 0, 1), clamp(own[2] * gain, 0, 1)];
   },
-  "hyper-outline": (x, y, own, fetch, _w, _h, u) => {
+  "hyper-outline": (x, y, own, fetch, w, h, u) => {
     const line = smooth(u.level * 0.6, u.level, disc(fetch, x, y, u.width)[3] * 2);
     let halo = 0;
     if (u.glow > 0) {
@@ -619,6 +645,13 @@ const SHADE: Record<HyperEffectType, Shade> = {
     }
     const l = softLuma(fetch, x, y, 1), white = Math.max(line, Math.min(1, u.fill * 2) * smooth(0.55, 0.72, l)), body = smooth(0.2, 0.55, l) * 0.9;
     const c = [u.c0, u.c1, u.c2].map((v, i) => clamp(mix(mix(own[i] * u.keep, v * body, Math.min(1, u.fill * 1.5)) + v * halo, 1, white), 0, 1));
+    if (u.rings > 0) {
+      // Fine lines that follow the soft shape of the figure and spread from it, like light waves crossing.
+      const [big] = disc(fetch, x, y, h * 0.13, 0.7), away = Math.hypot(x - w * 0.5, (y - h * 0.5) * 1.15) / h;
+      const wave = Math.cos((away * 52 + big * 15) * TAU) * 0.6 + Math.cos((away * 41 - big * 22) * TAU) * 0.4;
+      const ring = smooth(0.05, 0.75, wave) * u.rings * (1 - white) * mix(1, 0.35, smooth(0.35, 1, away)), kind = smooth(0.35, 0.65, noise(x / (h * 0.28), y / (h * 0.28), 77));
+      [mix(1, 0.52, kind), mix(0.03, 0.08, kind), mix(0.14, 1, kind)].forEach((v, i) => { c[i] = clamp(c[i] + v * ring, 0, 1); });
+    }
     return blend(own, c, u.amount);
   },
   "hyper-cutout": (_x, _y, own) => [own[0], own[1], own[2]],

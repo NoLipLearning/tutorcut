@@ -2,7 +2,7 @@
 /**
  * Builds a video in the real app from a JSON file, without clicking, and exports it through the app's own Export button.
  *
- *   node scripts/build-video.mjs video.json out.mp4 [--frames dir]   # starts its own app server when needed
+ *   node scripts/build-video.mjs video.json out.mp4 [--frames dir] [--minutes 60]   # starts its own app server when needed
  *
  * Environment: TUTORCUT_URL (an app already running with VITE_OPENREEL_E2E=1), TUTORCUT_CHROME (browser to use).
  * The file format is in docs/build-video.md.
@@ -14,8 +14,9 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 const [specPath, outPath, ...flags] = process.argv.slice(2);
-if (!specPath || !outPath) { console.error("Usage: node scripts/build-video.mjs video.json out.mp4 [--frames dir]"); process.exit(2); }
-const framesDir = flags[0] === "--frames" ? flags[1] : null;
+if (!specPath || !outPath) { console.error("Usage: node scripts/build-video.mjs video.json out.mp4 [--frames dir] [--minutes 60]"); process.exit(2); }
+const flag = (name) => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : null);
+const framesDir = flag("--frames"), limit = (Number(flag("--minutes")) || 60) * 60_000;
 const spec = JSON.parse(readFileSync(specPath, "utf8"));
 const fps = spec.fps ?? 30, width = spec.width ?? 1920, height = spec.height ?? 1080;
 const folder = dirname(resolve(specPath));
@@ -30,7 +31,7 @@ spec.clips = (spec.clips ?? []).flatMap(({ media, every, transition, ...clip }) 
 });
 // A setting this script does not know would be ignored in silence, so it is reported.
 const unknown = [], look = (what, value, known) => { for (const key of Object.keys(value ?? {})) if (!known.includes(key)) unknown.push(`${what}: "${key}" is not something this script knows`); };
-const CLIP = ["at", "for", "from", "track", "transform", "blend", "effects", "keys", "transition"], SCENE = ["scene", "cast", "pictures", "words", "color", "seed", "every", "light", "blur", "shake", "stage"];
+const CLIP = ["at", "for", "from", "track", "transform", "blend", "effects", "keys", "transition"], SCENE = ["scene", "cast", "pictures", "words", "color", "seed", "every", "light", "blur", "shake", "letters", "lines", "stage", "add"];
 look("the file", spec, ["fps", "width", "height", "unit", "media", "tracks", "clips", "texts", "over", "sounds", "frames", "keepProject"]);
 spec.clips.forEach((clip, i) => look(`clip ${i + 1}`, clip, clip.scene ? [...CLIP, ...SCENE] : [...CLIP, "media"]));
 spec.texts?.forEach((text, i) => look(`text ${i + 1}`, text, ["text", "at", "for", "track", "style", "transform", "animation", "effects", "keys"]));
@@ -59,7 +60,7 @@ const browser = await chromium.launch({
     ? ["--no-sandbox", "--enable-unsafe-webgpu", "--use-angle=swiftshader", "--enable-features=Vulkan", "--use-vulkan=swiftshader", "--enable-unsafe-swiftshader", "--disable-accelerated-2d-canvas"]
     : ["--enable-unsafe-webgpu"],
 });
-let failed = false;
+let failed = false, stop = null;
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 860 } });
   page.on("pageerror", (error) => console.warn("page error:", error.message.slice(0, 300)));
@@ -77,7 +78,14 @@ try {
     await page.waitForFunction((count) => window.__openreelE2E.project.getState().project.mediaLibrary.items.filter((i) => i.metadata && !i.isPending).length === count, names.length, { timeout: 300_000 });
   }
 
-  const made = await page.evaluate(async ({ spec, fps, fileNames }) => {
+  // From here on the page holds the whole project: if it loads again (its code changed, it ran out of memory), the project is gone and waiting is pointless.
+  const lost = new Promise((_, no) => {
+    stop = setTimeout(() => no(new Error(`not finished after ${limit / 60_000} minutes; give it more with --minutes`)), limit);
+    page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) no(new Error("the app was loaded again in the middle and lost the project; do not change its files while this runs")); });
+    page.on("crash", () => no(new Error("the browser page crashed")));
+  });
+  lost.catch(() => undefined);
+  const made = await Promise.race([lost, page.evaluate(async ({ spec, fps, fileNames }) => {
     const state = () => window.__openreelE2E.project.getState();
     const seconds = (value) => (spec.unit === "seconds" ? value : value / fps);
     const problems = [];
@@ -118,10 +126,13 @@ try {
       const track = clip.track ?? "main", start = seconds(clip.at), duration = seconds(clip.for), inPoint = seconds(clip.from ?? 0);
       let clipId = crypto.randomUUID();
       if (clip.scene) {
-        const { scene, cast = [], pictures = [], words, color, seed = index + 1, every, light, blur, shake, stage } = clip;
+        const { scene, cast = [], pictures = [], words, color, seed = index + 1, every, light, blur, shake, letters, lines, stage, add } = clip;
         for (const name of [...cast, ...pictures]) if (!mediaNamed(name)) problems.push(`${label}: no such media "${name}"`);
         const ids = (list) => list.flatMap((name) => mediaNamed(name)?.id ?? []);
-        const made = await window.__openreelE2E.scenes.add({ preset: scene, cast: ids(cast), pictures: ids(pictures), words, color, seed, every, light, blur, shake, stage, duration, startTime: start, trackId: tracks[track] });
+        // Things and lights written out by hand name their pictures like everything else in the file.
+        const named = (list) => list?.map((one) => (one.assets ? { ...one, assets: one.assets.map((name) => mediaNamed(name)?.id ?? name) } : one));
+        const parts = stage && { ...stage, ...(stage.items ? { items: named(stage.items) } : {}), ...(stage.lights ? { lights: named(stage.lights) } : {}) };
+        const made = await window.__openreelE2E.scenes.add({ preset: scene, cast: ids(cast), pictures: ids(pictures), words, color, seed, every, light, blur, shake, letters, lines, stage: parts, add: named(add), duration, startTime: start, trackId: tracks[track] });
         if (!made.ok) { problems.push(`${label}: ${made.message}`); continue; }
         clipId = made.clipId;
       } else {
@@ -169,7 +180,7 @@ try {
       check(`sound ${index + 1}`, await state().executeAction({ id: crypto.randomUUID(), timestamp: Date.now(), type: "clip/add", params: { trackId, mediaId: item.id, startTime: seconds(sound.at), duration, inPoint, outPoint: inPoint + duration, volume: sound.volume ?? 1, clipId: crypto.randomUUID() } }));
     }
     return { problems, duration: state().project.timeline.duration };
-  }, { spec, fps, fileNames: Object.fromEntries(Object.entries(files).map(([name, path]) => [name, basename(path)])) });
+  }, { spec, fps, fileNames: Object.fromEntries(Object.entries(files).map(([name, path]) => [name, basename(path)])) })]);
   made.problems.unshift(...unknown);
   for (const problem of made.problems) console.error("NOT DONE:", problem);
   if (made.problems.length) failed = true;
@@ -187,12 +198,13 @@ try {
   await page.evaluate(() => window.__openreelE2E.timeline.getState().seekTo(0));
   await page.getByRole("button", { name: "Export", exact: true }).first().click();
   await page.waitForTimeout(1500);
-  const download = page.waitForEvent("download", { timeout: 3_600_000 });
+  const download = page.waitForEvent("download", { timeout: limit });
   download.catch(() => undefined);
   await page.getByRole("button", { name: "Export Video" }).last().click();
   const file = await Promise.race([
+    lost,
     download,
-    page.locator('[role="alert"]').filter({ hasText: /export/i }).first().waitFor({ timeout: 3_600_000 }).then(async () => { throw new Error(`export failed: ${await page.locator('[role="alert"]').first().innerText()}`); }),
+    page.locator('[role="alert"]').filter({ hasText: /export/i }).first().waitFor({ timeout: limit }).then(async () => { throw new Error(`export failed: ${await page.locator('[role="alert"]').first().innerText()}`); }),
   ]);
   await file.saveAs(resolve(outPath));
   if (spec.keepProject) writeFileSync(`${resolve(outPath)}.project.json`, JSON.stringify(await page.evaluate(() => window.__openreelE2E.project.getState().project), null, 1));
@@ -201,6 +213,7 @@ try {
   failed = true;
   console.error(error.message ?? error);
 } finally {
+  clearTimeout(stop);
   await browser.close();
   server?.kill();
 }

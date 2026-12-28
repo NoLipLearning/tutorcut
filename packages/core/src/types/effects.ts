@@ -628,6 +628,7 @@ export const TRANSITION_TYPES = [
   "morphCut",
   "stripWhip",
   "lightBurst",
+  "tornSmear",
 ] as const;
 export type TransitionType = (typeof TRANSITION_TYPES)[number];
 
@@ -766,6 +767,13 @@ export interface TransitionParams {
     direction: "left" | "right" | "up" | "down";
     blur: number;
     overshoot: number;
+  };
+  tornSmear: {
+    duration: number;
+    direction: "left" | "right" | "up" | "down";
+    length: number;
+    patch: number;
+    tear: number;
   };
   lightBurst: {
     duration: number;
