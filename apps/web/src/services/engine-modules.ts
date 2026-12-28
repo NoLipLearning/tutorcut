@@ -59,6 +59,7 @@ export {
   getDefaultEffectParams,
   isProEffectType,
   isLabEffectType,
+  scaleEffectPixels,
   withBurnInText,
   BURN_IN_SAMPLE_SOURCE,
   PRO_EFFECT_DEFAULTS,
