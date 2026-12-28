@@ -7414,5 +7414,7 @@
   "Audio Only (M4A)": "Pouze audio (M4A)",
   "Small file · plays everywhere · 192 kbps": "Malý soubor · přehraje se všude · 192 kb/s",
   "Small file · clearer than MP3 · 192 kbps AAC": "Malý soubor · čistší než MP3 · 192 kb/s AAC",
-  "There is not enough free space to save this file. Free some space, or export a smaller file.": "Na uložení tohoto souboru není dost volného místa. Uvolněte místo nebo exportujte menší soubor."
+  "There is not enough free space to save this file. Free some space, or export a smaller file.": "Na uložení tohoto souboru není dost volného místa. Uvolněte místo nebo exportujte menší soubor.",
+  "Some media was not saved with the project": "Některá média se s projektem neuložila",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Do složky Media vedle projektu se nepodařilo zapsat: {names}. Zkontrolujte, zda je na disku místo."
 }

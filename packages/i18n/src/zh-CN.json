@@ -7414,5 +7414,7 @@
   "Audio Only (M4A)": "仅音频（M4A）",
   "Small file · plays everywhere · 192 kbps": "文件小 · 随处可播放 · 192 kbps",
   "Small file · clearer than MP3 · 192 kbps AAC": "文件小 · 比 MP3 更清晰 · 192 kbps AAC",
-  "There is not enough free space to save this file. Free some space, or export a smaller file.": "可用空间不足，无法保存此文件。请释放一些空间，或导出更小的文件。"
+  "There is not enough free space to save this file. Free some space, or export a smaller file.": "可用空间不足，无法保存此文件。请释放一些空间，或导出更小的文件。",
+  "Some media was not saved with the project": "部分媒体未随项目保存",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "无法将 {names} 写入项目旁边的 Media 文件夹。请检查磁盘是否有足够空间。"
 }

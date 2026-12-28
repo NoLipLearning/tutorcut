@@ -7414,5 +7414,7 @@
   "Audio Only (M4A)": "Sadece Ses (M4A)",
   "Small file · plays everywhere · 192 kbps": "Küçük dosya · her yerde çalar · 192 kbps",
   "Small file · clearer than MP3 · 192 kbps AAC": "Küçük dosya · MP3'ten daha net · 192 kbps AAC",
-  "There is not enough free space to save this file. Free some space, or export a smaller file.": "Bu dosyayı kaydetmek için yeterli boş alan yok. Yer açın veya daha küçük bir dosya dışa aktarın."
+  "There is not enough free space to save this file. Free some space, or export a smaller file.": "Bu dosyayı kaydetmek için yeterli boş alan yok. Yer açın veya daha küçük bir dosya dışa aktarın.",
+  "Some media was not saved with the project": "Bazı medyalar projeyle birlikte kaydedilmedi",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "{names}, projenin yanındaki Media klasörüne yazılamadı. Diskte yer olduğunu kontrol edin."
 }
