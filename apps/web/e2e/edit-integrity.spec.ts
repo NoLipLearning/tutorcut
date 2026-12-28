@@ -258,36 +258,32 @@ test.describe("Sync Lock holes: silence cut, Remove Gaps, Normalize loudness", (
   async function analyzeAndCut(page: Page, musicClipId: string) {
     await clickClip(page, musicClipId);
     await page.getByRole("tab", { name: "Audio" }).first().click();
-    const analyze = page.getByRole("button", { name: "Analyze", exact: true });
     // The sections stay open between clips; open whichever is still collapsed.
     for (const name of ["Expand Advanced audio tools section", "Expand Auto Cut Silence section"]) {
       const header = page.getByRole("button", { name });
       if (await header.isVisible().catch(() => false)) await header.click();
     }
-    const cut = page.getByRole("button", { name: /^Cut \d+$/ });
-    // A blocked cut keeps its analysis; a fresh clip needs one.
-    if (!(await cut.isVisible().catch(() => false))) {
-      await expect(analyze).toBeVisible();
-      await analyze.click();
-    }
+    const cut = page.getByRole("button", { name: "Make the cuts" });
+    await page.getByRole("button", { name: "Find silences", exact: true }).click();
     await expect(cut).toBeVisible({ timeout: 30_000 });
     await cut.click();
   }
 
-  test("Auto-Cut Silence is blocked by a sync-locked track with content, then ripples a clear one as one undo step", async ({ page }) => {
+  test("cutting silences cuts sync-locked tracks along, leaves an unlocked one alone, and is one undo step", async ({ page }) => {
     const before = await silenceLayout(page);
     expect(spans(before, "Music")).toEqual([[0, 6]]);
     expect(spans(before, "Dialogue")).toEqual([[10, 4]]);
     const music = clipsOf(before, "Music")[0];
 
-    // Main holds picture over the silence (2s-4s): the cut is blocked and names it.
+    // Main holds picture over the silence (2s-4s): it is cut at the same places, so picture and sound stay together.
     await analyzeAndCut(page, music.id);
-    await expect(page.getByText(/Sync Lock blocked this edit: "Main"/).first()).toBeVisible();
-    const blocked = await readState(page);
-    expect(spans(blocked, "Music")).toEqual([[0, 6]]);
-    expect(spans(blocked, "Main")).toEqual(spans(before, "Main"));
-    expect(spans(blocked, "Dialogue")).toEqual([[10, 4]]);
-    expect(blocked.historyLength).toBe(before.historyLength);
+    await expect.poll(async () => clipsOf(await readState(page), "Music").length).toBe(2);
+    const together = await readState(page);
+    expect(spans(together, "Main")).toEqual(spans(together, "Music"));
+    expect(together.historyLength).toBe(before.historyLength + 1);
+    await undo(page);
+    const back = await readState(page);
+    for (const name of ["Music", "Main", "Dialogue"]) expect(spans(back, name)).toEqual(spans(before, name));
 
     // Sync Lock off on Main: the cut goes through, Main stays, Dialogue (clear) follows.
     await syncButton(page, "Main").click();
