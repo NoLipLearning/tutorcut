@@ -89,7 +89,7 @@ export const SequencesSection: React.FC<{ data: ProjectPanelData; trailing?: Rea
     [storedSequences, activeSequenceId, openSequenceIds, timeline, settings, compounds],
   );
   const rows = useMemo(() => {
-    const all = project.sequences ?? [];
+    const all = (project.sequences ?? []).filter((sequence) => !sequence.compositionId);
     const needle = query.trim().toLowerCase();
     return all.filter((sequence) => {
       const home = sequence.binId && bins.has(sequence.binId) ? sequence.binId : null;

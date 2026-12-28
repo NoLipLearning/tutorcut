@@ -39,6 +39,7 @@ export * from "./motion-gpu-blend";
 export * from "./motion-gpu-compositor";
 export * from "./motion-gpu-render";
 export * from "./motion-scene3d";
+export * from "./motion-stage";
 // The three.js renderer (MotionThreeRenderer and its environment helpers) is loaded on demand by
 // motion-renderer; re-exporting it from this barrel pulled the whole three chunk into every importer
 // of @openreel/core. Only its three-free parts stay on the barrel.

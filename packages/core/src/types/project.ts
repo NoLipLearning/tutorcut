@@ -107,6 +107,8 @@ export interface Sequence {
   readonly binId?: string;
   /** For a nest created from timeline clips: inner track id to the parent track it came from (used by Flatten). */
   readonly sourceTrackIds?: Readonly<Record<string, string>>;
+  /** A 3D or motion scene in the timeline: it draws this motion composition, and its own timeline stays empty. */
+  readonly compositionId?: string;
   readonly createdAt: number;
   readonly modifiedAt: number;
 }

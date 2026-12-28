@@ -49,6 +49,7 @@ import type {
 import {
   ActionHistory,
   ensureSequences,
+  dropUnusedScenes,
   getTrackItems,
   createTimelinePlacementPlanner,
   syncActiveSequence,
@@ -1954,7 +1955,7 @@ export const useProjectStore = create<ProjectState>()(
         } = engines;
         // Projects that already use (or predate) sequences are migrated/repaired here;
         // a plain single-timeline project stays untouched until its first sequence edit.
-        const sequenced = incomingProject.sequences || incomingProject.compoundClips?.length ? ensureSequences(incomingProject) : incomingProject;
+        const sequenced = incomingProject.sequences || incomingProject.compoundClips?.length ? dropUnusedScenes(ensureSequences(incomingProject)) : incomingProject;
         const motionNormalized = normalizeProjectAudioRacks(normalizeProjectIrisAnimations(normalizeProjectMotionFields(sequenced)));
         const project: Project = {
           ...motionNormalized,

@@ -1,3 +1,4 @@
+import type { MotionStage } from "./motion-stage";
 import type {
   Keyframe,
   Marker,
@@ -961,6 +962,8 @@ export interface MotionScene3DLayer extends MotionLayerBase {
   readonly camera?: MotionScene3DCamera;
   /** Optional enclosing room (scene mode). */
   readonly room?: MotionScene3DRoom;
+  /** A lit stage of cut-outs, pictures and words. When present it is drawn instead of the objects. */
+  readonly stage?: MotionStage;
 }
 
 export type MotionLayer =

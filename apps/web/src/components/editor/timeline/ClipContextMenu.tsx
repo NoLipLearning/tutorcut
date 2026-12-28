@@ -278,6 +278,7 @@ export function ClipContextMenu({
       keyboardShortcuts.runCommand(id);
     };
     const nested = getCompoundClipId(clip) !== null;
+    const scene = getCompoundClipId(clip)?.startsWith("scene") ?? false;
     return (
       <ContextMenuContent className="w-[250px]" data-testid="simple-clip-menu"
         onPointerDown={event => event.stopPropagation()} onMouseDown={event => event.stopPropagation()}
@@ -297,8 +298,8 @@ export function ClipContextMenu({
         {(isVideo || isAudio) && <ContextMenuItem disabled={editingDisabled} onSelect={run(command("editing.speedDuration"))}>{t("Clip Speed…")}</ContextMenuItem>}
         <ContextMenuSeparator />
         {item(t("Group"), "editing.group", command("editing.group"), editingDisabled || (selectedCount < 2 && nested))}
-        {nested && <ContextMenuItem data-testid="open-group" onSelect={() => { void openNestClip(clip.id); onClose?.(); }}>{t("Open Group")}</ContextMenuItem>}
-        {item(t("Ungroup"), "editing.ungroup", command("editing.ungroup"), editingDisabled || !(nested || clip.groupId))}
+        {nested && !scene && <ContextMenuItem data-testid="open-group" onSelect={() => { void openNestClip(clip.id); onClose?.(); }}>{t("Open Group")}</ContextMenuItem>}
+        {item(t("Ungroup"), "editing.ungroup", command("editing.ungroup"), editingDisabled || !((nested && !scene) || clip.groupId))}
         <ContextMenuSeparator />
         {item(t("Copy Properties"), "editing.copyProperties", () => copyProperties(clip.id))}
         {item(t("Paste Properties"), "editing.pasteProperties", () => pasteProperties(clip.id), editingDisabled || !copiedProperties)}
@@ -316,7 +317,7 @@ export function ClipContextMenu({
       <ContextMenuItem disabled={editingDisabled} onSelect={() => void handleDuplicate()}><Layers size={14} aria-hidden />{t("Duplicate")}</ContextMenuItem>
       <ContextMenuItem onSelect={handleSelectTrackClips}><ListChecks size={14} aria-hidden />{t("Select All Clips on Track")}</ContextMenuItem>
       <ContextMenuSeparator />
-      {(clip.metadata?.compoundClipId !== undefined || clip.mediaId.startsWith("compound:")) && (
+      {!getCompoundClipId(clip)?.startsWith("scene") && (clip.metadata?.compoundClipId !== undefined || clip.mediaId.startsWith("compound:")) && (
         <ContextMenuItem data-testid="open-nested-sequence" onSelect={() => { void openNestClip(clip.id); onClose?.(); }}><Layers size={14} aria-hidden />{t("Open Nested Sequence")}</ContextMenuItem>
       )}
       {typeof clip.metadata?.[LINKED_BAKE_CLIP_KEY] === "string" && (

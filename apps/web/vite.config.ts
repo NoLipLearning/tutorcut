@@ -141,11 +141,14 @@ export default defineConfig({
           // Desktop: the two three.js renderers are lazy (dynamic imports, used only by a 3D layer or text), but
           // experimentalMinChunkSize folded them into the shared engine chunk, which then statically imported
           // the 960 KB three chunk: ~18 ms of compile on every editor open for code a 2D project never runs.
-          if (isDesktop && /\/(?:packages\/core\/src\/(?:motion\/motion|video\/overlay)-three-renderer|apps\/web\/src\/components\/editor\/preview\/threejs-layer-renderer)\.ts$/.test(id)) return "three-renderers";
+          if (isDesktop && /\/(?:packages\/core\/src\/(?:motion\/motion-three-renderer|motion\/motion-stage-renderer|video\/overlay-three-renderer)|apps\/web\/src\/components\/editor\/preview\/threejs-layer-renderer)\.ts$/.test(id)) return "three-renderers";
           // The built-in effects are drawn only by the lazy engines. A chunk of their own keeps them out of the
           // timeline helpers, which the start screen loads.
           if (/\/packages\/core\/src\/video\/(?:pro-effects|pro-effects-extra|hyper-effects)\.ts$/.test(id)) return "effects";
           if (id.endsWith("/packages/core/src/video/effect-pixel-scale.ts")) return "effect-pixels";
+          // Shared by the scene cards, the inspector and the lazy scene renderer: without a chunk of its own it is
+          // placed with that renderer, and the start screen loads three.js for it.
+          if (isDesktop && id.endsWith("/packages/core/src/motion/motion-stage.ts")) return "motion-stage";
           // Keep shared geometry and mask math together. The 2D engines need
           // these helpers without pulling in the three.js renderers.
           if (isDesktop && /\/packages\/core\/src\/(?:graphics\/shape-path|motion\/motion-object-sampling|motion\/motion-render-quality|video\/clip-iris|video\/object-mask\/raster-ops)\.ts$/.test(id)) return "render-geometry";

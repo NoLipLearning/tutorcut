@@ -23,10 +23,19 @@ const files = Object.fromEntries(Object.entries(spec.media ?? {}).map(([name, pa
 for (const [name, path] of Object.entries(files)) if (!existsSync(path)) { console.error(`media "${name}" not found: ${path}`); process.exit(2); }
 // A clip with several media steps through them: one clip each, "every" frames long.
 spec.clips = (spec.clips ?? []).flatMap(({ media, every, transition, ...clip }) => {
+  if (clip.scene) return [{ ...clip, ...(media !== undefined ? { media } : {}), ...(every !== undefined ? { every } : {}), ...(transition ? { transition } : {}) }];
   if (!Array.isArray(media)) return [{ media, ...clip, ...(transition ? { transition } : {}) }];
   const step = every ?? (spec.unit === "seconds" ? 2 / fps : 2), count = Math.ceil(clip.for / step - 1e-6);
   return Array.from({ length: count }, (_, i) => ({ ...clip, media: media[i % media.length], at: clip.at + i * step, for: Math.min(step, clip.for - i * step), ...(i === 0 && transition ? { transition } : {}) }));
 });
+// A setting this script does not know would be ignored in silence, so it is reported.
+const unknown = [], look = (what, value, known) => { for (const key of Object.keys(value ?? {})) if (!known.includes(key)) unknown.push(`${what}: "${key}" is not something this script knows`); };
+const CLIP = ["at", "for", "from", "track", "transform", "blend", "effects", "keys", "transition"], SCENE = ["scene", "cast", "pictures", "words", "color", "seed", "every", "light", "blur", "shake", "stage"];
+look("the file", spec, ["fps", "width", "height", "unit", "media", "tracks", "clips", "texts", "over", "sounds", "frames", "keepProject"]);
+spec.clips.forEach((clip, i) => look(`clip ${i + 1}`, clip, clip.scene ? [...CLIP, ...SCENE] : [...CLIP, "media"]));
+spec.texts?.forEach((text, i) => look(`text ${i + 1}`, text, ["text", "at", "for", "track", "style", "transform", "animation", "effects", "keys"]));
+spec.over?.forEach((over, i) => look(`over ${i + 1}`, over, ["at", "for", "track", "effects", "keys", "opacity", "blend"]));
+spec.sounds?.forEach((sound, i) => look(`sound ${i + 1}`, sound, ["media", "at", "for", "from", "track", "volume"]));
 const names = Object.values(files).map((path) => basename(path));
 if (new Set(names).size !== names.length) { console.error("two media files share a file name; rename one"); process.exit(2); }
 
@@ -105,11 +114,22 @@ try {
     }));
     const last = {};
     for (const [index, clip] of (spec.clips ?? []).entries()) {
-      const label = `clip ${index + 1} (${clip.media})`, item = state().project.mediaLibrary.items.find((i) => i.name === fileNames[clip.media]);
-      if (!item) { problems.push(`${label}: no such media`); continue; }
-      const track = clip.track ?? "main", clipId = crypto.randomUUID(), start = seconds(clip.at), duration = seconds(clip.for), inPoint = seconds(clip.from ?? 0);
-      const result = check(label, await state().executeAction({ id: crypto.randomUUID(), timestamp: Date.now(), type: "clip/add", params: { trackId: tracks[track], mediaId: item.id, startTime: start, duration, inPoint, outPoint: inPoint + duration, clipId } }));
-      if (result.success === false) continue;
+      const label = `clip ${index + 1} (${clip.scene ?? clip.media})`, mediaNamed = (name) => state().project.mediaLibrary.items.find((i) => i.name === fileNames[name]);
+      const track = clip.track ?? "main", start = seconds(clip.at), duration = seconds(clip.for), inPoint = seconds(clip.from ?? 0);
+      let clipId = crypto.randomUUID();
+      if (clip.scene) {
+        const { scene, cast = [], pictures = [], words, color, seed = index + 1, every, light, blur, shake, stage } = clip;
+        for (const name of [...cast, ...pictures]) if (!mediaNamed(name)) problems.push(`${label}: no such media "${name}"`);
+        const ids = (list) => list.flatMap((name) => mediaNamed(name)?.id ?? []);
+        const made = await window.__openreelE2E.scenes.add({ preset: scene, cast: ids(cast), pictures: ids(pictures), words, color, seed, every, light, blur, shake, stage, duration, startTime: start, trackId: tracks[track] });
+        if (!made.ok) { problems.push(`${label}: ${made.message}`); continue; }
+        clipId = made.clipId;
+      } else {
+        const item = mediaNamed(clip.media);
+        if (!item) { problems.push(`${label}: no such media`); continue; }
+        const result = check(label, await state().executeAction({ id: crypto.randomUUID(), timestamp: Date.now(), type: "clip/add", params: { trackId: tracks[track], mediaId: item.id, startTime: start, duration, inPoint, outPoint: inPoint + duration, clipId } }));
+        if (result.success === false) continue;
+      }
       if (clip.transform) check(`${label} transform`, await state().updateClipTransform(clipId, clip.transform));
       if (clip.blend) check(`${label} blend`, await state().updateClipBlendMode(clipId, clip.blend));
       const effectIds = await effectsFor(clipId, clip.effects, label);
@@ -133,9 +153,10 @@ try {
     }
     // Effects on everything below: adjustment layers.
     if (spec.over?.length) {
-      const layers = spec.over.map((over) => ({
+      const layers = spec.over.map((over) => ({ ...over, effects: (over.effects ?? []).map((effect) => ({ id: crypto.randomUUID(), ...effect })) })).map((over, n) => ({
+        keyframes: keysFor(over.keys, over.effects.map((effect) => effect.id)).filter((key) => key.property.startsWith("fx:") || !problems.push(`over ${n + 1}: only settings of its effects can have keys, not ${key.property}`)),
         id: crypto.randomUUID(), trackId: tracks[over.track ?? "over everything"], name: "Over everything", startTime: seconds(over.at), duration: seconds(over.for),
-        effects: (over.effects ?? []).map(({ type, ...params }) => ({ id: crypto.randomUUID(), type, enabled: true, params: { ...window.__openreelE2E.core.proEffects.PRO_EFFECT_DEFAULTS[type], ...params } })),
+        effects: over.effects.map(({ id, type, ...params }) => ({ id, type, enabled: true, params: { ...window.__openreelE2E.core.proEffects.PRO_EFFECT_DEFAULTS[type], ...params } })),
         opacity: over.opacity ?? 1, blendMode: over.blend ?? "normal", enabled: true, affectedTracks: "all",
         transform: { position: { x: 0, y: 0 }, scale: { x: 1, y: 1 }, rotation: 0, anchor: { x: 0.5, y: 0.5 }, opacity: 1 },
       }));
@@ -149,6 +170,7 @@ try {
     }
     return { problems, duration: state().project.timeline.duration };
   }, { spec, fps, fileNames: Object.fromEntries(Object.entries(files).map(([name, path]) => [name, basename(path)])) });
+  made.problems.unshift(...unknown);
   for (const problem of made.problems) console.error("NOT DONE:", problem);
   if (made.problems.length) failed = true;
   console.log(`built ${spec.clips?.length ?? 0} clips, ${spec.texts?.length ?? 0} texts, ${made.duration.toFixed(2)} s`);

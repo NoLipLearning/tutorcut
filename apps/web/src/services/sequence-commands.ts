@@ -219,11 +219,16 @@ export async function openNestClip(clipId: string): Promise<SequenceCommandResul
   const clip = project.timeline.tracks.flatMap((track) => track.clips).find((item) => item.id === clipId);
   const id = clip ? getCompoundClipId(clip) : null;
   if (!id || !getSequence(project, id)) return { ok: false, message: "That nested sequence no longer exists." };
+  if (getSequence(project, id)?.compositionId) {
+    // A scene has no timeline to open: its controls are in Properties.
+    useUIStore.getState().select({ type: "clip", id: clipId, trackId: clip!.trackId });
+    return { ok: true, project, sequenceId: id, clipId };
+  }
   return openSequence(id);
 }
 
 /** Sequences as the UI shows them, migrating a plain project on the fly (read-only: nothing is committed). */
 export function readSequences(project: Project) {
   const ready = ensureSequences(project);
-  return { sequences: listSequences(ready), activeId: ready.activeSequenceId as string, openIds: ready.openSequenceIds ?? [] };
+  return { sequences: listSequences(ready).filter((sequence) => !sequence.compositionId), activeId: ready.activeSequenceId as string, openIds: ready.openSequenceIds ?? [] };
 }
