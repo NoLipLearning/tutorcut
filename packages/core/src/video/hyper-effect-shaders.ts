@@ -3,6 +3,7 @@
  * order. Every uniform comes from hyperEffectUniforms. Alpha is left alone, except by the cut-out.
  */
 import { HYPER_EFFECT_SPECS, HYPER_EFFECT_TYPES, hyperEffectUniforms, type HyperEffectType } from "./hyper-effects";
+import { HYPER_LIGHT, HYPER_LIGHT_TYPES, type HyperLightType } from "./hyper-light-effects";
 import { PRELUDE } from "./pro-effect-prelude";
 
 const HELPERS = `
@@ -359,6 +360,8 @@ const BODY: Record<HyperEffectType, string> = {
     c = clamp(c + mix(vec3(1.0, 0.03, 0.14), vec3(0.52, 0.08, 1.0), kind) * ring, 0.0, 1.0);
   }
   return mix(own, c, u_amount);`,
+  "hyper-detail-light": HYPER_LIGHT["hyper-detail-light"].body,
+  "hyper-plaster": HYPER_LIGHT["hyper-plaster"].body,
   "hyper-cutout": `
   return own;`,
   "spot-hide": `${SPOT}
@@ -392,6 +395,7 @@ export const HYPER_UNIFORMS = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) =
 export const HYPER_GLSL = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) => [type, `${PRELUDE}
 ${HELPERS}
 ${HYPER_UNIFORMS[type].map((name) => `uniform float u_${name};`).join("\n")}
+${(HYPER_LIGHT_TYPES as readonly string[]).includes(type) ? HYPER_LIGHT[type as HyperLightType].functions ?? "" : ""}
 vec3 shade(vec2 p, vec3 own, float w, float h) {${BODY[type]}
 }
 void main() {

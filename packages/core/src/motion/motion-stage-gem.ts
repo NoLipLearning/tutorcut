@@ -34,7 +34,7 @@ void main() {
  */
 const STONE = `
 varying vec3 vAt, vNormalW, vLocal; varying vec4 vScreen;
-uniform sampler2D uBehind; uniform vec3 uColor, uEye; uniform mat4 uView; uniform mat3 uTurn; uniform float uClear, uGlints, uLight;
+uniform sampler2D uBehind; uniform vec3 uColor, uEye; uniform mat4 uView; uniform mat3 uTurn; uniform float uClear, uGlints, uLight, uBend, uFire, uSides, uTint, uReflect, uEdge; uniform int uHops;
 const float WIDE = 1.41;
 vec3 lamps(vec3 d) {
   return vec3(3.4) * smoothstep(0.95, 0.985, dot(d, normalize(vec3(0.5, 0.75, 0.45)))) + vec3(2.4, 2.2, 1.7) * smoothstep(0.93, 0.98, dot(d, normalize(vec3(-0.75, 0.35, 0.55))))
@@ -46,19 +46,19 @@ float cone(vec3 o, vec3 d, out vec3 n) {
   float k = WIDE * WIDE, a = d.x * d.x + d.z * d.z - k * d.y * d.y, b = o.x * d.x + o.z * d.z - k * o.y * d.y, c = o.x * o.x + o.z * o.z - k * o.y * o.y;
   float root = sqrt(max(b * b - a * c, 0.0)), one = (-b - root) / a, two = (-b + root) / a, t = one > 0.01 && two > 0.01 ? min(one, two) : max(one, two);
   t = clamp(t, 0.0, 3.0); vec3 at = o + d * t;
-  float low = step(at.y, 0.3), part = 6.2832 / mix(16.0, 8.0, low), turn = (floor(atan(at.z, at.x) / part) + 0.5) * part;
+  float low = step(at.y, 0.3), part = 6.2832 / (uSides * mix(2.0, 1.0, low)), turn = (floor(atan(at.z, at.x) / part) + 0.5) * part;
   n = normalize(vec3(cos(turn), -WIDE * mix(0.86, 1.08, low), sin(turn)));
   return t;
 }
 void main() {
   vec3 n = normalize(vNormalW), eye = normalize(uEye - vAt);
   if (dot(n, eye) < 0.0) n = -n;
-  float edge = 0.04 + 0.7 * pow(1.0 - max(dot(n, eye), 0.0), 5.0);
+  float rim = 1.0 - max(dot(n, eye), 0.0), edge = min(1.0, (0.04 + 0.7 * pow(rim, 5.0)) * uReflect);
   vec2 at = vScreen.xy / vScreen.w * 0.5 + 0.5; vec3 out_ = vec3(0.0); float way = 0.0;
   // Red, green and blue bend a little differently, which gives the fire at the edges of the faces.
   for (int i = 0; i < 3; i++) {
-    vec3 d = uTurn * refract(-eye, n, 0.44 - float(i) * 0.012), o = vLocal, m; way = 0.0;
-    for (int hop = 0; hop < 3; hop++) {
+    vec3 d = uTurn * refract(-eye, n, uBend - float(i) * 0.012 * uFire), o = vLocal, m; way = 0.0;
+    for (int hop = 0; hop < uHops; hop++) {
       float up = d.y > 0.0 ? (0.93 - o.y) / d.y : 9.0, down = cone(o, d, m);
       if (up < down) { if (hop > 0) break; o += d * up; d.y = -d.y; way += up; } else { o += d * down; d = reflect(d, m); way += down; }
     }
@@ -66,20 +66,27 @@ void main() {
     out_[i] = seen[i] * 1.35 + lamps(leaves)[i] * uLight;
   }
   vec3 tint = pow(max(uColor, vec3(0.015)), vec3(0.35 + min(way, 3.0) * 0.4));
-  vec3 straight = scene(at - (mat3(uView) * n).xy * 0.15) * (uColor * 1.3 + 0.05);
+  tint = mix(vec3(1.0), tint, uTint);
+  vec3 straight = scene(at - (mat3(uView) * n).xy * 0.34 * (1.0 - uBend)) * mix(vec3(1.1), uColor * 1.3 + 0.05, uTint);
   vec3 c = mix(out_ * tint * 1.2, straight, uClear * 0.6);
   vec3 off = reflect(-eye, n);
   c = mix(c, scene(at + (mat3(uView) * off).xy * 0.4) * 0.8 + lamps(off) * uLight, edge);
   c += vec3(1.0, 0.98, 0.92) * uGlints * 1.6 * smoothstep(0.988, 0.999, dot(off, normalize(vec3(0.5, 0.75, 0.45))));
+  c += mix(vec3(1.0), uColor, 0.6) * uEdge * 1.5 * pow(rim, 3.0);
   gl_FragColor = vec4(c, 1.0);
 }`;
 
 export function gemMaterial(item: StageItem): THREE.ShaderMaterial {
+  const gem = item.gem!, part = (value: number | undefined, or: number) => ({ value: value ?? or });
   return new THREE.ShaderMaterial({
     vertexShader: GEM, fragmentShader: STONE, side: THREE.FrontSide, toneMapped: false,
-    uniforms: { uBehind: { value: null }, uColor: { value: new THREE.Color(item.color ?? "#1fd08a") }, uEye: { value: new THREE.Vector3() }, uView: { value: new THREE.Matrix4() }, uTurn: { value: new THREE.Matrix3() }, uClear: { value: item.gem!.clear }, uGlints: { value: item.gem!.glints }, uLight: { value: item.strength ?? 1 } },
+    uniforms: { uBehind: { value: null }, uColor: { value: new THREE.Color(item.color ?? "#1fd08a") }, uEye: { value: new THREE.Vector3() }, uView: { value: new THREE.Matrix4() }, uTurn: { value: new THREE.Matrix3() }, uClear: { value: gem.clear }, uGlints: { value: gem.glints }, uBend: { value: 1 / Math.max(1.01, gem.bend ?? GEM_BEND) }, uFire: part(gem.fire, 1), uSides: { value: gemSides(gem.facets) }, uTint: part(gem.tint, 1), uReflect: part(gem.reflect, 1), uEdge: part(gem.edge, 0), uHops: { value: Math.round(Math.max(1, Math.min(4, gem.bounces ?? 3))) }, uLight: { value: item.strength ?? 1 } },
   });
 }
+
+/** How strongly the stone bends light: glass is 1.52, diamond 2.4. */
+export const GEM_BEND = 2.27;
+export const gemSides = (facets = 8) => Math.max(3, Math.min(32, Math.round(facets)));
 
 /** The most sparkles one picture can have. */
 export const SPARKLES = 8;

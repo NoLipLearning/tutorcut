@@ -166,6 +166,8 @@ export interface ProEffectParamSpec {
   readonly keyframable?: boolean;
   /** Angle parameter with this period (degrees): keyframes interpolate along the shorter arc instead of the long way round. */
   readonly wrap?: number;
+  /** Shown only after "Advanced" is opened. */
+  readonly advanced?: boolean;
   /** A clearly non-neutral value `proEffectActingParams` uses for this parameter when the effect's defaults are neutral (tests, the effects sweep). */
   readonly acting?: number | boolean | string;
 }

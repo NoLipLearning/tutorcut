@@ -8,7 +8,38 @@ import type { MotionAsset, MotionComposition } from "./types";
  */
 export type StageVector = readonly [x: number, y: number, z: number];
 /** What a wall or floor is made of. */
-export type StageSurface = "plain" | "plaster" | "brick" | "planks";
+export type StageSurface = "plain" | "plaster" | "concrete" | "brick" | "canvas" | "stone" | "planks";
+/** How that surface looks, where it differs from a plain example of it. From 0 to 1 unless it says otherwise. */
+export interface StageSurfaceLook {
+  /** Size of the pattern; 1 is as it is. */
+  readonly grain?: number;
+  /** How strongly the bumps answer to light, 0 to 2. */
+  readonly catch?: number;
+  readonly fine?: number;
+  readonly bumps?: number;
+  readonly pits?: number;
+  readonly cracks?: number;
+  /** In pixels of a pattern 1280 wide. */
+  readonly crackWidth?: number;
+  /** How much paint has come off. */
+  readonly loss?: number;
+  /** Shadows the bumps throw on each other. */
+  readonly shadows?: number;
+  /** How dark the hollows are. */
+  readonly occlusion?: number;
+  readonly shine?: number;
+  /** Width of the shine; 1 is quite dull. */
+  readonly gloss?: number;
+  /** How much a picture thrown on the wall bends with its bumps. */
+  readonly warp?: number;
+  /** How much high parts move over low ones as the camera passes. */
+  readonly parallax?: number;
+  /** Degrees. */
+  readonly turn?: number;
+  readonly tint?: string;
+  readonly tintMix?: number;
+  readonly seed?: number;
+}
 export type StageEase = "linear" | "smooth" | "in" | "out" | "hold";
 
 /** Where the camera is at a moment of the scene; between two keys it glides with the ease of the second. */
@@ -64,6 +95,7 @@ export interface StageItem {
   readonly surface?: StageSurface;
   /** 0 to 1: how deep the bumps and joints of the surface are. */
   readonly relief?: number;
+  readonly surfaceLook?: StageSurfaceLook;
   /** Makes the item a cut gem in `color`, `height` tall. It turns, bends what is behind it and glints. */
   readonly gem?: StageGem;
 }
@@ -75,6 +107,20 @@ export interface StageGem {
   readonly clear: number;
   /** 0 to 1. */
   readonly glints: number;
+  /** Faces around it, 3 to 32. */
+  readonly facets?: number;
+  /** How strongly it bends light: 1 not at all, glass 1.52, diamond 2.4. */
+  readonly bend?: number;
+  /** How far the colors come apart, 0 to 3. */
+  readonly fire?: number;
+  /** How much of its color it gives to what shows inside, 0 to 1. */
+  readonly tint?: number;
+  /** Mirroring on the outside, 0 to 3. */
+  readonly reflect?: number;
+  /** Light along its rim, 0 to 1. */
+  readonly edge?: number;
+  /** How often light bounces inside, 1 to 4. */
+  readonly bounces?: number;
 }
 
 export interface StageLight {
@@ -93,6 +139,76 @@ export interface StageLight {
   readonly flickerEvery?: number;
   /** 0 to 1: how blurred a thrown picture is, and how unevenly it ends. */
   readonly softness?: number;
+  /** Makes the light itself visible in the air, with the shadows of what stands in it. Needs `shadow` or a picture. */
+  readonly beam?: StageBeam;
+  /** Seconds into the scene at which the light comes on like an old projector: dark, a faint beam, a run of pictures, then one bright picture that stays. */
+  readonly opening?: number;
+}
+
+/** From 0 to 1. */
+export interface StageBeam {
+  readonly density: number;
+  /** How far into the room the beam stays bright. */
+  readonly depth?: number;
+  /** Clouds drifting through it. */
+  readonly turbulence?: number;
+  /** How much the colors of its picture run together in the air. */
+  readonly bleed?: number;
+  /** How unsteadily it points. */
+  readonly waver?: number;
+}
+/** Projection power is in doublings of the light's own strength. */
+export const STAGE_BEAM_LOOKS: readonly { readonly id: string; readonly label: string; readonly softness: number; readonly power: number; readonly beam: StageBeam }[] = [
+  { id: "attic", label: "Dusty Attic", softness: 0.35, power: -0.8, beam: { density: 0.25, depth: 0.5, turbulence: 0.45, bleed: 0.15 } },
+  { id: "cinema", label: "Sacred Cinema", softness: 0.22, power: 0, beam: { density: 0.45, depth: 0.65, turbulence: 0.1, bleed: 0.15 } },
+  { id: "heaven", label: "Heaven Opens", softness: 0.48, power: 1, beam: { density: 0.85, depth: 0.85, turbulence: 0.2, bleed: 0.4 } },
+  { id: "dream", label: "Dream", softness: 0.8, power: 0, beam: { density: 0.8, depth: 0.8, turbulence: 0.35, bleed: 0.75 } },
+  { id: "haunted", label: "Haunted", softness: 0.4, power: 0.2, beam: { density: 0.6, depth: 0.6, turbulence: 0.9, bleed: 0.2, waver: 0.6 } },
+];
+
+/** Detail Light: the lights may be far too strong, and what they fall on still shows its drawing. From 0 to 1 unless it says otherwise. */
+export interface StageDetailLight {
+  /** Every light this many times doubled. */
+  readonly power: number;
+  /** How much of the drawing that the light took away comes back. */
+  readonly rescue: number;
+  /** How firmly bright parts are held below white. */
+  readonly guard: number;
+  /** The least light the room has. */
+  readonly floor?: number;
+  readonly shadow?: number;
+  /** Brightness where the holding back starts. */
+  readonly knee?: number;
+  /** Size of the drawing that is kept, in pixels of a picture 1080 high. */
+  readonly radius?: number;
+  /** The most that comes back, in doublings. */
+  readonly limit?: number;
+  /** How much things keep their own color under colored light. */
+  readonly keep?: number;
+  /** How much of the light that was held back glows around instead, 0 to 2. */
+  readonly glow?: number;
+  /** Comes out of the dark with a hard hit, settles, and goes out again: this many seconds for the whole of it. 0 or left out: just stays. */
+  readonly hit?: number;
+}
+export const STAGE_DETAIL: Required<StageDetailLight> = { power: 1.5, rescue: 0.72, guard: 0.8, floor: 0.18, shadow: 0.85, knee: 0.65, radius: 6, limit: 0.65, keep: 0.25, glow: 0.65, hit: 0 };
+export const STAGE_DETAIL_LOOKS: readonly { readonly id: string; readonly label: string; readonly light: StageDetailLight }[] = [
+  { id: "museum", label: "Soft Museum", light: { power: 0.4, rescue: 0.45, guard: 0.68, floor: 0.35, knee: 0.75, radius: 5, shadow: 0.55, keep: 0.5, glow: 0.2, limit: 0.35 } },
+  { id: "cathedral", label: "Cathedral", light: { power: 1.5, rescue: 0.72, guard: 0.8 } },
+  { id: "interrogation", label: "Divine Interrogation", light: { power: 4.2, rescue: 0.95, guard: 1, floor: 0.06, knee: 0.48, radius: 9, shadow: 1, keep: 0.14, glow: 1.65, limit: 1.1 } },
+];
+/** The hit, over two seconds: time, how much of it there is, doublings, rescue, guard, glow. */
+const CATHEDRAL_HIT = [[0, 0, -1, 0.72, 0.8, 0], [0.1, 1, 0.5, 0.72, 0.8, 0.25], [0.167, 1, 3.8, 0.92, 0.98, 1.3], [0.233, 1, 2.2, 0.85, 0.94, 0.9], [0.4, 1, 3, 0.9, 0.96, 1.05], [0.7, 1, 1.5, 0.72, 0.8, 0.65], [1.1, 0.85, 0.5, 0.7, 0.85, 0.3], [1.85, 0.85, 0.5, 0.7, 0.85, 0.3], [2, 0, 0, 0.72, 0.8, 0]] as const;
+
+/** Detail Light at a moment, everything filled in, and how much light there is at all (`level`). */
+export function stageDetailAt(stage: MotionStage, time: number): (Required<StageDetailLight> & { readonly level: number }) | null {
+  if (!stage.detail) return null;
+  const detail = { ...STAGE_DETAIL, ...stage.detail };
+  if (!(detail.hit > 0)) return { ...detail, level: 1 };
+  const at = (time / detail.hit) * 2, next = CATHEDRAL_HIT.findIndex((key) => key[0] > at);
+  const [a, b] = next <= 0 ? [CATHEDRAL_HIT[CATHEDRAL_HIT.length - 1], CATHEDRAL_HIT[CATHEDRAL_HIT.length - 1]] : [CATHEDRAL_HIT[next - 1], CATHEDRAL_HIT[next]];
+  const t = next <= 0 ? 1 : stageEase((at - a[0]) / (b[0] - a[0])), of = (i: number) => mix(a[i], b[i], t);
+  // The hit is written around the ordinary strength; a stronger light makes the whole of it stronger.
+  return { ...detail, level: of(1), power: of(2) + detail.power - STAGE_DETAIL.power, rescue: of(3), guard: of(4), glow: of(5) * (detail.glow / STAGE_DETAIL.glow) };
 }
 
 export interface StageDebris {
@@ -134,7 +250,7 @@ export interface MotionStage {
   readonly mistColor?: string;
   readonly ambient?: number;
   readonly ambientColor?: string;
-  readonly floor?: { readonly kind: "plain" | "mirror" | "tiles"; readonly color: string; readonly surface?: StageSurface; readonly relief?: number };
+  readonly floor?: { readonly kind: "plain" | "mirror" | "tiles"; readonly color: string; readonly surface?: StageSurface; readonly relief?: number; readonly surfaceLook?: StageSurfaceLook };
   readonly items: readonly StageItem[];
   readonly lights: readonly StageLight[];
   readonly debris?: readonly StageDebris[];
@@ -150,11 +266,19 @@ export interface MotionStage {
   readonly beams?: number;
   /** Strong light keeps the drawing of what it falls on instead of burning it to white. Left out, it does. */
   readonly keepDrawing?: boolean;
+  readonly detail?: StageDetailLight;
   readonly grain?: number;
   readonly vignette?: number;
   /** Turns of the color wheel per second for every light. */
   readonly rainbow?: number;
 }
+
+export const STAGE_GEM_LOOKS: readonly { readonly id: string; readonly label: string; readonly gem: Partial<StageGem> }[] = [
+  { id: "emerald", label: "Cut Emerald", gem: { clear: 0.55, glints: 0.8, facets: 8, bend: 2.27, fire: 1, tint: 1, reflect: 1, edge: 0, bounces: 3 } },
+  { id: "crystal", label: "Clear Crystal", gem: { clear: 1, glints: 0.6, facets: 8, bend: 1.3, fire: 1.5, tint: 0.12, reflect: 0.8, edge: 0.1, bounces: 2 } },
+  { id: "diamond", label: "Diamond Vision", gem: { clear: 0.25, glints: 1, facets: 8, bend: 2.4, fire: 2.6, tint: 0.05, reflect: 1.2, edge: 0.15, bounces: 3 } },
+  { id: "prison", label: "Reality Prison", gem: { clear: 0, glints: 0.5, facets: 16, bend: 2.35, fire: 1.2, tint: 0.3, reflect: 2, edge: 0.5, bounces: 4 } },
+];
 
 /** 0 to 1, the same for the same numbers on every computer. */
 export function stageRandom(seed: number, a: number, b = 0): number {

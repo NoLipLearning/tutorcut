@@ -9,13 +9,15 @@
  * Changes that jump instead of glide use `rate` (changes per second) and a pure hash of (seed, step), so the preview, the
  * export and a second export are the same picture.
  */
+import { HYPER_LIGHT, HYPER_LIGHT_TYPES, type HyperLightType } from "./hyper-light-effects";
 import { FLASHY, hyperQuickLookAt } from "./hyper-quick-looks";
+import { num, strength, rate, seeded, rgb, point, toggle, choice, n, seedOf, timeOf, stepOf, frameOf, colorOf, hash, clamp, mix, fract, smooth, luma, TAU, GOLDEN, noise, blend, softLuma, disc, softPx, type HyperUniforms, type Pixel, type Fetch, type Shade } from "./hyper-parts";
 import type { ProEffectParamSpec, ProEffectSpec, ResolvedProParams } from "./pro-effects";
 
 export const HYPER_EFFECT_TYPES = [
   "hyper-melt", "hyper-burn", "hyper-one-color", "hyper-blocks", "hyper-tv", "hyper-drift", "hyper-lens", "hyper-light-burst",
   "hyper-stretch", "hyper-relief", "hyper-band", "hyper-fractal", "hyper-rays", "hyper-projector", "hyper-invert", "hyper-holy-glow", "hyper-cutout",
-  "hyper-flicker", "hyper-outline", "hyper-quick",
+  "hyper-flicker", "hyper-outline", "hyper-quick", ...HYPER_LIGHT_TYPES,
   // Not Hyperjumper looks: spots that motion tracking moves along. They only share this drawing code.
   "spot-hide", "spot-light",
 ] as const;
@@ -23,18 +25,6 @@ export type HyperEffectType = (typeof HYPER_EFFECT_TYPES)[number];
 
 const SET: ReadonlySet<string> = new Set(HYPER_EFFECT_TYPES);
 export const isHyperEffectType = (type: string): type is HyperEffectType => SET.has(type);
-
-const num = (key: string, label: string, min: number, max: number, step: number, def: number, unit?: string, keyframable = true): ProEffectParamSpec =>
-  ({ key, label, kind: "number", min, max, step, unit, default: def, neutral: key === "amount" ? 0 : def, keyframable });
-const strength = (def = 100) => num("amount", "Strength", 0, 100, 1, def, "%");
-const rate = (def: number, label = "Changes per second") => num("rate", label, 0, 30, 1, def);
-const seeded: readonly ProEffectParamSpec[] = [
-  num("time", "Time offset", 0, 3600, 0.1, 0, "s", false),
-  num("seed", "Seed", 0, 9999, 1, 1, undefined, false),
-];
-const rgb = (prefix: string, label: string, def: readonly [number, number, number]): ProEffectParamSpec[] =>
-  (["R", "G", "B"] as const).map((c, i) => num(`${prefix}${c}`, `${label} ${c}`, 0, 255, 1, def[i]));
-const point = (x: number, y: number) => [num("centerX", "Center X", 0, 100, 0.5, x, "%"), num("centerY", "Center Y", 0, 100, 0.5, y, "%")];
 
 /** Cosine colour ramps: colour = a + b * cos(2 pi (t + d)). */
 const PALETTES = {
@@ -53,10 +43,6 @@ const paletteUniforms = (p: ResolvedProParams) => {
   const v = PALETTES[p.palette as Palette] ?? PALETTES.rainbow;
   return { flat: p.palette === "candy" ? 1 : p.palette === "acid" ? 2 : 0, pa0: v[0], pa1: v[1], pa2: v[2], pb0: v[3], pb1: v[4], pb2: v[5], pd0: v[6], pd1: v[7], pd2: v[8] };
 };
-
-const toggle = (key: string, label: string, def: boolean): ProEffectParamSpec => ({ key, label, kind: "toggle", default: def, neutral: def });
-const choice = (key: string, label: string, options: readonly (readonly [string, string])[]): ProEffectParamSpec =>
-  ({ key, label, kind: "select", default: options[0][0], neutral: options[0][0], options: options.map(([value, name]) => ({ value, label: name })) });
 
 const spec = (type: HyperEffectType, label: string, description: string, params: readonly ProEffectParamSpec[]): ProEffectSpec =>
   ({ type, label, description, category: "Hyperjumper", params });
@@ -110,6 +96,7 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
     strength(), num("width", "Line width", 1, 40, 0.5, 7, "px"), num("glow", "Glow size", 0, 200, 1, 55, "px"), num("level", "Edge level", 1, 100, 1, 22, "%"), num("keep", "Picture", 0, 100, 1, 35, "%"), num("fill", "Fill", 0, 100, 1, 50, "%"), num("rings", "Rings", 0, 100, 1, 0, "%"), ...rgb("tint", "Color", [255, 40, 160])]),
   "hyper-quick": spec("hyper-quick", "Quick Changes", "A burst of strong looks, a new one every few frames, then a rest on the plain picture", [
     strength(), rate(10), num("burst", "Burst length", 0.2, 10, 0.1, 1, "s"), num("rest", "Rest length", 0, 10, 0.1, 1, "s"), toggle("softer", "Softer, no hard flashes", false), ...seeded]),
+  ...(Object.fromEntries(HYPER_LIGHT_TYPES.map((type) => [type, spec(type, HYPER_LIGHT[type].label, HYPER_LIGHT[type].description, HYPER_LIGHT[type].params)])) as Record<HyperLightType, ProEffectSpec>),
   "spot-hide": { ...spec("spot-hide", "Hide a Spot", "Blurs, pixelates or covers one part of the picture, such as a face or a number plate", [
     strength(), ...spot, choice("style", "Style", [["blur", "Blur"], ["pixels", "Pixels"], ["solid", "One color"]]), num("size", "Blur size", 5, 100, 1, 45, "%"),
     choice("shape", "Shape", [["oval", "Oval"], ["box", "Box"]]), num("edge", "Soft edge", 0, 100, 1, 15, "%"), ...rgb("tint", "Color", [0, 0, 0])]), category: "Blur" },
@@ -131,6 +118,11 @@ export const HYPER_PRESETS: readonly { readonly id: string; readonly type: Hyper
   { id: "hyper-neon-glow", type: "hyper-holy-glow", label: "Neon Glow", description: "A wide, strong glow in the picture's own colors", params: { amount: 100, rays: 0, size: 70, level: 8 } },
   { id: "hyper-neon-rings", type: "hyper-outline", label: "Neon Rings", description: "A neon outline with fine red and purple lines spreading from it, for one or two frames", params: { rings: 85, fill: 60, glow: 40 } },
   { id: "hyper-neon-lines", type: "hyper-rays", label: "Neon Lines", description: "Clusters of sharp neon lines and small boxes behind the person", params: { mode: "lines", onlyOn: "background" } },
+  { id: "hyper-light-museum", type: "hyper-detail-light", label: "Soft Museum", description: "A quiet light on the picture, as in a gallery", params: { amount: 60, power: 0.4, rescue: 45, guard: 68, floor: 35, knee: 75, radius: 5, shadow: 55, keep: 50, glow: 20, limit: 0.35 } },
+  { id: "hyper-light-interrogation", type: "hyper-detail-light", label: "Divine Interrogation", description: "A far too strong light out of the dark that still shows every line of a face", params: { power: 4.2, rescue: 95, guard: 100, floor: 6, knee: 48, radius: 9, shadow: 100, keep: 14, glow: 165, vary: 38, limit: 1.1 } },
+  { id: "hyper-plaster-gallery", type: "hyper-plaster", label: "Gallery Wall", description: "A finely plastered wall with hardly any damage", params: { amount: 80, rough: 30, grain: 80, catch: 70, cracks: 0, loss: 3, pits: 12, height: 45, shine: 5 } },
+  { id: "hyper-plaster-cathedral", type: "hyper-plaster", label: "Abandoned Cathedral", description: "Peeling paint and cracks with light almost along the wall", params: { rough: 62, grain: 125, catch: 125, cracks: 48, crackWidth: 2.4, loss: 44, pits: 28, height: 26, occlusion: 55, tintMix: 25 } },
+  { id: "hyper-plaster-fossil", type: "hyper-plaster", label: "The Fossil Room", description: "The picture pressed into black volcanic stone", params: { kind: "stone", rough: 72, grain: 190, catch: 150, cracks: 62, crackWidth: 4, pits: 60, bumps: 95, height: 22, occlusion: 70, shadows: 90, warp: 65, tintR: 120, tintG: 104, tintB: 96, tintMix: 55 } },
 ];
 
 /** Quick Changes is not drawn itself: at every moment it is one of the other effects. Needs `time` to be the clip's own. */
@@ -159,29 +151,10 @@ export function hyperEffectFlashes({ type, enabled, params }: { readonly type: s
 export const HYPER_TIME_DRIVEN: readonly HyperEffectType[] =
   HYPER_EFFECT_TYPES.filter((type) => HYPER_EFFECT_SPECS[type].params.some((param) => param.key === "time"));
 
-const n = (p: ResolvedProParams, key: string) => p[key] as number;
 export const isHyperNeutral = (p: ResolvedProParams): boolean => n(p, "amount") <= 0;
-
-const seedOf = (p: ResolvedProParams) => ((Math.floor(n(p, "seed")) % 65536) + 65536) % 65536;
-const timeOf = (p: ResolvedProParams) => Math.max(0, n(p, "time"));
-/** Which picture of a stepped effect is showing. */
-const stepOf = (p: ResolvedProParams) => Math.floor(timeOf(p) * n(p, "rate") + 1e-4);
-const frameOf = (p: ResolvedProParams) => Math.floor(timeOf(p) * 24 + 1e-4);
-const colorOf = (p: ResolvedProParams, key: string, name: string) =>
-  ({ [`${name}0`]: n(p, `${key}R`) / 255, [`${name}1`]: n(p, `${key}G`) / 255, [`${name}2`]: n(p, `${key}B`) / 255 });
 
 /** How far the lens is open at each snap: mostly wide, sometimes pinched. */
 const LENS_SNAPS = [1, 0.25, -0.45, 0.7, 0.1, 0.9, -0.2];
-const hash = (a: number, b: number, c: number): number => {
-  let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0;
-  h = (h + Math.imul(c | 0, 2147483647)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h ^= h >>> 16;
-  return Math.fround(h >>> 0) / 4294967296;
-};
-
-export type HyperUniforms = Record<string, number>;
-
 /** How bright the projector's lamp is on this frame. A little flicker trembles; a lot of it jumps between nearly out and far too bright. */
 const lampOf = (flicker: number, roll: number): number =>
   mix(1 + flicker * (roll - 0.7), roll < 0.36 ? 0.14 + roll * 0.7 : roll > 0.78 ? 2 + (roll - 0.78) * 9 : 0.4 + roll * 0.9, smooth(0.4, 1, flicker));
@@ -250,6 +223,9 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
         style: p.style === "solid" ? 2 : p.style === "pixels" ? 1 : 0, size: pct("size"), ...colorOf(p, "tint", "c") };
     case "spot-light":
       return { amount, cx: pct("centerX"), cy: pct("centerY"), hw: pct("width") / 2, hh: pct("height") / 2, box: p.shape === "box" ? 1 : 0, edge: pct("edge") + 0.004, dim: pct("dim"), gray: pct("gray") };
+    case "hyper-detail-light":
+    case "hyper-plaster":
+      return HYPER_LIGHT[type].uniforms(p, amount);
     case "hyper-quick":
     case "hyper-invert":
     case "hyper-cutout":
@@ -263,46 +239,12 @@ const BAND_COLORS: readonly (readonly [number, number, number])[] = [
 
 const BAND_ORDER = [1, 5, 7, 3, 1, 0] as const;
 
+export type { HyperUniforms } from "./hyper-parts";
+
 /* ---------------------------------------------- the CPU version ---------------------------------------------- */
-
-const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const fract = (v: number) => v - Math.floor(v);
-const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const luma = (c: readonly number[]) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
-const TAU = Math.PI * 2;
-const GOLDEN = 2.399963229728653;
-
-/** Smooth noise between 0 and 1 on a whole-number grid. */
-function noise(x: number, y: number, salt: number): number {
-  const xi = Math.floor(x), yi = Math.floor(y);
-  const u = x - xi, v = y - yi, fx = u * u * (3 - 2 * u), fy = v * v * (3 - 2 * v);
-  return mix(mix(hash(xi, yi, salt), hash(xi + 1, yi, salt), fx), mix(hash(xi, yi + 1, salt), hash(xi + 1, yi + 1, salt), fx), fy);
-}
-
-type Pixel = [number, number, number];
-type Fetch = (x: number, y: number) => number[];
-type Shade = (x: number, y: number, own: readonly number[], fetch: Fetch, w: number, h: number, u: HyperUniforms) => Pixel;
 
 const ramp = (t: number, u: HyperUniforms): Pixel => [
   clamp(u.pa0 + u.pb0 * Math.cos(TAU * (t + u.pd0)), 0, 1), clamp(u.pa1 + u.pb1 * Math.cos(TAU * (t + u.pd1)), 0, 1), clamp(u.pa2 + u.pb2 * Math.cos(TAU * (t + u.pd2)), 0, 1)];
-const blend = (a: readonly number[], b: readonly number[], t: number): Pixel => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
-
-const softLuma = (fetch: Fetch, x: number, y: number, r: number) =>
-  r <= 0 ? luma(fetch(x, y)) : (luma(fetch(x, y)) * 2 + luma(fetch(x + r, y)) + luma(fetch(x - r, y)) + luma(fetch(x, y + r)) + luma(fetch(x, y - r))) / 6;
-/** The same over a cross turned by (a, b): many crosses standing alike would leave a grid in a wide blur. */
-const turnedLuma = (fetch: Fetch, x: number, y: number, a: number, b: number) =>
-  a === 0 && b === 0 ? luma(fetch(x, y)) : (luma(fetch(x, y)) * 2 + luma(fetch(x + a, y + b)) + luma(fetch(x - a, y - b)) + luma(fetch(x - b, y + a)) + luma(fetch(x + b, y - a))) / 6;
-/** Brightness of a soft disc around a point, plus its lean to each side: a blur and a slope for the price of one. */
-const disc = (fetch: Fetch, x: number, y: number, r: number, turn = 0, soft = 0): [number, number, number, number] => {
-  let sum = 0, gx = 0, gy = 0, sq = 0;
-  for (let i = 0; i < 32; i++) {
-    const at = Math.sqrt((i + 0.5) / 32), t = i * GOLDEN + turn, cx = Math.cos(t) * at, cy = Math.sin(t) * at, l = turnedLuma(fetch, x + cx * r, y + cy * r, Math.cos(t) * soft, Math.sin(t) * soft);
-    sum += l; gx += l * cx; gy += l * cy; sq += l * l;
-  }
-  sum /= 32;
-  return [sum, gx / 8, gy / 8, Math.sqrt(Math.max(0, sq / 32 - sum * sum))];
-};
 /** Candy and acid: six flat colors a turn. */
 const FLAT: readonly (readonly Pixel[])[] = [
   [[1, 1, 0], [0, 1, 1], [1, 0, 0.9], [1, 1, 0], [1, 0.25, 0.75], [0.15, 0.85, 1]],
@@ -312,11 +254,6 @@ const FLAT: readonly (readonly Pixel[])[] = [
 const dots = (x: number, y: number, salt: number): number => {
   const xi = Math.floor(x), yi = Math.floor(y), r = 0.08 + 0.4 * hash(xi, yi, salt) * hash(xi, yi, salt + 1);
   return r - Math.hypot(x - xi - mix(r, 1 - r, hash(xi, yi, salt + 2)), y - yi - mix(r, 1 - r, hash(xi, yi, salt + 3)));
-};
-/** A color softened over a small cross. */
-const softPx = (fetch: Fetch, x: number, y: number, r: number): number[] => {
-  const all = [fetch(x, y), fetch(x + r, y), fetch(x - r, y), fetch(x, y + r), fetch(x, y - r)];
-  return [0, 1, 2].map((k) => (all[0][k] * 2 + all[1][k] + all[2][k] + all[3][k] + all[4][k]) / 6);
 };
 /** Deep blue, cyan, white, magenta and a little yellow. */
 const neon = (t: number): Pixel => {
@@ -654,6 +591,8 @@ const SHADE: Record<HyperEffectType, Shade> = {
     }
     return blend(own, c, u.amount);
   },
+  "hyper-detail-light": HYPER_LIGHT["hyper-detail-light"].shade,
+  "hyper-plaster": HYPER_LIGHT["hyper-plaster"].shade,
   "hyper-cutout": (_x, _y, own) => [own[0], own[1], own[2]],
   "spot-hide": (x, y, own, fetch, w, h, u) => {
     const k = spotAt(x, y, w, h, u) * u.amount;
