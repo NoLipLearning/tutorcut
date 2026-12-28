@@ -1,3 +1,5 @@
+import { LimbOverlay } from "./preview/LimbOverlay";
+import { placedNow, useAnimatedBounds } from "./preview/animated-bounds";
 import { onVisualizerSoundReady } from "@openreel/core/audio/visualizer";
 import { selectVoiceOverPlaybackMuted, useVoiceOverStore } from "../../services/voiceover/voiceover-recorder";
 import { followWarpFootage } from "../../services/warp-footage";
@@ -7815,7 +7817,7 @@ export const Preview: React.FC = () => {
           let newScaleX = startTransform.scaleX;
           let newScaleY = startTransform.scaleY;
 
-          const radians = activeTextClip.transform.rotation * Math.PI / 180;
+          const radians = placedNow(activeTextClip, playheadPosition).rotation * Math.PI / 180;
           const scaleDeltaX = (deltaX * Math.cos(radians) + deltaY * Math.sin(radians)) / displayScale / 100;
           const scaleDeltaY = (-deltaX * Math.sin(radians) + deltaY * Math.cos(radians)) / displayScale / 100;
 
@@ -7910,7 +7912,7 @@ export const Preview: React.FC = () => {
           newTransform = { position: { x: snapped.x, y: snapped.y } };
         } else if (interactionMode === "resize" && activeHandle) {
           setCanvasSnapGuides({ x: null, y: null });
-          const start = interactionStartRef.current.transform, { rotation, anchor } = activeShapeClip.transform;
+          const start = interactionStartRef.current.transform, { anchor } = activeShapeClip.transform, { rotation } = placedNow(activeShapeClip, playheadPosition);
           newTransform = resizedGraphic(
             { position: { x: start.x, y: start.y }, scale: { x: start.scaleX, y: start.scaleY }, rotation, anchor, base: shapeClipBounds.base },
             activeHandle, { x: deltaX / displayScale, y: deltaY / displayScale }, { width: programWidth, height: settings.height }, lockAspectRatio && !arrowBox,
@@ -8280,6 +8282,15 @@ export const Preview: React.FC = () => {
   const maskPenActive = useMaskPenStore((state) => state.active);
   const showResizeHandles = !isPlaying && !maskPenActive && selectedClip && clipBounds;
 
+  // Handles lie on the thing where it is at this moment, also in the middle of a movement.
+  const clipBoundsNow = useAnimatedBounds((selectedClip || clipAtPlayhead)?.id ?? null, clipBounds), placed = placedNow(selectedTextClip, playheadPosition), shapePlaced = placedNow(selectedShapeClip, playheadPosition);
+  // The effects of titles and graphics work on the whole frame.
+  const programOnScreen = () => {
+    const canvas = canvasRef.current?.getBoundingClientRect(), overlay = overlayRef.current?.getBoundingClientRect();
+    if (!canvas?.width || !overlay) return null;
+    const scale = Math.min(canvas.width / programWidth, canvas.height / settings.height), width = programWidth * scale, height = settings.height * scale;
+    return { x: canvas.left - overlay.left + (canvas.width - width) / 2, y: canvas.top - overlay.top + (canvas.height - height) / 2, width, height };
+  };
   const showTextClipHandles = !isPlaying && selectedTextClip && textClipBounds;
   const editingTextClip =
     !isPlaying && editingTextClipId && selectedTextClip?.id === editingTextClipId
@@ -8287,12 +8298,12 @@ export const Preview: React.FC = () => {
       : null;
   const textEditorCenter = (() => {
     if (!editingTextClip || !textClipBounds) return null;
-    const radians = (editingTextClip.transform.rotation * Math.PI) / 180;
+    const radians = (placed.rotation * Math.PI) / 180;
     const dx = textClipBounds.width / 2 - textClipBounds.originX;
     const dy = textClipBounds.height / 2 - textClipBounds.originY;
     return {
-      x: textClipBounds.x + textClipBounds.originX + dx * Math.cos(radians) - dy * Math.sin(radians),
-      y: textClipBounds.y + textClipBounds.originY + dx * Math.sin(radians) + dy * Math.cos(radians),
+      x: textClipBounds.x + placed.x * programWidth * textClipBounds.displayScale + textClipBounds.originX + dx * Math.cos(radians) - dy * Math.sin(radians),
+      y: textClipBounds.y + placed.y * settings.height * textClipBounds.displayScale + textClipBounds.originY + dx * Math.sin(radians) + dy * Math.cos(radians),
     };
   })();
 
@@ -8728,9 +8739,9 @@ export const Preview: React.FC = () => {
           {!cropMode && <ObjectMaskOverlay disabled={isPlaying} />}
 
           {/* Resize/Transform Overlay */}
-          {!cropMode && showResizeHandles && clipBounds && (
+          {!cropMode && showResizeHandles && clipBoundsNow && (
             <div data-video-transform-handles className="absolute pointer-events-none"
-              style={{ left: clipBounds.x, top: clipBounds.y, width: clipBounds.width, height: clipBounds.height }}>
+              style={{ left: clipBoundsNow.x, top: clipBoundsNow.y, width: clipBoundsNow.width, height: clipBoundsNow.height }}>
               <PreviewTransformControls kind="clip" aspectLocked={lockAspectRatio}
                 onToggleAspect={() => setLockAspectRatio(value => !value)}
                 onMove={handleClipMouseDown} onResize={handleHandleMouseDown}
@@ -8744,7 +8755,8 @@ export const Preview: React.FC = () => {
               style={{
                 left: textClipBounds.x, top: textClipBounds.y,
                 width: textClipBounds.width, height: textClipBounds.height,
-                transform: `rotate(${selectedTextClip?.transform.rotation ?? 0}deg)`,
+                translate: `${placed.x * programWidth * textClipBounds.displayScale}px ${placed.y * settings.height * textClipBounds.displayScale}px`,
+                transform: `rotate(${placed.rotation}deg)`,
                 transformOrigin: `${textClipBounds.originX}px ${textClipBounds.originY}px`,
               }}>
               {!editingTextClip && (
@@ -8795,7 +8807,9 @@ export const Preview: React.FC = () => {
           {arrowEnds && <EndHandles handles={arrowEnds} onStart={beginCanvasGesture} onDrag={dragArrowEnd} onEnd={finishCanvasGesture} />}
           {showShapeClipHandles && shapeClipBounds && (
             <div data-shape-transform-handles className="absolute pointer-events-none"
-              style={{ left: shapeClipBounds.x, top: shapeClipBounds.y, width: shapeClipBounds.width, height: shapeClipBounds.height, transform: `rotate(${selectedShapeClip.transform.rotation}deg)` }}>
+              style={{ left: shapeClipBounds.x, top: shapeClipBounds.y, width: shapeClipBounds.width, height: shapeClipBounds.height,
+                translate: `${shapePlaced.x * programWidth * shapeClipBounds.displayScale}px ${shapePlaced.y * settings.height * shapeClipBounds.displayScale}px`,
+                transform: `rotate(${shapePlaced.rotation}deg)` }}>
               <PreviewTransformControls kind="graphic" aspectLocked={lockAspectRatio}
                 onToggleAspect={() => setLockAspectRatio(value => !value)}
                 onMove={handleShapeClipMouseDown} onResize={handleShapeHandleMouseDown}
@@ -8803,6 +8817,9 @@ export const Preview: React.FC = () => {
                 showBorder={selectedShapeClip.type !== "svg" && !arrowBox} thicknessOnly={!!arrowBox} />
             </div>
           )}
+
+          {!cropMode && !isPlaying && !maskPenActive && <LimbOverlay key={(selectedClip ?? selectedTextClip ?? selectedShapeClip)?.id} clip={selectedClip ?? selectedTextClip ?? selectedShapeClip ?? null} playhead={playheadPosition}
+            frame={selectedClip ? clipBoundsNow : programOnScreen()} />}
 
           {/* Subtitle Selection Overlay */}
           {showSubtitleOverlay && subtitleBounds && (

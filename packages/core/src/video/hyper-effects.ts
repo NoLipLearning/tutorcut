@@ -710,14 +710,15 @@ export function applyHyperEffect(type: HyperEffectType, p: ResolvedProParams, da
     const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(width - 1, x0 + 1), y1 = Math.min(height - 1, y0 + 1), fx = x - x0, fy = y - y0;
     const at = [(y0 * width + x0) * 4, (y0 * width + x1) * 4, (y1 * width + x0) * 4, (y1 * width + x1) * 4];
     // Movers weigh every point by how solid it is, or a cut-out would get a dark rim.
-    if (moves) return [0, 1, 2].map((k) => mix(mix(src[at[0] + k] * cover(at[0]), src[at[1] + k] * cover(at[1]), fx), mix(src[at[2] + k] * cover(at[2]), src[at[3] + k] * cover(at[3]), fx), fy) / 255);
+    // The fourth number is how solid it is, for one that lays a part of the picture over another.
+    if (moves) return [...[0, 1, 2].map((k) => mix(mix(src[at[0] + k] * cover(at[0]), src[at[1] + k] * cover(at[1]), fx), mix(src[at[2] + k] * cover(at[2]), src[at[3] + k] * cover(at[3]), fx), fy) / 255), mix(mix(cover(at[0]), cover(at[1]), fx), mix(cover(at[2]), cover(at[3]), fx), fy)];
     const there = adds ? mix(mix(cover(at[0]), cover(at[1]), fx), mix(cover(at[2]), cover(at[3]), fx), fy) : 1;
     return [0, 1, 2].map((k) => (mix(mix(src[at[0] + k], src[at[1] + k], fx), mix(src[at[2] + k], src[at[3] + k], fx), fy) / 255) * there);
   };
   const there: Fetch = (x, y) => {
     x = clamp(x, 0, width - 1); y = clamp(y, 0, height - 1);
     const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(width - 1, x0 + 1), y1 = Math.min(height - 1, y0 + 1), at = (px: number, py: number) => src[(py * width + px) * 4 + 3] / 255, a = mix(mix(at(x0, y0), at(x1, y0), x - x0), mix(at(x0, y1), at(x1, y1), x - x0), y - y0);
-    return [a, a, a];
+    return [a, a, a, a];
   };
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const o = (y * width + x) * 4;

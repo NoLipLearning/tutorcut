@@ -6,12 +6,13 @@
 import type { HyperParts } from "./hyper-parts";
 import { LOOK_FILM, LOOK_KALEIDO, LOOK_PHOTO, LOOK_SHAKE, LOOK_TV, LOOK_VIEW, LOOK_WATER } from "./look-camera";
 import { LOOK_CLEAN, LOOK_DRAWN, LOOK_SKIN } from "./look-drawn";
+import { LOOK_LIMB } from "./look-limb";
 import { LOOK_FLASH, LOOK_GLINTS, LOOK_GLOW, LOOK_LEAK, LOOK_SPECKS } from "./look-light";
 import { LOOK_WEATHER } from "./look-weather";
 import type { ProEffectCategory } from "./pro-effects";
 
 export const LOOK_EFFECT_TYPES = [
-  "look-flash", "look-glints", "look-specks", "look-glow", "look-leak", "look-shake", "look-kaleido", "look-film", "look-tv", "look-view", "look-water", "look-drawn", "look-clean", "look-skin", "look-photo", "look-weather",
+  "look-flash", "look-glints", "look-specks", "look-glow", "look-leak", "look-shake", "look-kaleido", "look-film", "look-tv", "look-view", "look-water", "look-drawn", "look-clean", "look-skin", "look-photo", "look-weather", "look-limb",
 ] as const;
 export type LookEffectType = (typeof LOOK_EFFECT_TYPES)[number];
 const SET: ReadonlySet<string> = new Set(LOOK_EFFECT_TYPES);
@@ -19,13 +20,13 @@ export const isLookEffectType = (type: string): type is LookEffectType => SET.ha
 
 export const LOOK: Readonly<Record<LookEffectType, HyperParts & { readonly category: ProEffectCategory }>> = {
   "look-flash": { ...LOOK_FLASH, category: "Light" }, "look-glints": { ...LOOK_GLINTS, category: "Light" }, "look-specks": { ...LOOK_SPECKS, category: "Light" }, "look-glow": { ...LOOK_GLOW, category: "Light" }, "look-leak": { ...LOOK_LEAK, category: "Light" }, "look-weather": { ...LOOK_WEATHER, category: "Light" },
-  "look-shake": { ...LOOK_SHAKE, category: "Distort" }, "look-kaleido": { ...LOOK_KALEIDO, category: "Distort" }, "look-water": { ...LOOK_WATER, category: "Distort" },
+  "look-shake": { ...LOOK_SHAKE, category: "Distort" }, "look-kaleido": { ...LOOK_KALEIDO, category: "Distort" }, "look-water": { ...LOOK_WATER, category: "Distort" }, "look-limb": { ...LOOK_LIMB, category: "Distort" },
   "look-film": { ...LOOK_FILM, category: "Film and TV" }, "look-tv": { ...LOOK_TV, category: "Film and TV" }, "look-view": { ...LOOK_VIEW, category: "Film and TV" },
   "look-drawn": { ...LOOK_DRAWN, category: "Stylize" }, "look-photo": { ...LOOK_PHOTO, category: "Stylize" }, "look-clean": { ...LOOK_CLEAN, category: "Repair" }, "look-skin": { ...LOOK_SKIN, category: "Repair" },
 };
 
 /** These move the picture itself, so the see-through parts of a title or a cut-out move along. */
-export const LOOK_MOVES: readonly LookEffectType[] = ["look-shake", "look-kaleido", "look-water"];
+export const LOOK_MOVES: readonly LookEffectType[] = ["look-shake", "look-kaleido", "look-water", "look-limb"];
 
 type Preset = { readonly id: string; readonly type: LookEffectType; readonly label: string; readonly description: string; readonly params: Record<string, number | string | boolean> };
 const preset = (type: LookEffectType, id: string, label: string, description: string, params: Preset["params"]): Preset => ({ id: `look-${id}`, type, label, description, params });
@@ -64,6 +65,9 @@ export const LOOK_PRESETS: readonly Preset[] = [
   preset("look-weather", "weather-snow", "Weather: Snow", "Soft flakes, near and far", { kind: "snow", many: 60 }),
   preset("look-weather", "weather-storm", "Weather: Rainstorm", "Hard rain blown by the wind", { kind: "rain", many: 90, wind: 60, speed: 1.3 }),
   preset("look-weather", "weather-inferno", "Weather: Inferno", "The whole shot is in flames", { kind: "fire", many: 95, size: 130, speed: 1.2 }),
+  preset("look-limb", "limb-wave", "Limb: Wave", "Waves hello, again and again", { handX: 74, handY: 18, wave: 24, speed: 1.6 }),
+  preset("look-limb", "limb-rubber", "Limb: Rubber Arm", "Stretches far beyond its own length", { handX: 95, handY: 8, wave: 0 }),
+  preset("look-limb", "limb-noodle", "Limb: Noodle", "Hangs in a loose loop and swings", { handX: 58, handY: 62, wave: 35, speed: 0.6 }),
   preset("look-photo", "photo-holiday", "Photo: Holiday Print", "Smaller, more turned, on a bright background", { size: 58, turn: 8, border: 4, dark: 10, blur: 70 }),
   preset("look-clean", "clean-dark", "Clean Up: Dark Footage", "Strong, for shots made at night", { amount: 90, near: 60, color: 100, size: 9 }),
   preset("look-skin", "skin-natural", "Skin: Natural", "Hardly visible", { amount: 40, texture: 60, size: 10 }),

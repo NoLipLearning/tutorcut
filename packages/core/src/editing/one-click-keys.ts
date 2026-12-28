@@ -1,6 +1,6 @@
 import type { Keyframe, Transform } from "../types/timeline";
 
-const EXITS = ["kf-exit-", "motion-out-"], ALL = [...EXITS, "kf-entry-", "motion-in-", "motion-emphasis-", "motion-transition-"];
+const EXITS = ["kf-exit-", "motion-out-"], ALL = [...EXITS, "kf-entry-", "motion-in-", "motion-emphasis-", "motion-transition-", "physics-"];
 
 /** Keys of a one-click exit. They belong to the end of the clip and stay there when it gets longer or shorter. */
 export const isExitKey = (key: { readonly id: string }): boolean => EXITS.some((prefix) => key.id.startsWith(prefix));

@@ -66,7 +66,7 @@ describe("camera, film and water", () => {
     const cut = picture((x) => (x > 50 && x < 110 ? [200, 40, 40, 255] : [0, 0, 0, 0]));
     for (const type of LOOK_MOVES) {
       expect(PRO_EFFECTS_WRITING_ALPHA).toContain(type);
-      const out = run(type, { time: 0.05, ...(type === "look-water" ? { kind: "heat", bend: 200 } : type === "look-kaleido" ? { kind: "tiles" } : {}) }, cut);
+      const out = run(type, { time: 0.05, ...(type === "look-water" ? { kind: "heat", bend: 200 } : type === "look-kaleido" ? { kind: "tiles" } : type === "look-limb" ? { jointX: 35, restX: 60, handX: 60, handY: 5 } : {}) }, cut);
       let changed = 0;
       for (let i = 0; i < W * H; i++) {
         if (out[i * 4 + 3] !== cut[i * 4 + 3]) changed++;
@@ -86,6 +86,30 @@ describe("camera, film and water", () => {
     expect(film[0]).toBe(film[1]); expect(film[1]).toBe(film[2]);
     const night = at(run("look-view", { kind: "night", noise: 0, lines: 0 }, picture(() => [200, 60, 60])), 80, 45);
     expect(night[1]).toBeGreaterThan(night[0] * 1.3); expect(night[1]).toBeGreaterThan(night[2] * 1.3);
+  });
+});
+
+describe("bendy limb", () => {
+  // A brown arm from (80,45) to (136,45) with a white hand, on nothing.
+  const arm = picture((x, y) => (Math.hypot(x - 136, y - 45) < 5 ? [255, 255, 255, 255] : x >= 70 && x <= 136 && Math.abs(y - 45) < 4 ? [150, 90, 50, 255] : [0, 0, 0, 0]));
+  const rest = { jointX: 50, jointY: 50, restX: 85, restY: 50, wide: 16 };
+  const hand = (data: Uint8ClampedArray) => { let x = 0, y = 0, many = 0; for (let i = 0; i < W * H; i++) if (data[i * 4] > 230 && data[i * 4 + 3] > 200) { x += i % W; y += Math.floor(i / W); many++; } return [x / many, y / many, many]; };
+  it("leaves the picture alone while the hand is where it was", () => { expect(apart(run("look-limb", { ...rest, handX: 85, handY: 50 }, arm), arm)).toBe(0); });
+  it.each([["near", 70, 20], ["behind the shoulder", 30, 40], ["far beyond its length", 98, 6], ["on the shoulder", 52, 50]])("puts the hand %s, still as big, in one piece", (_name, handX, handY) => {
+    for (const side of ["left", "right"]) {
+      const out = run("look-limb", { ...rest, handX, handY, side }, arm), [x, y, many] = hand(out);
+      if (handY > 10) { expect(Math.hypot(x - handX * 1.6, y - handY * 0.9), side).toBeLessThan(3); expect(many).toBeGreaterThan(_name === "on the shoulder" ? 30 : 45); }
+      // The old place is empty, and there is an arm of about the same size elsewhere.
+      if (_name !== "far beyond its length") expect(at(out, 136, 45)[3]).toBe(0);
+      expect(at(out, 74, 45)[3]).toBeGreaterThan(200);
+      const solid = (data: Uint8ClampedArray) => { let sum = 0; for (let i = 3; i < data.length; i += 4) sum += data[i] / 255; return sum; };
+      if (handY > 10 && _name !== "on the shoulder") expect(solid(out) / solid(arm)).toBeGreaterThan(0.8);
+    }
+  });
+  it("does not punch a hole in what it moves over", () => {
+    const body = picture((x, y) => (Math.hypot(x - 136, y - 45) < 5 ? [255, 255, 255, 255] : x < 80 || (x <= 136 && Math.abs(y - 45) < 4) ? [150, 90, 50, 255] : [0, 0, 0, 0]));
+    const out = run("look-limb", { ...rest, handX: 25, handY: 40 }, body);
+    for (let y = 0; y < H; y++) for (let x = 0; x < 78; x++) expect(at(out, x, y)[3], `${x},${y}`).toBeGreaterThan(250);
   });
 });
 

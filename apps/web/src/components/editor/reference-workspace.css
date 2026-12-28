@@ -2463,6 +2463,9 @@ button.workspace-track-badge:hover {
 .end-handle:hover {
   background: var(--accent);
 }
+.limb-overlay { z-index: 4; }
+.limb-overlay line { stroke: var(--accent); stroke-width: 2; }
+.limb-overlay [data-end-handle="rest"] { opacity: .7; }
 .point-at-tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2551,9 +2554,22 @@ button.workspace-track-badge:hover {
 .in-and-out [data-in-and-out="below"] i { translate: 0 75%; }
 .in-and-out [data-in-and-out="side"] i { translate: -80% 0; }
 .in-and-out [data-in-and-out="blur"] i { filter: blur(4px); }
+.drop-tiles button > span { position: relative; }
+.drop-tiles i { position: absolute; bottom: 0; left: 20%; width: 28%; height: 34%; }
+.drop-tiles i + i { left: 50%; width: 30%; height: 26%; opacity: .6; }
+.drop-tiles [data-drop="none"] i { bottom: 34%; }
+.drop-tiles [data-drop="drop"] i { translate: 0 -70%; rotate: 12deg; }
+.drop-tiles [data-drop="drop"] i + i { translate: 0 0; rotate: none; }
+.drop-tiles [data-drop="fall"] i { rotate: -24deg; bottom: 5%; }
+.drop-tiles [data-drop="fall"] i + i { rotate: 90deg; }
+.drop-tiles [data-drop="throw"] i { left: 4%; bottom: 40%; rotate: -20deg; }
+.drop-tiles [data-drop="throw"] i + i { left: 56%; bottom: 0; }
+.drop-tiles [data-drop="float"] i { left: 10%; bottom: 55%; rotate: -10deg; }
+.drop-tiles [data-drop="float"] i + i { left: 58%; bottom: 18%; rotate: 14deg; }
+.drop-bounce { margin: 10px 0 0; }
 @media (prefers-reduced-motion: no-preference) {
   .in-and-out button:hover i { animation: in-and-out 1.6s ease-out infinite; }
-  .in-and-out [data-in-and-out="none"]:hover i { animation: none; }
+  .in-and-out [data-in-and-out="none"]:hover i, .drop-tiles [data-drop="none"]:hover i { animation: none; }
 }
 .title-3d-tiles img {
   width: 100%;

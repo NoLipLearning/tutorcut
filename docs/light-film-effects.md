@@ -1,6 +1,6 @@
 # Light, film, camera and repair effects
 
-Fourteen effects in the Effects list, with 30 ready-made versions beside them. They work on video, pictures, titles, shapes and adjustment layers.
+Seventeen effects in the Effects list, with 41 ready-made versions beside them. They work on video, pictures, titles, shapes and adjustment layers.
 
 | Group | Effect | What it does |
 | --- | --- | --- |
@@ -9,20 +9,43 @@ Fourteen effects in the Effects list, with 30 ready-made versions beside them. T
 | Light | Light Specks | Soft round lights drift in front of the shot |
 | Light | Deep Glow | Light spills out of the bright parts |
 | Light | Light Leak | Warm light creeps in from the edges |
+| Light | Fire, Smoke and Weather | Fire, embers, smoke, fog, snow or rain in front of the shot |
 | Distort | Shake Hit | One strength slider for a blow to the camera: shake, turn, jump closer. "How long" 0 keeps shaking |
 | Distort | Kaleidoscope | Kaleidoscope, mirror tiles, or an endless tunnel of the shot |
 | Distort | Water and Glass | Under water, hot air, rain on glass, running water, glass blocks |
+| Distort | Bendy Limb | An arm, leg or tail of a cut-out, sticker or drawing bends and reaches for a point. Drag the three dots on the picture |
 | Film and TV | Film | Grain, red around lights, film colors, dust, scratches, wobble |
 | Film and TV | Old TV | Curved glass, picture lines, snow, breaking up, rolling |
-| Film and TV | Special Camera | Night vision, heat camera, X-ray, security camera |
+| Film and TV | Special Camera | Night vision, heat camera, X-ray, security camera, and the marks of a viewfinder |
 | Stylize | Drawn Look | Comic, pencil, painting, ink |
+| Stylize | Photo | With a flash the shot becomes a printed photo on a blurred copy of itself |
 | Repair | Clean Up Video | Takes noise out of dark footage and keeps edges |
 | Repair | Smooth Skin | Softens skin, light or dark, and leaves eyes, hair and clothes sharp |
 
+## Bendy Limb
+
+Put the first dot on the shoulder, just where the arm leaves the body, and the second on the hand as it is in the picture.
+Then drag the third to where the hand should go. "Wave" swings it. Set keys on "Hand goes to" to move it from place to
+place. It is made for pictures with a see-through background: in an ordinary video the place where the arm was turns
+see-through, and an arm can't leave the frame of its clip.
+
+## One click
+
+- **Freeze as Photo** (right-click a clip): the shot stops under the playhead for two seconds as a photo, and then goes on.
+- **Smooth slow motion** (Speed tab): one slider; the missing pictures in between are worked out.
+- **Clean up video** (in the properties of a clip): Clean Up Video on or off.
+- **Camera views** (Callouts): camcorder, security camera, night vision or heat camera. The titles in them can be changed.
+- **Drop and bounce** (Animations): the selected titles, shapes, stickers and pictures drop in, fall down, are thrown in or
+  float around, and bounce off each other. The movement is kept as ordinary keys and replaces earlier keys for place and
+  turn. "None" takes it off again.
+
 ## For developers
 
-Each effect is one record in `packages/core/src/video/look-light.ts`, `look-camera.ts` or `look-drawn.ts`: its settings, its processor version (`shade`) and its graphics card version (`body`), side by side. `look-effects.ts` lists them, with their groups and ready-made versions, and `hyper-effects.ts` and `hyper-effect-shaders.ts` run them.
+Each effect is one record in `packages/core/src/video/look-light.ts`, `look-camera.ts`, `look-drawn.ts`, `look-weather.ts` or `look-limb.ts`: its settings, its processor version (`shade`) and its graphics card version (`body`), side by side. `look-effects.ts` lists them, with their groups and ready-made versions, and `hyper-effects.ts` and `hyper-effect-shaders.ts` run them.
 
 - `LOOK_MOVES` names those that move the picture. They run a second time for the see-through part, where `solid` is set, so that a title or a cut-out moves as a whole. Only add light or tint when `solid` is not set.
 - `e2e/hyperjumper.spec.ts` compares both versions, point by point, for every effect and every ready-made version.
 - Smooth Skin finds skin by its color. A wooden table can look like skin; "What counts as skin" narrows it, and an effect mask limits it to a face.
+- `packages/core/src/editing/drop-physics.ts` works out falling boxes and balls; the same start always gives the same
+  movement. `apps/web/src/services/drop-and-bounce.ts` knows the sizes and turns it into keys that start with `physics-`.
+- `e2e/one-click-looks.spec.ts` compares the preview with the export for everything under "One click" and for Bendy Limb.
