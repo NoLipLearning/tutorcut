@@ -5,16 +5,20 @@
 import type { Effect } from "../types/timeline";
 import { getPersonSegmentationEngine } from "../ai/person-segmentation-engine";
 import { drawElectric, isElectric } from "./electric-contour";
+import { labHandlesPerson } from "./lab-types";
 import { isTemporalEffectType } from "./temporal-effects";
 
 export type EffectScope = "subject" | "background";
 
 /** Effects that pick other frames, remove a background or bend the whole frame have no "only on the subject" version. */
 export const canScopeEffect = (type: string): boolean =>
-  !isTemporalEffectType(type) && !["chromaKey", "ultra-key", "crop", "corner-pin", "shadow"].includes(type) && !type.startsWith("vr-");
+  !isTemporalEffectType(type) && !["chromaKey", "ultra-key", "crop", "corner-pin", "shadow"].includes(type) && !type.startsWith("vr-") && !labHandlesPerson(type);
+
+/** Where an effect acts when nothing is said. */
+const USUAL_SCOPE: Readonly<Record<string, EffectScope>> = { "hyper-cutout": "background", "depth-portal": "subject", "depth-marble": "subject" };
 
 export function effectScope(effect: { readonly type: string; readonly params: Record<string, unknown> }): EffectScope | null {
-  const scope = effect.params.onlyOn ?? (effect.type === "hyper-cutout" ? "background" : undefined);
+  const scope = effect.params.onlyOn ?? USUAL_SCOPE[effect.type];
   return (scope === "subject" || scope === "background") && canScopeEffect(effect.type) ? scope : null;
 }
 
@@ -34,11 +38,11 @@ function cutOutOf(image: ImageBitmap): OffscreenCanvas | null {
   return full.canvas;
 }
 
-type MaskSource = (image: ImageBitmap) => Promise<ImageData | null>;
+export type MaskSource = (image: ImageBitmap) => Promise<ImageData | null>;
 
 let clock = 0;
 /** Every frame is looked at on its own: an export that starts in the middle must cut out the same shape as a full one. */
-const findPerson: MaskSource = async (image) => {
+export const findPerson: MaskSource = async (image) => {
   const engine = getPersonSegmentationEngine();
   if (!engine.isInitialized()) await engine.initialize();
   clock += 60_000;
@@ -104,6 +108,10 @@ export async function applyScopedEffects(
     cut.ctx.drawImage(scope === "subject" ? changed : current, 0, 0);
     cut.ctx.globalCompositeOperation = "destination-in";
     cut.ctx.drawImage(shape, 0, 0);
+    // Taken out first, because the effect may have opened the person: laid on top, the hole would show the old picture.
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.drawImage(shape, 0, 0);
+    ctx.globalCompositeOperation = "lighter";
     ctx.drawImage(cut.canvas, 0, 0);
     if (changed !== current) changed.close();
     adopt(canvas.transferToImageBitmap());

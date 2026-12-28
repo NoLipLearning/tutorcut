@@ -58,6 +58,7 @@ export {
   ultraKeyBaseMatte,
   getDefaultEffectParams,
   isProEffectType,
+  isLabEffectType,
   withBurnInText,
   BURN_IN_SAMPLE_SOURCE,
   PRO_EFFECT_DEFAULTS,

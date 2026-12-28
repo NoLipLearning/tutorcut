@@ -53,7 +53,8 @@ const detailLight: HyperParts = {
     const gain = Math.pow(2, n(p, "power")) * (1 + (hash(seedOf(p), stepOf(p), 21) * 2 - 1) * 0.65 * (n(p, "vary") / 100));
     return {
       amount, cx: n(p, "centerX") / 100, cy: n(p, "centerY") / 100, size: n(p, "size") / 100, l0: mix(lit[0], gray, keep) * gain, l1: mix(lit[1], gray, keep) * gain, l2: mix(lit[2], gray, keep) * gain,
-      base: mix(1, n(p, "floor") / 100, n(p, "shadow") / 100), rescue: n(p, "rescue") / 100, guard: n(p, "guard") / 100, knee: n(p, "knee") / 100, radius: n(p, "radius"), limit: n(p, "limit"), glow: n(p, "glow") / 100,
+      base: mix(1, n(p, "floor") / 100, n(p, "shadow") / 100), // Most of what they do comes early, so the usual settings already keep most of the drawing.
+      rescue: 1 - (1 - n(p, "rescue") / 100) ** 2, guard: 1 - (1 - n(p, "guard") / 100) ** 2, knee: n(p, "knee") / 100, radius: n(p, "radius"), limit: n(p, "limit"), glow: n(p, "glow") / 100,
     };
   },
   shade: (x, y, own, fetch, w, h, u) => {
@@ -61,16 +62,19 @@ const detailLight: HyperParts = {
     const here = light(x, y), base = linearPx(own), raw: Pixel = [base[0] * here[0], base[1] * here[1], base[2] * here[2]], held = times(raw, protect(top(raw), u.knee, u.guard));
     const seen = Math.log2(luma(base) + 0.001), lit = Math.log2(luma(held) + 0.001);
     // What stands out from its surroundings, before and after the light. Points that are very different do not count: that is an edge, not drawing.
-    let before = 0, after = 0, all = 0;
+    let before = 0, after = 0, all = 0, wide = 0;
     for (let i = 0; i < 24; i++) {
       const at = Math.sqrt((i + 0.5) / 24) * u.radius * 2, t = i * GOLDEN, c = linearPx(fetch(x + Math.cos(t) * at, y + Math.sin(t) * at));
       const r: Pixel = [c[0] * here[0], c[1] * here[1], c[2] * here[2]], l = Math.log2(luma(c) + 0.001), k = Math.exp(-((l - seen) * (l - seen)) / 4.5);
-      before += l * k; after += Math.log2(luma(r) * protect(top(r), u.knee, u.guard) + 0.001) * k; all += k;
+      before += l * k; wide += (l - seen) * (l - seen) * k; after += Math.log2(luma(r) * protect(top(r), u.knee, u.guard) + 0.001) * k; all += k;
     }
     all = Math.max(all, 1e-4);
     const missing = seen - before / all - (lit - after / all), hot = smooth(u.knee * 0.7, 1.2, top(raw)), some = smooth(0.003, 0.03, luma(base));
     let c = times(held, Math.pow(2, clamp(missing, -u.limit, u.limit) * u.rescue * hot * some));
-    c = times(c, mix(1, protect(top(c), u.knee, 1), u.guard * hot));
+    // The surroundings step down by as much as the drawing swings, so its bright side has somewhere to go.
+    const swing = Math.sqrt(Math.max(0, wide / all - (before / all - seen) ** 2));
+    c = times(c, Math.pow(2, -1.35 * Math.min(swing, u.limit) * u.rescue * hot * some));
+    c = times(c, mix(1, protect(top(c), mix(u.knee, 0.92, u.rescue), 1), u.guard * hot));
     if (u.glow > 0) {
       const sum: Pixel = [0, 0, 0];
       for (let i = 0; i < 40; i++) {
@@ -79,7 +83,7 @@ const detailLight: HyperParts = {
         for (let j = 0; j < 3; j++) sum[j] += Math.min(r[j], 6) * over;
       }
       // Most of the glow stays off what the light already hits, or it would wash the drawing out again.
-      for (let j = 0; j < 3; j++) c[j] = 1 - (1 - Math.min(1, c[j])) * Math.exp(-sum[j] * u.glow * mix(1, 0.3, beam(x, y, w, h, u)));
+      for (let j = 0; j < 3; j++) c[j] = 1 - (1 - Math.min(1, c[j])) * Math.exp(-sum[j] * u.glow * mix(1, 0.3 * (1 - 0.7 * u.rescue), beam(x, y, w, h, u)));
     }
     return blend(own, [screen(clamp(c[0], 0, 1)), screen(clamp(c[1], 0, 1)), screen(clamp(c[2], 0, 1))], u.amount);
   },
@@ -88,17 +92,19 @@ float beam(vec2 p, float w, float h) { return 1.0 - smoothT(0.15, 1.0, length(p 
 vec3 light(vec2 p, float w, float h) { return u_base + vec3(u_l0, u_l1, u_l2) * beam(p, w, h); }`,
   body: `
   vec3 here = light(p, w, h), base = linear3(own), raw = base * here, held = raw * protect(top3(raw), u_knee, u_guard);
-  float seen = log2(lum(base) + 0.001), lit = log2(lum(held) + 0.001), before = 0.0, after = 0.0, all = 0.0;
+  float seen = log2(lum(base) + 0.001), lit = log2(lum(held) + 0.001), before = 0.0, after = 0.0, all = 0.0, wide = 0.0;
   for (int i = 0; i < 24; i++) {
     float at = sqrt((float(i) + 0.5) / 24.0) * u_radius * 2.0, t = float(i) * 2.399963229728653;
     vec3 c = linear3(px(p + vec2(cos(t), sin(t)) * at)), r = c * here;
     float l = log2(lum(c) + 0.001), k = exp(-(l - seen) * (l - seen) / 4.5);
-    before += l * k; after += log2(lum(r) * protect(top3(r), u_knee, u_guard) + 0.001) * k; all += k;
+    before += l * k; wide += (l - seen) * (l - seen) * k; after += log2(lum(r) * protect(top3(r), u_knee, u_guard) + 0.001) * k; all += k;
   }
   all = max(all, 1e-4);
   float missing = seen - before / all - (lit - after / all), hot = smoothT(u_knee * 0.7, 1.2, top3(raw)), some = smoothT(0.003, 0.03, lum(base));
   vec3 c = held * exp2(clamp(missing, -u_limit, u_limit) * u_rescue * hot * some);
-  c *= mix(1.0, protect(top3(c), u_knee, 1.0), u_guard * hot);
+  float off = before / all - seen;
+  c *= exp2(-1.35 * min(sqrt(max(0.0, wide / all - off * off)), u_limit) * u_rescue * hot * some);
+  c *= mix(1.0, protect(top3(c), mix(u_knee, 0.92, u_rescue), 1.0), u_guard * hot);
   if (u_glow > 0.0) {
     vec3 sum = vec3(0.0);
     for (int i = 0; i < 40; i++) {
@@ -106,7 +112,7 @@ vec3 light(vec2 p, float w, float h) { return u_base + vec3(u_l0, u_l1, u_l2) * 
       vec3 r = linear3(px(q)) * light(q, w, h);
       sum += min(r, 6.0) * (1.0 - protect(top3(r), u_knee, 1.0)) * (1.0 - at) * 0.05;
     }
-    c = 1.0 - (1.0 - min(c, 1.0)) * exp(-sum * u_glow * mix(1.0, 0.3, beam(p, w, h)));
+    c = 1.0 - (1.0 - min(c, 1.0)) * exp(-sum * u_glow * mix(1.0, 0.3 * (1.0 - 0.7 * u_rescue), beam(p, w, h)));
   }
   return mix(own, screen3(clamp(c, 0.0, 1.0)), u_amount);`,
 };

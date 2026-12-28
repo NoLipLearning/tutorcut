@@ -69,6 +69,7 @@ import * as warpStabilizerServiceModule from "./services/warp-stabilizer-service
 import * as warpRegistryModule from "@openreel/core/video/stabilization/warp/registry";
 import * as proEffectsModule from "@openreel/core/video/pro-effects";
 import * as proEffectShadersModule from "@openreel/core/video/pro-effect-shaders";
+import * as labEffectsModule from "@openreel/core/video/lab-effects";
 import * as proEffectsExtraModule from "@openreel/core/video/pro-effects-extra";
 import { useSourceVrViewStore, useVrViewStore } from "./stores/vr-view-store";
 import * as vrMathModule from "@openreel/core/vr/vr-math";
@@ -304,6 +305,7 @@ export function installE2EHook(): void {
       warpRegistry: warpRegistryModule,
       proEffects: proEffectsModule,
       proEffectShaders: proEffectShadersModule,
+      labEffects: labEffectsModule,
       proEffectsExtra: proEffectsExtraModule,
       vrMath: vrMathModule,
       vrTestImages: vrTestImagesModule,

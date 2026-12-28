@@ -18,7 +18,9 @@ import {
   proEffectGpuUniforms,
   type ProEffectType,
 } from "./pro-effects";
-import { applyScopedEffects, needsPerson } from "./effect-scope";
+import { applyScopedEffects, needsPerson, type MaskSource } from "./effect-scope";
+import { buildLabSheet, needsLabSheet } from "./lab-pictures";
+import type { LabSheet } from "./lab-effects";
 import { isTemporalEffectType } from "./temporal-effects";
 import { PRO_EFFECT_SHADER_DEFS } from "./pro-effect-shaders";
 import { isVrEffectType, isVrRuntimeLoaded, loadVrRuntime } from "./vr-runtime-loader";
@@ -676,7 +678,7 @@ export class VideoEffectsEngine {
   async applyEffects(
     image: ImageBitmap,
     effects: Effect[],
-    options?: { opaquePlayback?: boolean; opaqueExport?: boolean },
+    options?: { opaquePlayback?: boolean; opaqueExport?: boolean; labMoments?: readonly ImageBitmap[]; person?: MaskSource },
   ): Promise<FilterResult> {
     const startTime = performance.now();
     const enabledEffects = effects.filter((e) => e.enabled);
@@ -686,6 +688,24 @@ export class VideoEffectsEngine {
         processingTime: performance.now() - startTime,
         gpuAccelerated: false,
       };
+    }
+
+    const lab = enabledEffects.findIndex(needsLabSheet);
+    if (lab >= 0) {
+      const { labMoments = [], person } = options ?? {}, above = enabledEffects.slice(0, lab), below = enabledEffects.slice(lab + 1);
+      const input = above.length > 0 ? (await this.applyEffects(image, above)).image : image;
+      let drawn: ImageBitmap;
+      try {
+        drawn = await this.applyLabEffect(input, enabledEffects[lab], labMoments, person);
+      } finally {
+        if (input !== image) input.close();
+      }
+      if (below.length > 0) {
+        const last = await this.applyEffects(drawn, below, { person });
+        drawn.close();
+        drawn = last.image;
+      }
+      return { image: drawn, processingTime: performance.now() - startTime, gpuAccelerated: false };
     }
 
     if (enabledEffects.some(needsPerson)) {
@@ -705,6 +725,16 @@ export class VideoEffectsEngine {
       processingTime: performance.now() - startTime,
       gpuAccelerated: false,
     };
+  }
+
+  /** One effect that needs other moments of the clip, or to know where the person is. */
+  private async applyLabEffect(image: ImageBitmap, effect: Effect, moments: readonly ImageBitmap[], person?: MaskSource): Promise<ImageBitmap> {
+    const { width, height } = image, sheet = await buildLabSheet(effect, image, moments, person);
+    const canvas = new OffscreenCanvas(width, height), ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("2D canvas unavailable");
+    ctx.drawImage(image, 0, 0);
+    this.applyProEffectToContext(ctx, effect.type as ProEffectType, effect.params, width, height, sheet);
+    return canvas.transferToImageBitmap();
   }
 
   private async _applyEffectsWithNewRenderer(
@@ -1615,13 +1645,14 @@ export class VideoEffectsEngine {
     params: Record<string, unknown>,
     width: number,
     height: number,
+    sheet?: LabSheet,
   ): void {
     // Echo / Posterize Time pick source frames upstream (VideoEngine); there is nothing to draw per pixel.
     if (isTemporalEffectType(type)) return;
     if (isProEffectNeutral(type, params)) return;
-    if (this.applyProEffectGpu(ctx, type, params, width, height)) return;
+    if (this.applyProEffectGpu(ctx, type, params, width, height, sheet)) return;
     const imageData = ctx.getImageData(0, 0, width, height);
-    applyProEffect(type, params, imageData.data, width, height);
+    applyProEffect(type, params, imageData.data, width, height, sheet);
     ctx.putImageData(imageData, 0, 0);
   }
 
@@ -1631,6 +1662,7 @@ export class VideoEffectsEngine {
     params: Record<string, unknown>,
     width: number,
     height: number,
+    sheet?: LabSheet,
   ): boolean {
     if (!this.useGPU || this._proGpuFailed.has(type)) return false;
     if (VideoEffectsEngine._proGpuSupported === null) {
@@ -1642,8 +1674,9 @@ export class VideoEffectsEngine {
       width,
       height,
       time: 0,
-      params: proEffectGpuUniforms(type, params, height),
+      params: proEffectGpuUniforms(type, params, height, sheet),
       inputCanvas: ctx.canvas,
+      extraCanvas: sheet?.canvas,
       strict: true,
     });
     if (!result) {

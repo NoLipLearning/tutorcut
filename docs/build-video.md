@@ -45,7 +45,7 @@ Times are in frames, unless `"unit": "seconds"`.
 
 ## 3D scenes
 
-Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `bent-words`, `deep-collage`, `glass-gem`, `light-tunnel`.
+Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `bent-words`, `deep-collage`, `glass-gem`, `light-tunnel`, `reality-accordion`, `frame-anatomy`, `gravity-collapse`, `impossible-room`, `memory-carousel`, `magnetic-alphabet`.
 - Any item in `stage.items` can take `depth` (thickness), `edge` (colors of that thickness, front to back), `bend` (degrees it curves around the viewer), `arch` and `wave` (in item heights).
 
 - `cast`: cut-outs with nothing around them (PNG or WebP), the most important first. `pictures`: whole pictures or video, for thrown light, backdrops and inside letters. Neither is sorted or cut out here; the app's own button does that.
@@ -53,6 +53,9 @@ Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `b
 - `light`, `blur`, `shake`: 1 is as designed, 0 is none.
 - `add` puts more things next to the scene's own: `[{ "gem": { "spin": 0.2, "clear": 0.5, "glints": 0.8 }, "color": "#17b56c", "position": [0, 1.2, 1], "rotation": [10, 0, 8], "height": 0.9 }]`. A thing has `words`, `assets`, a `gem`, or none of them (a board or wall, with `surface` `plaster`, `brick` or `planks` and `relief` 0 to 1).
 - `bent-words` also takes `letters` (their color) and `lines` (how many lines the words make, 0 is automatic).
+- `pieces` (how many panels, layers, shards, rooms or photos; 1 is as designed) works in all of the last six but `magnetic-alphabet`; `moment` (0 to 1, when it happens) in all but `impossible-room`. `gravity-collapse` also takes `pointX` and `pointY`, the point everything falls into, from 0 (left, top) to 1.
+- `magnetic-alphabet` turns one phrase into another when `words` has a slash: `"LISTEN / SILENT"`.
+- An item can also follow `keys` (`time`, `position`, `rotation`, `size`), `orbit` a point, or fill the frame during `visits`; the types are in `packages/core/src/motion/motion-stage-acts.ts`.
 - `stage` replaces whole parts of the finished scene: `camera`, `items`, `lights`, `debris`, `floor`, `mist`, `glow`, `rays`, `rainbow` and the rest of `MotionStage` in `packages/core/src/motion/motion-stage.ts`. Its times are in **seconds** from the start of the scene, whatever `unit` says, and `items` and `lights` name their pictures in `assets` like everything else in the file. One person is about 2 tall, the floor is at y = 0, and the camera looks towards -z.
 
 ```json

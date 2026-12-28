@@ -49,6 +49,7 @@ import {
   resolvePluginParam,
   PRO_EFFECT_SPECS,
   canScopeEffect,
+  isLabEffectType,
   effectScope,
   PRO_EFFECT_TYPES,
   resolveProEffectParams,
@@ -57,6 +58,7 @@ import {
   type Effect,
   type Project,
 } from "@openreel/core";
+import { LabEffectControls } from "./LabEffectControls";
 import { ColorSelector } from "../../../motion/components/primitives";
 import { useInstalledPlugins } from "../../../hooks/use-plugin-registry";
 import { usePluginManagerStore } from "../../../stores/plugin-manager-store";
@@ -745,6 +747,9 @@ const EffectItem: React.FC<{
           <React.Suspense fallback={null}>
             <VrFillSequenceButton clipId={clipId} effectId={effect.id} disabled={editingDisabled} onChange={(params) => onUpdate(effect.id, params)} />
           </React.Suspense>
+        )}
+        {isLabEffectType(effect.type) && (
+          <LabEffectControls type={effect.type} clipId={clipId} effectId={effect.id} params={effect.params} disabled={editingDisabled} onChange={(params) => onUpdate(effect.id, params)} />
         )}
         <ProEffectControls
           type={effect.type}

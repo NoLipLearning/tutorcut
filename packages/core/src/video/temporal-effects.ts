@@ -21,6 +21,7 @@
  * produce the identical frame for the same timeline position.
  */
 import { clipHasDeflicker } from "./deflicker";
+import { clipHasLabMoments } from "./lab-types";
 import type {
   ProEffectCategory,
   ProEffectParamSpec,
@@ -247,6 +248,8 @@ export function clipHasTemporalEffects(clip: {
 }): boolean {
   // Deflicker reads the neighbour frames of the clip: same routing as Echo.
   if (clipHasDeflicker(clip)) return true;
+  // Time Cathedral, Time Slits and Shadow Rebellion show other moments of the clip.
+  if (clipHasLabMoments(clip)) return true;
   const active = clip.effects?.some(
     (e) =>
       isTemporalEffectType(e.type) &&

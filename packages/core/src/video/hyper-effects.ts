@@ -663,3 +663,6 @@ export function applyHyperEffect(type: HyperEffectType, p: ResolvedProParams, da
     if (type === "hyper-cutout") data[o + 3] = Math.round(src[o + 3] * (1 - u.amount));
   }
 }
+
+/** The shared pieces, for other effect packs that draw the same way (lab-effects.ts). */
+export const hyperKit = { num, strength, point, rgb, toggle, choice, seeded, seedOf, timeOf, colorOf, hash, noise, clamp, mix, fract, smooth, luma, softPx, GOLDEN, TAU };

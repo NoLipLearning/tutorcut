@@ -9,10 +9,10 @@ describe("Hyperjumper transitions", () => {
   });
   it("Torn Smear is the untouched old shot at the start and the untouched new one at the end, whichever way it goes", () => {
     for (const direction of ["left", "right", "up", "down"]) for (const p of [0, 1]) {
-      const { keep, soft, front, rows, side, vertical } = tornSmearAt({ direction, tear: 1 }, p, 1920, 1080), span = vertical ? 1080 : 1920;
-      expect([keep, soft]).toEqual([1, 0]);
-      for (let row = 0; row < rows.length; row += 2) {
-        expect(Math.abs(rows[row + 1])).toBe(0);
+      const { keep, soft, split, front, rows, side, vertical } = tornSmearAt({ direction, tear: 1, pieces: 1, colors: 1, paper: 1 }, p, 1920, 1080), span = vertical ? 1080 : 1920;
+      expect([keep, soft, split]).toEqual([1, 0, 0]);
+      for (let row = 0; row < rows.length; row += 3) {
+        expect([rows[row + 1], rows[row + 2]].map(Math.abs)).toEqual([0, 0]);
         const fresh = [0, span].map((at) => (at - front - rows[row]) * side >= 0);
         expect(fresh).toEqual(p ? [true, true] : [false, false]);
       }

@@ -33,7 +33,7 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
 
 ## Not checked yet
 
-- The desktop app on Windows and on Mac.
+- The desktop app on Windows and on Mac. On Windows 10 the web version installs, type-checks, runs from source and draws on an NVIDIA card, and all its app tests pass. Of the engine's tests, 49 fail there for reasons outside the app: `xmllint` is not on Windows, Git changes the line endings of the stored sample files, the WebAssembly parts have to be built first (`pnpm build:wasm`), and three caption tests give ffmpeg a path with a drive letter, which it misreads.
 - A real phone video, long projects, and large 4K files.
 - The long browser test suite (about 3 hours). It is started by hand from Actions > CI.
 - Exports with a real graphics card. The export above used software graphics.
