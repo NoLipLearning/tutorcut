@@ -8204,5 +8204,22 @@
   "{count} titles, shapes and graphics now use this theme.": "{count} titles, shapes and graphics now use this theme.",
   "Soft light and haze": "Soft light and haze",
   "Soft light (black is see-through)": "Soft light (black is see-through)",
-  "Film and TV": "Film and TV"
+  "Film and TV": "Film and TV",
+  "3D title": "3D title",
+  "3D titles": "3D titles",
+  "Add 3D title: {name}": "Add 3D title: {name}",
+  "Gold": "Gold",
+  "Chrome": "Chrome",
+  "Copper": "Copper",
+  "Dark steel": "Dark steel",
+  "Glass": "Glass",
+  "Neon": "Neon",
+  "Plastic": "Plastic",
+  "Wood": "Wood",
+  "Lava": "Lava",
+  "Push in": "Push in",
+  "Fly in": "Fly in",
+  "Stand up": "Stand up",
+  "Slam": "Slam",
+  "Fly through": "Fly through"
 }

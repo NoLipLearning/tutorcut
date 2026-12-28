@@ -1,3 +1,4 @@
+import type { Title3DLook, Title3DMove } from "./title-3d";
 import type {
   Transform,
   Keyframe,
@@ -133,6 +134,10 @@ export interface Text3DSettings {
   readonly roughness?: number;
   /** Material kind. "basic" is unlit, "physical" picks up the scene light. */
   readonly material?: "basic" | "physical";
+  /** A finished material with its own light, drawn in the clip's own font. The colors and material settings above are then unused. */
+  readonly look?: Title3DLook;
+  /** How the title moves in space over the clip. Only with a look. */
+  readonly move?: Title3DMove;
 }
 
 export interface TextStyle {

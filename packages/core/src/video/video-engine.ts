@@ -2736,7 +2736,7 @@ export class VideoEngine {
       const sceneHeight = projectHeight > 0 ? projectHeight : height;
       renderer.resize(layoutWidth, height, sceneWidth, sceneHeight);
       renderer.clear();
-      const mesh = renderer.renderTextClip(animatedClip, sceneWidth, sceneHeight);
+      const mesh = renderer.renderTextClip(animatedClip, sceneWidth, sceneHeight, clipLocalTime);
       if (!mesh) return;
       renderer.getScene().add(mesh);
       await this.drawOverlayCanvasWithEffects(

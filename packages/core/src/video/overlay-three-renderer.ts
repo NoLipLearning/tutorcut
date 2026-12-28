@@ -6,6 +6,7 @@ import type { Transform } from "../types/timeline";
 import type { ShapeClip, SVGClip, StickerClip } from "../graphics/types";
 import type { BlendMode } from "./types";
 import { drawShapePathCentered } from "../graphics/shape-path";
+import { Title3DRenderer } from "./title-3d-render";
 
 type OverlayCanvas = HTMLCanvasElement | OffscreenCanvas;
 type OverlayContext2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -123,6 +124,7 @@ export class ThreeJSLayerRenderer {
   private textGeometryCache?: Map<string, CachedTextGeometry>;
   private cachedTextGeometries?: Set<THREE.BufferGeometry>;
   private textGeometryCacheBytes = 0;
+  private titles: Title3DRenderer | null = null;
 
   constructor(width: number, height: number) {
     this._canvas = createOverlayCanvas(width, height);
@@ -185,7 +187,7 @@ export class ThreeJSLayerRenderer {
   }
 
   async prepareTextClip(textClip: TextClip): Promise<void> {
-    if (!textClip.text3d?.enabled) return;
+    if (!textClip.text3d?.enabled || textClip.text3d.look) return;
     const url = pick3DFontUrl(textClip);
     if (get3DFont(url)) return;
     // Export must not encode a flat placeholder while its 3D font is loading.
@@ -298,7 +300,13 @@ export class ThreeJSLayerRenderer {
     textClip: TextClip,
     _canvasWidth: number,
     _canvasHeight: number,
+    /** Seconds since the start of the clip, for titles that move in space. */
+    time = 0,
   ): THREE.Mesh | THREE.Group | null {
+    if (textClip.text3d?.enabled && textClip.text3d.look) {
+      this.titles ??= new Title3DRenderer(this.renderer, createOverlayCanvas);
+      return this.titles.build(textClip, _canvasWidth, _canvasHeight, time);
+    }
     // 3D extrusion path — only when explicitly enabled AND the font
     // for the clip's weight is already cached. Otherwise fall through
     // to the 2D canvas-textured plane so the user still sees
@@ -847,6 +855,8 @@ export class ThreeJSLayerRenderer {
   }
 
   render(): OverlayCanvas {
+    const title = this.titles?.draw(this.scene, this._canvas);
+    if (title) return title;
     this.renderer.render(this.scene, this.camera);
     return this._canvas;
   }
@@ -870,9 +880,9 @@ export class ThreeJSLayerRenderer {
         }
       });
     }
-    geometries.forEach((geometry) => { if (!this.cachedTextGeometries?.has(geometry)) geometry.dispose(); });
+    geometries.forEach((geometry) => { if (!this.cachedTextGeometries?.has(geometry) && !this.titles?.owns(geometry)) geometry.dispose(); });
     materials.forEach((material) => material.dispose());
-    textures.forEach((texture) => texture.dispose());
+    textures.forEach((texture) => { if (!this.titles?.owns(texture)) texture.dispose(); });
     this.renderer.clear();
   }
 
@@ -889,6 +899,8 @@ export class ThreeJSLayerRenderer {
     this.textGeometryCache?.clear();
     this.cachedTextGeometries?.clear();
     this.textGeometryCacheBytes = 0;
+    this.titles?.dispose();
+    this.titles = null;
     this.scene.clear();
     this.renderer.dispose();
   }

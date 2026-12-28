@@ -8204,5 +8204,22 @@
   "{count} titles, shapes and graphics now use this theme.": "Tento motiv teď používá titulků, tvarů a grafik: {count}.",
   "Soft light and haze": "Měkké světlo a opar",
   "Soft light (black is see-through)": "Měkké světlo (černá je průhledná)",
-  "Film and TV": "Film a televize"
+  "Film and TV": "Film a televize",
+  "3D title": "3D titulek",
+  "3D titles": "3D titulky",
+  "Add 3D title: {name}": "Přidat 3D titulek: {name}",
+  "Gold": "Zlato",
+  "Chrome": "Chrom",
+  "Copper": "Měď",
+  "Dark steel": "Tmavá ocel",
+  "Glass": "Sklo",
+  "Neon": "Neon",
+  "Plastic": "Plast",
+  "Wood": "Dřevo",
+  "Lava": "Láva",
+  "Push in": "Přiblížení",
+  "Fly in": "Přilétnout",
+  "Stand up": "Postavit se",
+  "Slam": "Prudký dopad",
+  "Fly through": "Proletět skrz"
 }

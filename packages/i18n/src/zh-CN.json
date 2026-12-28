@@ -8204,5 +8204,22 @@
   "{count} titles, shapes and graphics now use this theme.": "{count} 个标题、形状和图形现在使用此主题。",
   "Soft light and haze": "柔光与薄雾",
   "Soft light (black is see-through)": "柔光（黑色透明）",
-  "Film and TV": "胶片与电视"
+  "Film and TV": "胶片与电视",
+  "3D title": "3D 标题",
+  "3D titles": "3D 标题",
+  "Add 3D title: {name}": "添加 3D 标题：{name}",
+  "Gold": "金",
+  "Chrome": "铬",
+  "Copper": "铜",
+  "Dark steel": "暗钢",
+  "Glass": "玻璃",
+  "Neon": "霓虹",
+  "Plastic": "塑料",
+  "Wood": "木头",
+  "Lava": "熔岩",
+  "Push in": "推近",
+  "Fly in": "飞入",
+  "Stand up": "立起",
+  "Slam": "砸入",
+  "Fly through": "穿越"
 }

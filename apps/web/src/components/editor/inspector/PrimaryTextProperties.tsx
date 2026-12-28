@@ -1,3 +1,4 @@
+import { Title3DTiles } from "../Title3DTiles";
 import {
   Button,
   Textarea,
@@ -213,6 +214,7 @@ export function PrimaryTextProperties({ clipId }: { clipId: string }) {
           </span>
         </label>
       </section>
+      <Title3DTiles clips={[text]} />
       <section>
         <h3>{t("Animation")}</h3>
         <div className="workspace-text-animation-summary">

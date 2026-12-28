@@ -70,6 +70,7 @@ import * as warpRegistryModule from "@openreel/core/video/stabilization/warp/reg
 import * as proEffectsModule from "@openreel/core/video/pro-effects";
 import * as proEffectShadersModule from "@openreel/core/video/pro-effect-shaders";
 import * as labEffectsModule from "@openreel/core/video/lab-effects";
+import * as title3dModule from "@openreel/core/text/title-3d";
 import * as lookEffectsModule from "@openreel/core/video/look-effects";
 import * as proEffectsExtraModule from "@openreel/core/video/pro-effects-extra";
 import { useSourceVrViewStore, useVrViewStore } from "./stores/vr-view-store";
@@ -307,6 +308,7 @@ export function installE2EHook(): void {
       proEffects: proEffectsModule,
       proEffectShaders: proEffectShadersModule,
       labEffects: labEffectsModule,
+      title3d: title3dModule,
       lookEffects: lookEffectsModule,
       proEffectsExtra: proEffectsExtraModule,
       vrMath: vrMathModule,

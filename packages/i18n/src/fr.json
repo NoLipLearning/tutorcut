@@ -8204,5 +8204,22 @@
   "{count} titles, shapes and graphics now use this theme.": "{count} titres, formes et graphismes utilisent maintenant ce thème.",
   "Soft light and haze": "Lumière douce et brume",
   "Soft light (black is see-through)": "Lumière douce (le noir est transparent)",
-  "Film and TV": "Film et télévision"
+  "Film and TV": "Film et télévision",
+  "3D title": "Titre 3D",
+  "3D titles": "Titres 3D",
+  "Add 3D title: {name}": "Ajouter un titre 3D : {name}",
+  "Gold": "Or",
+  "Chrome": "Chrome",
+  "Copper": "Cuivre",
+  "Dark steel": "Acier sombre",
+  "Glass": "Verre",
+  "Neon": "Néon",
+  "Plastic": "Plastique",
+  "Wood": "Bois",
+  "Lava": "Lave",
+  "Push in": "Avancée",
+  "Fly in": "Arrivée en vol",
+  "Stand up": "Se redresser",
+  "Slam": "Impact",
+  "Fly through": "Traversée"
 }

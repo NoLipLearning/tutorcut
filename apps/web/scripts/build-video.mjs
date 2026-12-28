@@ -34,7 +34,7 @@ const unknown = [], look = (what, value, known) => { for (const key of Object.ke
 const CLIP = ["at", "for", "from", "track", "transform", "blend", "effects", "keys", "transition"], SCENE = ["scene", "cast", "pictures", "words", "color", "seed", "every", "light", "blur", "shake", "letters", "lines", "pieces", "moment", "pointX", "pointY", "wash", "look", "detail", "opening", "stage", "add"];
 look("the file", spec, ["fps", "width", "height", "unit", "media", "tracks", "clips", "texts", "over", "sounds", "frames", "keepProject"]);
 spec.clips.forEach((clip, i) => look(`clip ${i + 1}`, clip, clip.scene ? [...CLIP, ...SCENE] : [...CLIP, "media"]));
-spec.texts?.forEach((text, i) => look(`text ${i + 1}`, text, ["text", "at", "for", "track", "style", "transform", "animation", "effects", "keys"]));
+spec.texts?.forEach((text, i) => look(`text ${i + 1}`, text, ["text", "at", "for", "track", "style", "transform", "animation", "effects", "keys", "title3d"]));
 spec.over?.forEach((over, i) => look(`over ${i + 1}`, over, ["at", "for", "track", "effects", "keys", "opacity", "blend"]));
 spec.sounds?.forEach((sound, i) => look(`sound ${i + 1}`, sound, ["media", "at", "for", "from", "track", "volume"]));
 const names = Object.values(files).map((path) => basename(path));
@@ -155,6 +155,7 @@ try {
       const label = `text ${index + 1} (${text.text})`, clip = state().createTextClip(tracks[text.track ?? "words"], seconds(text.at), text.text, seconds(text.for), text.style);
       if (!clip) { problems.push(`${label}: refused`); continue; }
       if (text.transform) state().updateTextTransform(clip.id, text.transform);
+      if (text.title3d) state().updateText3D(clip.id, { ...window.__openreelE2E.core.title3d.title3DSettings(clip, text.title3d.look, text.title3d.move), ...text.title3d });
       if (text.animation) {
         const { preset, in: inDuration = 0, out: outDuration = 0, unit, stagger, ...params } = text.animation;
         if (!state().updateTextAnimation(clip.id, { preset, params, inDuration: seconds(inDuration), outDuration: seconds(outDuration), ...(unit ? { unit } : {}), ...(stagger !== undefined ? { stagger: seconds(stagger) } : {}) })) problems.push(`${label}: animation refused`);

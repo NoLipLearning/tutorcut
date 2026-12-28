@@ -45,6 +45,7 @@ import {
 } from "./ShaderControls";
 import { ShaderPreviewBrowser } from "../../shaders/ShaderPreviewBrowser";
 import { useTextFontEdit } from "./useTextFontEdit";
+import { Title3DTiles } from "../Title3DTiles";
 import { useTextSelectionStore } from "../../../stores/text-selection-store";
 import { lazyWithRetry } from "./lazy-retry";
 import { useT } from "@openreel/i18n/react";
@@ -650,6 +651,7 @@ export const TextSection: React.FC<TextSectionProps> = ({ clipId, clipIds }) => 
         onChange={(shader) => handleStyleChange({ shader })}
       />
 
+      {isBatch && <Title3DTiles clips={targetClipIds.flatMap((id) => getTextClip(id) ?? [])} />}
       <Text3DControls clipId={clipId} clipIds={targetClipIds} />
     </div>
   );
@@ -886,7 +888,7 @@ const Text3DControls: React.FC<Text3DControlsProps> = ({ clipId, clipIds }) => {
               step={1}
               unit="px"
             />
-            <NumberInput key={`${numericScope}:Bevel Thickness`}
+            {!text3d?.look && <><NumberInput key={`${numericScope}:Bevel Thickness`}
               label={t("Bevel Thickness")}
               value={text3d?.bevelThickness ?? DEFAULT_TEXT_3D.bevelThickness}
               onChange={(bevelThickness) => apply({ bevelThickness })}
@@ -971,7 +973,7 @@ const Text3DControls: React.FC<Text3DControlsProps> = ({ clipId, clipIds }) => {
                   step={0.05}
                 />
               </>
-            )}
+            )}</>}
           </>
         )}
       </div>

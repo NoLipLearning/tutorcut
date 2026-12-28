@@ -36,6 +36,7 @@ Times are in frames, unless `"unit": "seconds"`.
 - `tracks` lists tracks from the bottom up. Left out, clips go under texts.
 - `over` puts effects on everything below: every track, or the tracks under the one named in `track` (add that name to `tracks` where it belongs). It takes `opacity` and `blend` too.
 - `keys` on an `over` move its effects' settings, `"effects[0].amount"` for example, counted from its own start.
+- A text with `"title3d": { "look": "gold", "move": "slam" }` is drawn in 3D. Looks: gold, chrome, copper, steel, glass, neon, plastic, stone, wood, lava. Moves: still, sway, push, orbit, fly-in, stand-up, spin, slam, fly-through.
 - A clip can be a ready-made 3D scene instead of media: `{ "scene": "projector-stage", "cast": ["face"], "pictures": ["moon", "sun"], "at": 0, "for": 60 }`. It takes effects, keys, transitions, `blend` and `transform` like any clip. See below.
 - `"onlyOn": "subject"` or `"background"` in any effect keeps it to the person or to what is behind them.
 - `"media": ["a", "b", "c"], "every": 2` steps through pictures, a new one every 2 frames.

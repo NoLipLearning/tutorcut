@@ -3255,12 +3255,7 @@ export const Preview: React.FC = () => {
             activeShapeClips.length > 0 ||
             activeTextClips.length > 0)
         ) {
-          if (hasVideoContent) {
-            fillPreviewBackground(ctx, time, canvas.width, canvas.height);
-          } else {
-            ctx.fillStyle = isDark ? "#0f0f11" : "#ffffff";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-          }
+          fillPreviewBackground(ctx, time, canvas.width, canvas.height);
           shouldClearCanvas = false;
         }
 
@@ -3633,7 +3628,8 @@ export const Preview: React.FC = () => {
         ? isDark
           ? "#18181b"
           : "#f4f4f5"
-        : emptyBg;
+        // Where nothing is, the exported file is black; the panel's own color only stands for an empty project.
+        : allTextClips.length || allShapeClips.length || timelineTracks.some((track) => track.clips.length) ? "#000000" : emptyBg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       let hasRenderedContent = false;
