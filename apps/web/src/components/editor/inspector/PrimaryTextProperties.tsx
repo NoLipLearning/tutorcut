@@ -32,6 +32,7 @@ export function PrimaryTextProperties({ clipId }: { clipId: string }) {
   const style = text.style;
   const shadowOpacity = parseMotionColor(style.shadowColor ?? "#000000")?.a;
   const styleKey = `${project.id}:${clipId}`;
+  const boxed = !!style.backgroundBox || (!!style.backgroundColor && style.backgroundColor !== "transparent");
   const remember = (value: Partial<TextStyle>) => disabledStyles.current.set(styleKey, {
     ...disabledStyles.current.get(styleKey), ...value,
   });
@@ -195,17 +196,18 @@ export function PrimaryTextProperties({ clipId }: { clipId: string }) {
         <label>
           {t("Background box")}
           <span>
-            <span>{!!style.backgroundColor && style.backgroundColor !== "transparent" ? t("on") : t("off")}</span>
+            <span>{boxed ? t("on") : t("off")}</span>
             <Switch
               aria-label={t("Background box")}
-              checked={
-                !!style.backgroundColor &&
-                style.backgroundColor !== "transparent"
-              }
+              checked={boxed}
               onCheckedChange={(enabled) => {
-                if (!enabled && style.backgroundColor && style.backgroundColor !== "transparent")
-                  remember({ backgroundColor: style.backgroundColor });
-                update({ backgroundColor: enabled ? disabledStyles.current.get(styleKey)?.backgroundColor ?? "#111214" : "transparent" });
+                if (!enabled) {
+                  if (boxed) remember({ backgroundColor: style.backgroundColor, backgroundBox: style.backgroundBox });
+                  update({ backgroundColor: "transparent", ...(style.backgroundBox ? { backgroundBox: undefined } : {}) });
+                  return;
+                }
+                const kept = disabledStyles.current.get(styleKey);
+                update(kept?.backgroundBox ? { backgroundBox: kept.backgroundBox, backgroundColor: kept.backgroundColor ?? "transparent" } : { backgroundColor: kept?.backgroundColor ?? "#111214" });
               }}
             />
           </span>

@@ -55,3 +55,9 @@ export const useThemeKitStore = create<{
 }));
 
 export const currentTheme = (): ThemeKit | undefined => { const { themes, currentId } = useThemeKitStore.getState(); return themes.find((theme) => theme.id === currentId); };
+
+/** What plain text starts with when a theme is chosen. The ready-made titles keep their own look. */
+export function themedText(): { fontFamily?: string; color?: string } {
+  const theme = currentTheme();
+  return theme ? { fontFamily: theme.font, color: theme.colors[2] } : {};
+}

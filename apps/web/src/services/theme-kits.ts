@@ -10,8 +10,9 @@ import { commitSequenceEdit } from "./sequence-commands";
 /** Gives the whole video, or what is selected, the theme's colors and title font. One undo step. */
 export async function putThemeOn(theme: ThemeKit, where: "video" | "selected"): Promise<void> {
   const ids = where === "selected" ? new Set(useUIStore.getState().selectedItems.map((item) => item.id)) : undefined, projectId = useProjectStore.getState().project.id;
-  const samples = new Map<string | number, Set<string>>();
-  for (const { style, text } of useProjectStore.getState().project.textClips ?? []) {
+  const samples = new Map<string | number, Set<string>>(), { textClips = [], timeline } = useProjectStore.getState().project;
+  for (const { id, trackId, style, text } of textClips) {
+    if ((ids && !ids.has(id)) || timeline.tracks.find((track) => track.id === trackId)?.locked) continue;
     const seen = samples.get(style.fontWeight) ?? new Set<string>();
     for (const character of text) seen.add(character);
     samples.set(style.fontWeight, seen);

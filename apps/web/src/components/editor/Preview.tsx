@@ -7748,6 +7748,16 @@ export const Preview: React.FC = () => {
     window.addEventListener("mouseup", stop);
   };
 
+  // The dot in the middle of a selected item moves it, but a plain click there still picks what lies in front of it.
+  const pressedAt = useRef<{ x: number; y: number } | null>(null);
+  const handlePictureClick = (e: React.MouseEvent) => {
+    const from = pressedAt.current;
+    pressedAt.current = null;
+    if (!from || cropMode || maskPenActive || Math.hypot(e.clientX - from.x, e.clientY - from.y) >= 4 || !(e.target as Element).closest?.("[data-quiet]")) return;
+    const item = pickAt(e.clientX, e.clientY);
+    if (item && !selectedItems.some((one) => one.id === item.id)) select({ type: item.type, id: item.id, trackId: item.trackId });
+  };
+
   const handlePictureDoubleClick = (e: React.MouseEvent) => {
     if (cropMode || maskPenActive || !(e.target instanceof Element) || e.target.closest("[data-end-handle], [data-resize-handle], [aria-pressed], textarea")) return;
     const item = pickAt(e.clientX, e.clientY);
@@ -8594,6 +8604,8 @@ export const Preview: React.FC = () => {
           }}
           onMouseMove={!isPlaying ? handlePictureMouseMove : undefined}
           onMouseDown={!isPlaying ? handlePictureMouseDown : undefined}
+          onMouseDownCapture={(event) => { pressedAt.current = { x: event.clientX, y: event.clientY }; }}
+          onClick={!isPlaying ? handlePictureClick : undefined}
           onDoubleClick={!isPlaying ? handlePictureDoubleClick : undefined}
           onMouseLeave={() => setPickable(false)}
         >

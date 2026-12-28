@@ -124,11 +124,12 @@ export function drawShape(ctx: Ctx, shape: ShapeClip, width: number, height: num
 
   if (style.fill.type !== "none") {
     ctx.globalAlpha = opacity * (style.fill.opacity ?? 1);
-    const picture = style.fill.type === "shader" && style.fill.shader ? options.shaderFill?.(style.fill.shader, size, size) : null;
+    const picture = style.fill.type === "shader" && style.fill.shader ? options.shaderFill?.(style.fill.shader, box?.w ?? size, box?.h ?? size) : null;
     if (picture) {
       ctx.save();
       ctx.clip();
-      ctx.drawImage(picture, -half, -half, size, size);
+      if (box) ctx.drawImage(picture, cx - box.w / 2, cy - box.h / 2, box.w, box.h);
+      else ctx.drawImage(picture, -half, -half, size, size);
       ctx.restore();
     } else {
       ctx.fillStyle = style.fill.type === "gradient" && style.fill.gradient ? gradientOf(ctx, style.fill.gradient, box?.w ?? size, box?.h ?? size) : style.fill.color || "#000000";
