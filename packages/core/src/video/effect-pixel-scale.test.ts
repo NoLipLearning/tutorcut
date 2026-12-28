@@ -38,4 +38,9 @@ describe("effect pixel scale", () => {
     expect(pixelParamsOf("gaussian-blur")).toEqual(["blurX", "blurY"]);
     expect(pixelParamsOf("not-an-effect")).toEqual([]);
   });
+
+  it("also converts the pixel settings an effect leaves at their usual value", () => {
+    const [outline] = scaleEffectPixels([{ type: "hyper-outline", params: { width: 10 } }], 0.5);
+    expect(outline.params).toEqual({ width: 5, glow: 27.5 });
+  });
 });
