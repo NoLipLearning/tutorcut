@@ -40,7 +40,7 @@ function cutOutOf(image: ImageBitmap): OffscreenCanvas | null {
 
 export type MaskSource = (image: ImageBitmap) => Promise<ImageData | null>;
 
-const LOOK = 512;
+const LOOK = 640;
 let clock = 0;
 /** Every frame is looked at on its own: an export that starts in the middle must cut out the same shape as a full one. */
 export const findPerson: MaskSource = async (image) => {
