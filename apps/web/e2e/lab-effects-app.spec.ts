@@ -61,8 +61,8 @@ test("the settings: three looks, listening to the sound, and undo", async ({ pag
   if (process.env.LOOK_OUT) await page.screenshot({ path: `${process.env.LOOK_OUT}/ui5.png` });
 });
 
-/** Every third effect goes together: that keeps the two slow ones, which look for the person in many moments of each frame, apart. */
-const PARTS = 3;
+/** Each effect by itself, so that the slow ones, which look for the person in many moments of each frame, run on different machines. */
+const PARTS = 9;
 for (let part = 0; part < PARTS; part++) {
   test(`an exported file shows what the preview shows (part ${part + 1}/${PARTS})`, async ({ page }, testInfo) => {
     test.setTimeout(1_500_000);
@@ -82,7 +82,8 @@ for (let part = 0; part < PARTS; part++) {
     for (const frame of frames) {
       await seek(page, frame / 30 + 0.001);
       await settle(page, 1200);
-      await waitForPresentedPlayhead(page);
+      // Without a graphics card the first picture with the person cut out in many moments takes a while.
+      await waitForPresentedPlayhead(page, 180_000);
       shown.push(await page.evaluate(async () => {
         const read = () => { const g = new OffscreenCanvas(160, 90).getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high"; g.drawImage(document.querySelector('canvas[aria-label^="Program frame"]') as HTMLCanvasElement, 0, 0, 160, 90); return Array.from(g.getImageData(0, 0, 160, 90).data).filter((_, i) => i % 4 < 3); };
         // Until the monitor has settled on the finished picture.
@@ -96,7 +97,7 @@ for (let part = 0; part < PARTS; part++) {
     const started = Date.now();
     await exportTo(page, file, 900_000);
     console.log(`[lab] exported in ${Math.round((Date.now() - started) / 1000)} s`);
-    expect(types).toHaveLength(3);
+    expect(types).toHaveLength(1);
     const rows = types.map((type, i) => {
       const out = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-vf", `select=eq(n\\,${frames[i]}),scale=160:90:flags=area:in_color_matrix=bt709,format=rgb24`, "-frames:v", "1", "-f", "rawvideo", "-"], { maxBuffer: 1 << 24 });
       expect(out.length, type).toBe(160 * 90 * 3);

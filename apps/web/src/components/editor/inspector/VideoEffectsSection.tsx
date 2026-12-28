@@ -1280,9 +1280,17 @@ export function EffectTypeSelector({ onSelect, onSelectShader, disabled, mediaKi
     finally { pending.current = false; }
   };
   React.useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
+  // The list hangs on its button. When the panel grows above and pushes the button off the screen, the list would go with it.
+  const button = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (!open || !button.current || typeof IntersectionObserver === "undefined") return;
+    const watch = new IntersectionObserver(([seen]) => { if (!seen.isIntersecting) seen.target.scrollIntoView({ block: "nearest" }); });
+    watch.observe(button.current);
+    return () => watch.disconnect();
+  }, [open]);
   return <Popover open={open} onOpenChange={next => { if (next) navigated.current = false; setOpen(next); }}>
     <PopoverTrigger asChild>
-      <Button variant="outline" type="button" aria-label={t("Add Effect")} disabled={disabled}
+      <Button ref={button} variant="outline" type="button" aria-label={t("Add Effect")} disabled={disabled}
         className="h-7 w-full justify-center gap-1.5 rounded-md border-primary/30 bg-primary/10 px-2.5 text-xs text-primary hover:bg-primary/20">
         {t("Add Effect")} <ChevronDown size={12} aria-hidden />
       </Button>
