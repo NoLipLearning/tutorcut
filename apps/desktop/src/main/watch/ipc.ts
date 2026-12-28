@@ -142,7 +142,7 @@ export function watchFolderManagerForTests(): WatchFolderManager {
   return getManager();
 }
 
-async function pickFolder(event: IpcMainInvokeEvent, title: string): Promise<string | null> {
+export async function pickFolder(event: IpcMainInvokeEvent, title: string): Promise<string | null> {
   const owner = BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getFocusedWindow() ?? undefined;
   const options = { title, properties: ["openDirectory", "createDirectory"] as Array<"openDirectory" | "createDirectory"> };
   const res = await withNativeDialog(() => (owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options)));

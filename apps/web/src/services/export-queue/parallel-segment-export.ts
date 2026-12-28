@@ -52,14 +52,14 @@ export interface ParallelPlan {
 export function planParallelExport(
   project: Project,
   settings: VideoExportSettings,
-  machine: { logicalCores: number; memoryBytes: number; pressure?: "normal" | "elevated" | "critical"; forceWorkers?: number },
+  machine: { logicalCores: number; memoryBytes: number; pressure?: "normal" | "elevated" | "critical"; forceWorkers?: number; atLeastOne?: boolean },
 ): { plan: ParallelPlan | null; reasons: readonly string[] } {
   const decision = decideSegments(project, settings);
   if (!decision.parallel) return { plan: null, reasons: decision.reasons };
   const totalFrames = decision.segments.at(-1)!.endFrame;
   const invalid = validateSegments(decision.segments, totalFrames);
   if (invalid) return { plan: null, reasons: [invalid] };
-  const workers = chooseSegmentWorkers({
+  const fitting = chooseSegmentWorkers({
     logicalCores: machine.logicalCores,
     systemMemoryBytes: machine.memoryBytes,
     width: settings.width,
@@ -69,6 +69,8 @@ export function planParallelExport(
   });
   // A forced count (benchmarks run the same plan one segment at a time to compare it with the concurrent run) skips the machine check.
   if (machine.forceWorkers !== undefined) return { plan: { segments: decision.segments, workers: Math.max(1, Math.min(8, Math.floor(machine.forceWorkers))), totalFrames }, reasons: [] };
+  // An export that must survive a crash is rendered in pieces even where only one worker fits.
+  const workers = machine.atLeastOne ? Math.max(1, fitting) : fitting;
   if (workers < 1) return { plan: null, reasons: ["This computer has no room for the render workers."] };
   return { plan: { segments: decision.segments, workers, totalFrames }, reasons: [] };
 }
@@ -106,6 +108,7 @@ export async function tryParallelSegmentExport(args: {
     memoryBytes: hardware.memory.totalBytes,
     pressure: getMemoryGovernor().policy.pressure,
     forceWorkers: (window as { __openreelSegmentWorkers?: number }).__openreelSegmentWorkers,
+    atLeastOne: job.resumable,
   });
   // Why an export stays one stream is `reasons`; the export simply runs serially.
   if (!plan) return null;
@@ -133,6 +136,7 @@ export async function tryParallelSegmentExport(args: {
       },
       segments: plan.segments,
       workers: plan.workers,
+      ...(job.resumable ? { resumable: true } : {}),
     });
     sessionId = started.sessionId;
     activeCancel = () => void segments.cancel(started.sessionId).catch(() => undefined);

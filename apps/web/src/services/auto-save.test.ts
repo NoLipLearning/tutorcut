@@ -111,6 +111,20 @@ describe("AutoSaveManager", () => {
     manager.stop();
   });
 
+  it("saves during a long run of edits instead of waiting for the first pause", async () => {
+    vi.useFakeTimers();
+    const manager = new AutoSaveManager({ debounceTime: 2000, maxWait: 5000, interval: 600_000 });
+    const save = vi.fn().mockResolvedValue(undefined);
+    (manager as unknown as { save(value: Project): Promise<void> }).save = save;
+    manager.start(() => project("Initial"));
+    for (let i = 1; i <= 24; i++) {
+      manager.markDirty(project(`Edit ${i}`));
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(save.mock.calls.map(([saved]) => saved.name)).toEqual(["Edit 10", "Edit 20"]);
+    manager.stop();
+  });
+
   it("saves content changes even when timestamps and item counts are identical", async () => {
     const manager = new AutoSaveManager();
     const save = vi.fn().mockResolvedValue(undefined);

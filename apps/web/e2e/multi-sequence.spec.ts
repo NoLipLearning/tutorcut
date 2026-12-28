@@ -17,6 +17,7 @@ import {
   snapStable,
   splitIntoThree,
   undo,
+  reloadEditor,
 } from "./helpers";
 
 /**
@@ -246,7 +247,7 @@ test.describe("Multi-sequence projects", () => {
     // Autosave, reload, recover: everything persists.
     const before = await seqState(page);
     await page.evaluate(() => (window as unknown as { __openreelE2E: { project: { getState(): any } } }).__openreelE2E.project.getState().forceSave());
-    await page.reload();
+    await reloadEditor(page);
     await page.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 60_000 }).catch(() => undefined);
     const recovered = await page.evaluate(async (savedProjectId) => {
       const store = (window as unknown as { __openreelE2E: { project: { getState(): any; setState(v: unknown): void } } }).__openreelE2E.project;
@@ -308,7 +309,7 @@ test.describe("Multi-sequence projects", () => {
     expect(saved.sequences).toHaveLength(2);
 
     await page.evaluate(() => (window as unknown as { __openreelE2E: { project: { getState(): any } } }).__openreelE2E.project.getState().forceSave());
-    await page.reload();
+    await reloadEditor(page);
     await page.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 60_000 }).catch(() => undefined);
     const recovered = await page.evaluate(async (savedProjectId) => {
       const store = (window as unknown as { __openreelE2E: { project: { getState(): any; setState(v: unknown): void } } }).__openreelE2E.project;

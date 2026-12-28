@@ -7,6 +7,7 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { useProjectStore } from "../stores/project-store";
 import { useEngineStore } from "../stores/engine-store";
 import { openEditorProject } from "../services/project-replacement";
+import { backupCopies } from "../services/backup-copies";
 import { autoSaveManager } from "../services/auto-save";
 import { UpdateBanner } from "./UpdateBanner";
 import {
@@ -244,14 +245,17 @@ export function DesktopApp(): JSX.Element {
   useEffect(() => {
     const lifecycle = window.openreel?.lifecycle;
     if (!lifecycle) return;
-    const offQuery = lifecycle.onQueryUnsaved(() =>
-      autoSaveManager.hasUnsavedChanges(
+    const offQuery = lifecycle.onQueryUnsaved(() => {
+      // The window may close right after this answer: hand over the waiting backup copy first.
+      void backupCopies.flush();
+      return autoSaveManager.hasUnsavedChanges(
         useProjectStore.getState().getFullProject(),
-      ),
-    );
-    const offFlush = lifecycle.onFlush(() =>
-      useProjectStore.getState().forceSave(),
-    );
+      );
+    });
+    const offFlush = lifecycle.onFlush(async () => {
+      await useProjectStore.getState().forceSave();
+      void backupCopies.flush();
+    });
     return () => {
       offQuery();
       offFlush();

@@ -1,5 +1,6 @@
 import { currentBurnInSource } from "../../../utils/burn-in-source";
 import { useProjectStore } from "../../../stores/project-store";
+import { useTimelineStore } from "../../../stores/timeline-store";
 import {
   titleEngine,
   getAnimatedVideoEffects,
@@ -1923,6 +1924,11 @@ const applyEffectsToFrameWithInput = async (
   return graded;
 };
 
+const isVideoClip = (clip: VideoEffectSource | undefined): boolean => {
+  const mediaId = clip && "mediaId" in clip ? clip.mediaId : undefined;
+  return !!mediaId && useProjectStore.getState().getMediaItem(mediaId as string)?.type === "video";
+};
+
 const applyEffectsToFrameGraded = async (
   clipId: string,
   frame: ImageBitmap,
@@ -1993,6 +1999,23 @@ const applyEffectsToFrameGraded = async (
     const sampled = sampledGrading
       ? { tone: sampledGrading.tone, vignette: sampledGrading.vignette, temperature: sampledGrading.temperature, tint: sampledGrading.tint, hueCurves: sampledGrading.hueCurves }
       : undefined;
+
+    // Grain, grid lines and glitch blocks have a size in pixels that small footage cannot hold. The export decodes
+    // video at the project's size before effects, so a still monitor does the same. Playback keeps the footage size.
+    if (
+      enabledEffects.length > 0 &&
+      useTimelineStore.getState().playbackState !== "playing" &&
+      isVideoClip(effectFrame?.clip)
+    ) {
+      const size = effectsBridge.projectFitSize(processedFrame);
+      if (size) {
+        try {
+          adopt(await createImageBitmap(processedFrame, {
+            resizeWidth: size.width, resizeHeight: size.height, resizeQuality: "high",
+          }));
+        } catch {}
+      }
+    }
 
     // The whole stack on the WebGPU grade chain when every stage has a WGSL port: one upload, no bitmap per stage.
     if (enabledEffects.length > 0 || Object.keys(colorGrading).length > 0 || sampled) {

@@ -1479,7 +1479,7 @@ export class VideoEffectsEngine {
       const cap = Math.floor(Math.min(width, height) * 0.15);
       margin = Math.max(
         4,
-        Math.min(cap, Math.ceil(blur + Math.max(Math.abs(offsetX), Math.abs(offsetY))) + 2),
+        Math.min(cap, Math.ceil(blur + Math.max(Math.abs(offsetX), Math.abs(offsetY)))),
       );
     }
 

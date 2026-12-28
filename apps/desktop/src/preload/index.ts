@@ -85,6 +85,13 @@ contextBridge.exposeInMainWorld("openreel", {
       }
     },
   },
+  backups: {
+    get: () => ipcRenderer.invoke(CHANNELS.backupsGet, undefined),
+    setEnabled: (enabled: boolean) => ipcRenderer.invoke(CHANNELS.backupsSetEnabled, { enabled }),
+    pickFolder: (title: string) => ipcRenderer.invoke(CHANNELS.backupsPickFolder, { title }),
+    save: (copy: unknown) => ipcRenderer.invoke(CHANNELS.backupsSave, copy),
+    list: () => ipcRenderer.invoke(CHANNELS.backupsList, undefined),
+  },
   ingest: {
     resolveFolders: (args: unknown) => ipcRenderer.invoke(CHANNELS.ingestResolveFolders, args),
     enqueueProxies: (args: unknown) => ipcRenderer.invoke(CHANNELS.ingestProxyEnqueue, args),
@@ -168,6 +175,15 @@ contextBridge.exposeInMainWorld("openreel", {
     finishAudio: (jobId: string) => ipcRenderer.invoke(CHANNELS.exportFinishAudio, { jobId }),
     encodeDolbyAudio: (args: unknown) => ipcRenderer.invoke(CHANNELS.exportEncodeDolbyAudio, args),
     cancel: (jobId: string) => ipcRenderer.invoke(CHANNELS.exportCancel, { jobId }),
+    /** Where a queued export is written: a working name beside its destination, renamed once it is complete. */
+    prepareOutput: (args: unknown) => ipcRenderer.invoke(CHANNELS.exportPrepareOutput, args),
+    finishOutput: (destination: string) => ipcRenderer.invoke(CHANNELS.exportFinishOutput, { destination }),
+    /** Forget the finished pieces and the working file of an export that is not wanted any more. */
+    discard: (jobId: string, destination?: string) => ipcRenderer.invoke(CHANNELS.exportDiscard, { jobId, destination }),
+    /** Read a finished export back: length, picture and sound. Null when the check could not run. */
+    checkFile: (args: unknown) => ipcRenderer.invoke(CHANNELS.exportCheckFile, args),
+    /** Free bytes where the file goes and where the export keeps its working files. */
+    freeSpace: (path?: string) => ipcRenderer.invoke(CHANNELS.exportFreeSpace, { path }),
     probeSource: (path: string) => ipcRenderer.invoke(CHANNELS.exportProbeSource, { path }),
     probeGopTypes: (path: string, startTime: number, frames: number) =>
       ipcRenderer.invoke(CHANNELS.exportProbeGopTypes, { path, startTime, frames }),
@@ -363,7 +379,7 @@ contextBridge.exposeInMainWorld("openreel", {
    */
   exportSegments: {
     start: (args: unknown) => ipcRenderer.invoke(CHANNELS.exportSegmentsStart, args),
-    cancel: (sessionId: string) => ipcRenderer.invoke(CHANNELS.exportSegmentsCancel, { sessionId }),
+    cancel: (sessionId: string, keep?: boolean) => ipcRenderer.invoke(CHANNELS.exportSegmentsCancel, { sessionId, keep }),
     init: (sessionId: string) => ipcRenderer.invoke(CHANNELS.exportSegmentsInit, { sessionId }),
     next: (sessionId: string) => ipcRenderer.invoke(CHANNELS.exportSegmentsNext, { sessionId }),
     writeAudioChunk: (sessionId: string, chunk: ArrayBuffer, position: number) =>

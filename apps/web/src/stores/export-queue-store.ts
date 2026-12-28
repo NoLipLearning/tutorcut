@@ -18,6 +18,8 @@ import {
   reportExportProgress,
   resetExportProgress,
   retryExportJob,
+  segmentExportBlocker,
+  setExportJobDestination,
   setExportQueuePaused,
   startExportJob,
   ProgressEstimator,
@@ -69,6 +71,18 @@ export interface EnqueueInput {
   readonly outputName?: string;
   /** Sequence to render (default: the active one). */
   readonly sequenceId?: string;
+  /** Desktop: the file to write. */
+  readonly destination?: string;
+  /** Desktop: write into the videos folder when no file was chosen. */
+  readonly toVideosFolder?: boolean;
+}
+
+/** From this length on, a desktop export is rendered in pieces that survive a crash or a power cut. */
+export const RESUMABLE_MIN_SECONDS = 120;
+
+/** Whether an export of `seconds` with these settings can be continued after a crash. */
+export function canResumeExport(settings: VideoExportSettings, seconds: number): boolean {
+  return Boolean(window.openreel?.exportSegments && window.openreel.export?.prepareOutput) && seconds >= RESUMABLE_MIN_SECONDS && segmentExportBlocker(settings) === null;
 }
 
 export interface EnqueueStemsInput {
@@ -104,6 +118,8 @@ interface ExportQueueStore {
   pause: () => void;
   cancel: (id: string) => void;
   retry: (id: string) => void;
+  /** Run a cut-off job next, right away. */
+  resume: (id: string) => void;
   remove: (id: string) => void;
   move: (id: string, toQueuedIndex: number) => void;
   clearFinished: () => void;
@@ -140,6 +156,11 @@ function persistSoon(get: () => ExportQueueStore): void {
     saveTimer = null;
     void saveQueueState(get().queue);
   }, 400);
+}
+
+/** Desktop: drop the finished pieces of an export that will not be continued. */
+function forgetPieces(job: ExportJob): void {
+  if (job.resumable || job.destination) void window.openreel?.export?.discard?.(job.id, job.destination).catch(() => undefined);
 }
 
 function liveSnapshotIds(queue: ExportQueueState): Set<string> {
@@ -190,6 +211,7 @@ export const useExportQueueStore = create<ExportQueueStore>((set, get) => {
       const fresh = get().queue.jobs.find((j) => j.id === job.id) ?? job;
       const hooks = {
         isCancelled: () => cancelRequests.has(job.id) || get().queue.jobs.find((j) => j.id === job.id)?.status !== "running",
+        onDestination: (path: string) => apply((s) => setExportJobDestination(s, job.id, path), true),
         onProgress: (progress: number, phase: string) => {
           const now = Date.now();
           const eta = estimator.update(progress).etaSeconds;
@@ -335,6 +357,9 @@ export const useExportQueueStore = create<ExportQueueStore>((set, get) => {
           settings: { ...settings, range: undefined },
           range,
           usePreviews: input.usePreviews ?? true,
+          ...(input.destination ? { destination: input.destination } : {}),
+          ...(input.toVideosFolder ? { toVideosFolder: true } : {}),
+          ...((input.destination || input.toVideosFolder) && canResumeExport(settings, seconds) ? { resumable: true } : {}),
           createdAt: Date.now(),
           totalFrames: Math.max(1, Math.ceil(seconds * settings.frameRate - 1e-7)),
         });
@@ -405,6 +430,7 @@ export const useExportQueueStore = create<ExportQueueStore>((set, get) => {
         cancelRunningStemsJob();
       }
       apply((s) => cancelExportJob(s, id, Date.now()), true);
+      forgetPieces(job);
     },
 
     retry: (id) => {
@@ -412,11 +438,17 @@ export const useExportQueueStore = create<ExportQueueStore>((set, get) => {
       if (!get().queue.paused) void pump();
     },
 
+    resume: (id) => {
+      apply((s) => setExportQueuePaused(moveExportJob(retryExportJob(s, id), id, 0), false), true);
+      void pump();
+    },
+
     remove: (id) => {
       const job = get().queue.jobs.find((j) => j.id === id);
       if (!job || job.status === "running") return;
       snapshots.delete(id);
       if (job.output?.storage === "browser") void deleteBrowserOutput(id, jobOutputExt(job));
+      if (job.status !== "completed") forgetPieces(job);
       apply((s) => removeExportJob(s, id), true);
       void pruneStorage(() => liveSnapshotIds(get().queue));
     },
@@ -471,6 +503,10 @@ export const useExportQueueStore = create<ExportQueueStore>((set, get) => {
         queue: { jobs: [...restored.jobs, ...current.jobs.filter((job) => !known.has(job.id))], paused: true },
       });
       void saveQueueState(get().queue);
+      if (restored.jobs.some((job) => job.status === "interrupted" && stored.jobs.find((old) => old.id === job.id)?.status === "running")) {
+        set({ panelOpen: true });
+        toast.info(translateNow("Your export was cut off"), translateNow("Press Continue in the export queue to finish it."));
+      }
     },
   };
 });
@@ -493,6 +529,7 @@ export function addDialogExportToQueue(
     presetLabel: meta.presetLabel,
     usePreviews: meta.usePreviews,
     sequenceId: meta.sequenceId ?? undefined,
+    ...(window.openreel?.export?.prepareOutput ? { toVideosFolder: true } : {}),
   });
   if (job) {
     store.setPanelOpen(true);
@@ -508,6 +545,18 @@ export function addDialogStemsToQueue(input: EnqueueStemsInput): ExportJob | nul
   if (job) {
     store.setPanelOpen(true);
     toast.info(translateNow("Stems added to export queue"), translateNow("{outputName} will render the project as it is now.", { outputName: String(job.outputName) }));
+  }
+  return job;
+}
+
+/** Desktop: run a long export now, through the queue, so it can be continued if anything stops it. */
+export function startResumableExport(settings: VideoExportSettings, destination: string): ExportJob | null {
+  const store = useExportQueueStore.getState();
+  const outputName = destination.split(/[\\/]/).pop();
+  const job = store.enqueue({ settings, presetLabel: "Custom", usePreviews: false, outputName, destination });
+  if (job) {
+    store.setPanelOpen(true);
+    store.start();
   }
   return job;
 }

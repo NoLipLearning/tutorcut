@@ -98,6 +98,17 @@ export const shape = (clips: ClipState[]) =>
  */
 export const importInput = (page: Page): Locator => page.locator('[data-tour="assets"] input[type="file"]');
 
+/**
+ * Reload the editor the way a crash would. The app then offers the saved work, at a moment nobody controls (after an
+ * async look at the stored saves), so the offer is closed whenever it gets in the way of the next step.
+ */
+export async function reloadEditor(page: Page): Promise<void> {
+  await page.addLocatorHandler(page.getByRole("dialog").filter({ hasText: "We saved your work" }), async (offer) => {
+    await offer.getByRole("button", { name: "Close dialog" }).click();
+  });
+  await page.reload();
+}
+
 export async function openEditor(page: Page, fixturePath = FIXTURE_PATH): Promise<void> {
   await page.addInitScript(() => {
     try {

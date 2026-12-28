@@ -112,6 +112,7 @@ import { findProjectMissingPlugins } from "./services/native-plugin-report";
 import { getPluginRackPreview, usePluginRackPreviewState } from "./services/plugin-rack-preview";
 import { analyzeBusLoudnessNow, previewStemPlan, renderProjectStems } from "./services/audio-stems";
 import * as graphicCommands from "./services/graphic-commands";
+import * as exportSafety from "./services/export-safety";
 import * as sequenceCommands from "./services/sequence-commands";
 import { useGraphicTemplatesStore } from "./stores/graphic-templates-store";
 import { getBuiltInGraphicTemplate, parseGraphicTemplatePackage, serializeGraphicTemplate, fingerprintBlob, computeFingerprint, fingerprintMismatch } from "@openreel/core";
@@ -171,6 +172,7 @@ export async function prepareE2EHook(): Promise<void> {
 
 export function installE2EHook(): void {
   (window as unknown as { __openreelE2E?: unknown }).__openreelE2E = {
+    exportSafety,
     project: useProjectStore,
     /** Object mask tool and Remove Object UI state (tracking tolerance, running analysis). */
     objectMask: useObjectMaskStore,

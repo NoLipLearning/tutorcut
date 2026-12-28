@@ -8,6 +8,13 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
 - Importing an MP4 and an MP3, adding a title, and exporting: the exported MP4 has picture, title and sound.
 - The automatic tests for the editor, the engine, the desktop app and the smaller packages.
 
+- Closing the desktop app by force 20 times while editing, saving and exporting: the project came back every
+  time, with at most 5 seconds of edits lost. Losing the app's storage and unplugging a media drive were also
+  recovered from (`docs/safe-saves.md`).
+- A one-hour export with a forced close halfway: it carried on and the file is complete. Memory use of the desktop
+  app stays flat during a long export.
+- Every effect looks the same in the preview and in the export, while paused.
+
 ## Not checked yet
 
 - The desktop app on Windows and on Mac.
@@ -17,6 +24,7 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
 
 ## Known gaps
 
+- **Exports started by an AI agent, and separate audio stems,** do not get the finished-file check yet.
 - **Needs internet the first time:** the fallback video converter, face and background tools, noise removal
   and speech-to-text download their parts from the web (unpkg, jsDelivr, Hugging Face).
 - **Share and Collaborate** still point at OpenReel's servers. Do not use them for private videos.

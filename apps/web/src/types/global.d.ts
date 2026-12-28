@@ -720,10 +720,23 @@ export interface OpenReelProjectManagerBridge {
   onEvent(cb: (event: OpenReelProjectManagerEvent) => void): () => void;
 }
 
+export interface OpenReelBackupSettings {
+  enabled: boolean;
+  folder: string;
+}
+export interface OpenReelBackupsBridge {
+  get(): Promise<OpenReelBackupSettings>;
+  setEnabled(enabled: boolean): Promise<OpenReelBackupSettings>;
+  pickFolder(title: string): Promise<OpenReelBackupSettings>;
+  save(copy: { projectId: string; projectName: string; timestamp: number; data: string }): Promise<{ path: string } | null>;
+  list(): Promise<Array<{ path: string; projectId: string; projectName: string; timestamp: number }>>;
+}
+
 declare global {
   interface Window {
     openreel?: {
       ingest?: OpenReelIngestBridge;
+      backups?: OpenReelBackupsBridge;
       projectManager?: OpenReelProjectManagerBridge;
       mediaBrowser?: OpenReelMediaBrowserBridge;
       watchFolders?: OpenReelWatchFoldersBridge;
@@ -841,6 +854,15 @@ declare global {
             sourceContentHash?: string;
           },
         ): Promise<{ frames: number }>;
+        /** Where a queued export is written: a working name beside its destination, renamed once it is complete. */
+        prepareOutput?(args: { destination?: string; fileName: string }): Promise<{ destination: string; workPath: string }>;
+        finishOutput?(destination: string): Promise<{ path: string; bytes: number }>;
+        /** Forget the finished pieces and the working file of an export that is not wanted any more. */
+        discard?(jobId: string, destination?: string): Promise<void>;
+        /** Read a finished export back: length, picture and sound. Null when the check could not run. */
+        checkFile?(args: { path: string; durationSeconds: number; audioSeconds: number; frameRate: number }): Promise<import("@openreel/core").FinishedFileFacts | null>;
+        /** Free bytes where the file goes and where the export keeps its working files; null when unknown. */
+        freeSpace?(path?: string): Promise<{ destination: number | null; scratch: number | null }>;
         /** How ffmpeg decodes a source file's video: codec, pixel format and the colour tags it carries. */
         probeSource(path: string): Promise<{
           codec: string;
@@ -934,7 +956,8 @@ declare global {
       /** Parallel segment export: the editor starts a session, hidden worker windows render its segments and audio. */
       exportSegments?: {
         start(args: unknown): Promise<{ sessionId: string; encoder: string }>;
-        cancel(sessionId: string): Promise<void>;
+        /** `keep` leaves the finished pieces of a resumable export for the next try. */
+        cancel(sessionId: string, keep?: boolean): Promise<void>;
         init(sessionId: string): Promise<unknown>;
         next(sessionId: string): Promise<unknown>;
         writeAudioChunk(sessionId: string, chunk: ArrayBuffer, position: number): Promise<void>;

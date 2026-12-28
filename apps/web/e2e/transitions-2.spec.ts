@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { openHookPage } from "./helpers";
+import { openHookPage, reloadEditor } from "./helpers";
 import { openWithClips } from "./lumetri-basic-lib";
 import { ensureTransitionFixtures } from "./custom-transitions-lib";
 import { applyLibraryPresetAndExport, reopenWithClips, runGpuTransitionParity, runNewTransitionParity, runPeelShadow, saveSplitToLibrary, storedLibraryPresets } from "./transitions-2-lib";
@@ -44,7 +44,7 @@ test("a library preset survives a reload, applies and undoes, and the export mat
   expect(before).toMatchObject([{ name: "White split", type: "split", params: { orientation: "horizontal", borderWidth: 10, borderColor: "#ffffff" } }]);
 
   // A new page load is a new editor session: the project is gone, the library is not.
-  await page.reload();
+  await reloadEditor(page);
   ids = await reopenWithClips(page, ["ct-red.mp4", "ct-blue.mp4"]);
   expect(await storedLibraryPresets(page)).toEqual(before);
 

@@ -312,11 +312,8 @@ const CLIP_SECONDS = 2;
  */
 export async function reopenWithClips(page: Page, names: string[]): Promise<string[]> {
   await page.goto("/");
-  await page.getByRole("button", { name: "Start Fresh" }).click({ timeout: 15_000 }).catch(() => undefined);
   await page.getByRole("button", { name: /Horizontal/ }).click();
   await page.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 60_000 });
-  // Another offer can arrive once the new project starts saving.
-  await page.getByRole("button", { name: "Start Fresh" }).click({ timeout: 5_000 }).catch(() => undefined);
   await page.evaluate(async () => {
     const h = (window as unknown as { __openreelE2E: { project: { getState(): Record<string, any> } } }).__openreelE2E;
     await h.project.getState().updateSettings({ width: 640, height: 360 });

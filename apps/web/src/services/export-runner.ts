@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { prepareObjectRemovalForExport } from "./export-object-removal";
 import { ensureProjectFonts } from "./project-fonts";
+import { assertReadyToExport, missingMediaError, checkFinishedBlob, checkFinishedPath, type CheckedWritable } from "./export-safety";
 import { toast } from "../stores/notification-store";
 import { reportExportLoudness } from "./export-loudness-report";
 import { createExportFrameSource, getUseExportPreviews, isExportActive } from "./export-queue/export-queue-activity";
 import {
+  DEFAULT_VIDEO_SETTINGS,
   describeExportSource,
   getExportEngine,
   type VideoExportSettings,
@@ -230,7 +232,10 @@ async function createOpfsDownloadWritable(
     return null;
   }
 
-  return {
+  const sink = {
+    // The finished file is read back before the download starts, so a broken one is never handed over.
+    inBrowserStorage: true,
+    checkFinished: undefined as CheckedWritable["checkFinished"],
     async seek(position: number) {
       await writable.seek(position);
     },
@@ -247,6 +252,7 @@ async function createOpfsDownloadWritable(
         await root.removeEntry(tmpName).catch(() => undefined);
         throw new Error("Export produced an empty file");
       }
+      await sink.checkFinished?.(file);
       triggerAnchorDownload(file, filename, () => {
         root.removeEntry(tmpName).catch(() => undefined);
       });
@@ -259,7 +265,8 @@ async function createOpfsDownloadWritable(
       }
       await root.removeEntry(tmpName).catch(() => undefined);
     },
-  } as unknown as FileSystemWritableFileStream;
+  };
+  return sink as unknown as FileSystemWritableFileStream;
 }
 
 function createBufferedDownloadWritable(
@@ -282,6 +289,7 @@ function createBufferedDownloadWritable(
     buffer = next;
   };
   const sink = {
+    checkFinished: undefined as CheckedWritable["checkFinished"],
     async seek(position: number) { checkOpen(); validPosition(position); cursor = position; },
     async write(data: unknown) {
       checkOpen();
@@ -305,7 +313,9 @@ function createBufferedDownloadWritable(
     async close() {
       checkOpen();
       if (!length) throw new Error("Export produced an empty file");
-      triggerAnchorDownload(new Blob([buffer.slice(0, length)], { type: mime }), filename);
+      const file = new Blob([buffer.slice(0, length)], { type: mime });
+      await sink.checkFinished?.(file);
+      triggerAnchorDownload(file, filename);
       finished = true;
       buffer = new Uint8Array(0);
     },
@@ -396,7 +406,13 @@ export async function createDownloadWritable(
       });
       destinationChosen = true;
       // A chosen destination that fails to open must be reported, not changed.
-      return await handle.createWritable();
+      const native = (await handle.createWritable()) as CheckedWritable;
+      const close = native.close.bind(native);
+      native.close = async () => {
+        await close();
+        await native.checkFinished?.(await handle.getFile());
+      };
+      return native;
     } catch (error) {
       if (destinationChosen) throw error;
       const name = error && typeof error === "object" && "name" in error ? String(error.name) : "";
@@ -541,6 +557,19 @@ export function useExportRunner(options: ExportRunnerOptions): UseExportRunner {
       const engine = getExportEngine();
       let generator: ReturnType<typeof engine.exportVideo> | undefined;
       try {
+        const desktopPath = window.openreel?.platform === "desktop" ? (window as { __openreelExportPath?: string }).__openreelExportPath : undefined;
+        await assertReadyToExport(project, { ...DEFAULT_VIDEO_SETTINGS, ...videoSettings }, {
+          path: desktopPath,
+          inBrowserStorage: (writableStream as { inBrowserStorage?: boolean }).inBrowserStorage,
+        });
+        checkCurrent();
+        const showChecking = () => setState((prev) => ({ ...prev, progress: 99, phase: translateNow("Checking the finished video...") }));
+        if (!desktopPath) {
+          (writableStream as CheckedWritable).checkFinished = async (file) => {
+            showChecking();
+            await checkFinishedBlob(file, project, videoSettings);
+          };
+        }
         await engine.initialize();
         checkCurrent();
         await ensureProjectFonts(project);
@@ -577,6 +606,11 @@ export function useExportRunner(options: ExportRunnerOptions): UseExportRunner {
           }));
         }
 
+        if (finalResult?.success && desktopPath) {
+          showChecking();
+          await checkFinishedPath(desktopPath, project, videoSettings);
+          checkCurrent();
+        }
         if (finalResult?.success) {
           const smartRender = finalResult.stats?.smartRender;
           const sourceMedia = finalResult.stats?.sourceMedia;
@@ -594,7 +628,8 @@ export function useExportRunner(options: ExportRunnerOptions): UseExportRunner {
         }
       } catch (error) {
         await writableStream.abort().catch(() => undefined);
-        throw error;
+        if (error instanceof DOMException && error.name === "AbortError") throw error;
+        throw (await missingMediaError(project)) ?? error;
       } finally {
         // Closing a generator runs cleanup if cancellation lands at a yield.
         try { await generator?.return({ success: false }); } catch { /* Preserve the original failure. */ }

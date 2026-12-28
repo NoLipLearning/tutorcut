@@ -1,4 +1,4 @@
-import { cleanupTempOnQuit, sweepStaleTemp } from "./temp-dir";
+import { appTempDir, cleanupTempOnQuit, sweepStaleTemp } from "./temp-dir";
 import { warmEncoderProbe } from "./sidecar/encoder-probe";
 import { nativeDecodeService } from "./decode/native-decode";
 import { app, BrowserWindow, ipcMain, screen, shell, type IpcMainInvokeEvent } from "electron";
@@ -34,6 +34,7 @@ import {
   segmentWorkerInit,
   segmentWorkerNext,
   startSegmentExport,
+  unfinishedRoot,
 } from "./ipc/segment-export";
 import { encodeDolbyAudio } from "./ipc/dolby-audio";
 import {
@@ -44,6 +45,11 @@ import {
   startAuroraSequenceSession,
 } from "./ipc/aurora";
 import { probeGopTypes, probeSource } from "./sidecar/probe-source";
+import { discardUnfinished, sweepUnfinished } from "./sidecar/unfinished-exports";
+import { discardOutput, finishOutput, prepareOutput } from "./ipc/export-output";
+import { listBackupCopies, readBackupSettings, saveBackupCopy, trackBackup, writeBackupSettings } from "./ipc/backup-copies";
+import { checkFinishedFile } from "./sidecar/check-finished-file";
+import { freeBytesFor } from "./project-manager/runner";
 import { probeAudioSource } from "./sidecar/smart-audio";
 import { getKeyStore } from "./ipc/keychain";
 import { getPluginFolderStore } from "./ipc/plugins";
@@ -101,7 +107,7 @@ import { fetchUrl } from "./ipc/fetch-url";
 import { registerIngestIpc, startIngestQueue, stopIngestQueue } from "./ingest/ipc";
 import { cancelProjectManagerJobs, registerProjectManagerIpc } from "./project-manager/ipc";
 import { registerMediaBrowserIpc } from "./media-browser/ipc";
-import { registerWatchFoldersIpc, startWatchFolders, stopWatchFolders } from "./watch/ipc";
+import { pickFolder, registerWatchFoldersIpc, startWatchFolders, stopWatchFolders } from "./watch/ipc";
 import { registerRenderCacheIpc, restoreBundledRenderCache } from "./render-cache/ipc";
 import { disposePlughost, registerPlughostIpc } from "./ipc/plughost";
 import { probeRiggingBackend, rigHumanoidModel } from "./sidecar/rigging-backend";
@@ -471,9 +477,9 @@ app.whenReady().then(async () => {
   handle(CHANNELS.exportEncodeDolbyAudio, encodeDolbyAudioArgsSchema, encodeDolbyAudio);
   handle(CHANNELS.exportCancel, z.object({ jobId: z.string() }), cancelExport);
   ipcMain.handle(CHANNELS.exportSegmentsStart, (e, raw) => startSegmentExport(e.sender, raw));
-  handle(CHANNELS.exportSegmentsCancel, z.object({ sessionId: z.string() }), cancelSegmentExport);
+  handle(CHANNELS.exportSegmentsCancel, z.object({ sessionId: z.string(), keep: z.boolean().optional() }), cancelSegmentExport);
   handle(CHANNELS.exportSegmentsInit, z.object({ sessionId: z.string() }), segmentWorkerInit);
-  handle(CHANNELS.exportSegmentsNext, z.object({ sessionId: z.string() }), segmentWorkerNext);
+  handle(CHANNELS.exportSegmentsNext, z.object({ sessionId: z.string() }), (args, event) => segmentWorkerNext(args, event.sender.id));
   handle(
     CHANNELS.exportSegmentsAudioChunk,
     z.object({ sessionId: z.string(), chunk: z.instanceof(ArrayBuffer), position: z.number().int().nonnegative() }),
@@ -481,6 +487,43 @@ app.whenReady().then(async () => {
   );
   handle(CHANNELS.exportSegmentsAudioFinish, z.object({ sessionId: z.string() }), segmentAudioFinish);
   handle(CHANNELS.exportSegmentsFail, z.object({ sessionId: z.string(), message: z.string() }), segmentWorkerFail);
+  const backupSettingsFile = path.join(app.getPath("userData"), "backup-copies.json");
+  // A separate profile (--user-data-dir) keeps its own copies, so its start screen never offers another profile's work.
+  const backupHome = app.commandLine.hasSwitch("user-data-dir") ? app.getPath("userData") : app.getPath("documents");
+  const backupSettings = () => readBackupSettings(backupSettingsFile, path.join(backupHome, "TutorCut Backups"));
+  handle(CHANNELS.backupsGet, z.undefined(), backupSettings);
+  handle(CHANNELS.backupsSetEnabled, z.object({ enabled: z.boolean() }), async ({ enabled }) =>
+    writeBackupSettings(backupSettingsFile, { ...(await backupSettings()), enabled }),
+  );
+  // Like watch folders: the folder only ever comes from the native dialog, never from the page.
+  handle(CHANNELS.backupsPickFolder, z.object({ title: z.string() }), async ({ title }, event) => {
+    const current = await backupSettings();
+    const folder = await pickFolder(event, title);
+    return folder ? writeBackupSettings(backupSettingsFile, { enabled: true, folder }) : current;
+  });
+  handle(
+    CHANNELS.backupsSave,
+    z.object({ projectId: z.string().min(1), projectName: z.string(), timestamp: z.number().positive(), data: z.string().min(2) }),
+    (copy) => trackBackup(backupSettings().then((settings) => (settings.enabled ? saveBackupCopy(settings.folder, copy) : null))),
+  );
+  handle(CHANNELS.backupsList, z.undefined(), async () => listBackupCopies((await backupSettings()).folder));
+  handle(CHANNELS.exportPrepareOutput, z.object({ destination: z.string().min(1).optional(), fileName: z.string().min(1) }), (args) =>
+    prepareOutput(args, app.getPath("videos")),
+  );
+  handle(CHANNELS.exportFinishOutput, z.object({ destination: z.string().min(1) }), finishOutput);
+  handle(CHANNELS.exportDiscard, z.object({ jobId: z.string(), destination: z.string().optional() }), async ({ jobId, destination }) => {
+    await discardUnfinished(unfinishedRoot(), jobId);
+    if (destination) await discardOutput(destination);
+  });
+  handle(
+    CHANNELS.exportCheckFile,
+    z.object({ path: z.string().min(1), durationSeconds: z.number().nonnegative(), audioSeconds: z.number().nonnegative(), frameRate: z.number().positive() }),
+    checkFinishedFile,
+  );
+  handle(CHANNELS.exportFreeSpace, z.object({ path: z.string().min(1).optional() }), async ({ path: p }) => ({
+    destination: p ? await freeBytesFor(path.dirname(p)) : null,
+    scratch: await freeBytesFor(appTempDir()),
+  }));
   handle(CHANNELS.exportProbeSource, z.object({ path: z.string().min(1) }), ({ path: p }) => probeSource(p));
   handle(
     CHANNELS.exportProbeGopTypes,
@@ -581,6 +624,7 @@ app.whenReady().then(async () => {
   setTimeout(() => startWatchFolders(), 1500);
   // Drop temp files left by crashed sessions; never blocks startup.
   void sweepStaleTemp().catch(() => undefined);
+  void sweepUnfinished(unfinishedRoot()).catch(() => undefined);
   startMcpServer().catch((error) =>
     reportError({
       type: "mcp-start-failed",

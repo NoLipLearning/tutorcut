@@ -1,3 +1,4 @@
+import { backupsWritten } from "./ipc/backup-copies";
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import type { IpcMainEvent } from "electron";
 import { CHANNELS } from "../shared/ipc-contract";
@@ -53,7 +54,9 @@ function requestFromRenderer(
   });
 }
 
-function finalizeClose(win: BrowserWindow): void {
+async function finalizeClose(win: BrowserWindow): Promise<void> {
+  // The page hands over its last backup copy just before it answers.
+  await backupsWritten();
   forceClose.add(win);
   if (quitting) {
     app.quit();
@@ -74,7 +77,7 @@ async function handleGuardedClose(win: BrowserWindow): Promise<void> {
   const dirty = dirtyReply === NO_REPLY ? true : Boolean(dirtyReply);
 
   if (!dirty) {
-    finalizeClose(win);
+    await finalizeClose(win);
     return;
   }
 
@@ -97,7 +100,7 @@ async function handleGuardedClose(win: BrowserWindow): Promise<void> {
 
   // Don't Save — discard and close.
   if (response === 1) {
-    finalizeClose(win);
+    await finalizeClose(win);
     return;
   }
 
@@ -110,7 +113,7 @@ async function handleGuardedClose(win: BrowserWindow): Promise<void> {
     8000,
   );
   if (flushReply === true) {
-    finalizeClose(win);
+    await finalizeClose(win);
     return;
   }
 

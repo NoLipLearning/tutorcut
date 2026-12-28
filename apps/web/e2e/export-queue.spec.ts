@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clickClip, clipLocator, clipsOf, openEditor, readState, settle, splitIntoThree } from "./helpers";
+import { clickClip, clipLocator, clipsOf, openEditor, readState, settle, splitIntoThree, reloadEditor } from "./helpers";
 import { E2E_FFMPEG, E2E_FFPROBE, SOFTWARE_GPU } from "./env";
 
 /**
@@ -272,7 +272,7 @@ test("a queued job renders the project as it was when queued; cancel, retry, reo
   await expect.poll(async () => (await jobs(page)).length).toBe(0);
 });
 
-test("the queue survives a reload: a running job comes back interrupted and retries from its snapshot", async ({ page }, testInfo) => {
+test("the queue survives a reload: a running job comes back interrupted and continues from its snapshot", async ({ page }, testInfo) => {
   testInfo.setTimeout(300_000);
   await openEditor(page);
   const slow = await enqueue(page, { settings: MP4_FHD60, presetLabel: "1080p60", usePreviews: false });
@@ -284,15 +284,7 @@ test("the queue survives a reload: a running job comes back interrupted and retr
   await expect.poll(async () => (await jobById(page, slow)).progress, { timeout: 60_000, intervals: [100] }).toBeGreaterThan(0.03);
   await settle(page, 600);
 
-  await page.reload();
-  // The autosave "Recover Your Work" prompt may mount at any moment (openEditor navigates again, and the
-  // prompt appears after an async IndexedDB check). The queue must not depend on it: dismiss it whenever it blocks.
-  await page.addLocatorHandler(
-    page.getByRole("dialog").filter({ hasText: "Recover Your Work" }),
-    async (recovery) => {
-      await recovery.getByRole("button", { name: "Close dialog" }).click();
-    },
-  );
+  await reloadEditor(page);
   await openEditor(page);
   const panel = await openPanel(page);
   await expect.poll(async () => (await jobs(page)).length, { timeout: 15_000 }).toBe(2);
@@ -302,13 +294,13 @@ test("the queue survives a reload: a running job comes back interrupted and retr
   expect(restored.find((j) => j.id === small)!.status).toBe("queued");
   await expect(panel.getByText("Queue is paused")).toBeVisible();
 
-  await panel.getByRole("button", { name: /^Retry / }).click();
-  await panel.getByRole("button", { name: "Start queue" }).click();
+  // One button carries on with the interrupted job and the rest of the queue.
+  await panel.getByRole("button", { name: "Continue" }).click();
   await waitStatus(page, small, "completed", 120_000);
   await waitStatus(page, slow, "completed", 180_000);
 
   const file = await downloadAndProbe(page, await jobById(page, slow));
-  console.log(`[queue] retried-after-reload file: ${video(file.probe).width}x${video(file.probe).height} ${durationOf(file.probe).toFixed(2)}s`);
+  console.log(`[queue] continued-after-reload file: ${video(file.probe).width}x${video(file.probe).height} ${durationOf(file.probe).toFixed(2)}s`);
   expect(video(file.probe).width).toBe(1920);
   expect(durationOf(file.probe)).toBeGreaterThan(5.5);
 });

@@ -82,6 +82,12 @@ export interface ExportJob {
   readonly range?: { readonly startTime: number; readonly endTime: number };
   /** Reuse matching frames from the preview render cache. */
   readonly usePreviews: boolean;
+  /** Desktop: the file this export writes. Absent until known; the videos folder is used when nobody chose one. */
+  readonly destination?: string;
+  /** Desktop: put the file in the videos folder instead of a temporary one. */
+  readonly toVideosFolder?: boolean;
+  /** Long desktop export rendered in pieces that survive a crash: Continue picks up where it stopped. */
+  readonly resumable?: boolean;
   readonly status: ExportJobStatus;
   /** 0..1 */
   readonly progress: number;
@@ -121,6 +127,12 @@ export interface NewExportJob {
   readonly settings: VideoExportSettings;
   readonly range?: { readonly startTime: number; readonly endTime: number };
   readonly usePreviews: boolean;
+  /** Desktop: the file this export writes. Absent until known; the videos folder is used when nobody chose one. */
+  readonly destination?: string;
+  /** Desktop: put the file in the videos folder instead of a temporary one. */
+  readonly toVideosFolder?: boolean;
+  /** Long desktop export rendered in pieces that survive a crash: Continue picks up where it stopped. */
+  readonly resumable?: boolean;
   readonly createdAt: number;
   readonly totalFrames?: number;
 }
@@ -306,6 +318,11 @@ export function retryExportJob(state: ExportQueueState, id: string): ExportQueue
   return { ...state, jobs: [...state.jobs.filter((job) => job.id !== id), reset] };
 }
 
+/** Remember where a job's file goes, once that has been decided. */
+export function setExportJobDestination(state: ExportQueueState, id: string, destination: string): ExportQueueState {
+  return patch(state, id, (job) => (job.destination === destination ? job : { ...job, destination }));
+}
+
 export function removeExportJob(state: ExportQueueState, id: string): ExportQueueState {
   const target = state.jobs.find((job) => job.id === id);
   if (!target || target.status === "running") return state;
@@ -352,7 +369,9 @@ export function hydrateExportQueue(state: ExportQueueState, now: number): Export
           phase: "Interrupted",
           finishedAt: now,
           etaMs: undefined,
-          error: "The editor was closed or reloaded while this export was running.",
+          error: job.resumable
+            ? "TutorCut closed or reloaded while this was exporting. The finished part was kept."
+            : "TutorCut closed or reloaded while this was exporting.",
         }
       : job,
   );
