@@ -8,6 +8,7 @@ import { clickClip, clipsOf, importInput, readState, redo, seek, settle, undo } 
 import { openEditorWith, type Hook } from "./motion-track-lib";
 import { applyHomography, homographyBetweenQuads, invertHomography, seededRandom, type Quad } from "../../../packages/core/src/video/planar-homography";
 import { exportTo } from "./motion-track-flow";
+import { dragTo, openSimpleEditorWith, openTrackPanel } from "./track-panel-lib";
 
 /**
  * Planar (corner-pin) tracking in a real browser. A textured surface is warped through a changing perspective
@@ -432,5 +433,39 @@ test.describe("planar tracking", () => {
     expect(await analysis(page, clip.id)).toBeNull();
     expect((await readState(page)).historyLength).toBe(historyBefore);
     await expect(page.getByRole("button", { name: /Start Tracking/ }).last()).toBeEnabled();
+  });
+
+  test("simple screen: put the corners on a screen, track, choose a clip, and it covers the screen in the export", async ({ page }, testInfo) => {
+    const { surface, red } = fixtures();
+    await openSimpleEditorWith(page, surface, red);
+    await openTrackPanel(page);
+    await page.getByRole("radio", { name: "A screen or sign" }).click();
+    const canvas = (await page.locator('canvas[aria-label^="Program frame"]').boundingBox())!;
+    for (const [i, corner] of quadAt(0).entries()) {
+      const handle = (await page.getByTestId(`planar-track-corner-${i}`).boundingBox())!;
+      await dragTo(page, { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }, { x: canvas.x + (corner.x / SHOT.w) * canvas.width, y: canvas.y + (corner.y / SHOT.h) * canvas.height });
+    }
+    await page.getByRole("button", { name: "Track it", exact: true }).click();
+    await expect(page.getByTestId("track-quality")).toBeVisible({ timeout: 180_000 });
+    const before = (await readState(page)).historyLength;
+    await page.getByRole("combobox", { name: "Choose a picture or clip" }).click();
+    await page.getByRole("option", { name: "red.mp4" }).click();
+    await expect(page.getByTestId("track-cover").getByRole("group", { name: "red.mp4" })).toBeVisible({ timeout: 30_000 });
+    expect((await readState(page)).historyLength, "covering is one undo step").toBe(before + 1);
+
+    for (const frame of [2, 22, 42]) {
+      await seekFrame(page, frame);
+      await settle(page, 900);
+      const shot = quadCoverage(await previewRgb(page), frame, isRed);
+      expect(shot.inside, `preview frame ${frame}`).toBeGreaterThanOrEqual(0.9);
+      expect(shot.outside, `preview frame ${frame}`).toBeLessThanOrEqual(0.06);
+    }
+    const file = testInfo.outputPath("covered-screen.mp4");
+    await exportTo(page, file);
+    for (const frame of [2, 22, 42]) {
+      const { inside, outside } = redCoverage(file, frame);
+      expect(inside, `exported frame ${frame}`).toBeGreaterThanOrEqual(0.92);
+      expect(outside, `exported frame ${frame}`).toBeLessThanOrEqual(0.05);
+    }
   });
 });

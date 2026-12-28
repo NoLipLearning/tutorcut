@@ -24,10 +24,14 @@ function sourceOf(project: Project, clipId: string): { clip: Clip; media: MediaI
   return clip && media ? { clip, media } : null;
 }
 
+/** The saved, still valid surface track of a clip in this project. */
+export function surfaceOf(project: Project, clipId: string): { clip: Clip; media: MediaItem; analysis: PlanarTrackAnalysis } | null {
+  const source = sourceOf(project, clipId), value = source?.clip.metadata?.[PLANAR_ANALYSIS] as PlanarTrackAnalysis | undefined;
+  return source && validAnalysis(value, clipId) && value.signature === motionTrackingSourceSignature(project, source.clip, source.media) ? { ...source, analysis: value } : null;
+}
+
 export function readPlanarTrackAnalysis(clipId: string): PlanarTrackAnalysis | null {
-  const project = useProjectStore.getState().project, source = sourceOf(project, clipId);
-  const value = source?.clip.metadata?.[PLANAR_ANALYSIS] as PlanarTrackAnalysis | undefined;
-  return source && validAnalysis(value, clipId) && value.signature === motionTrackingSourceSignature(project, source.clip, source.media) ? value : null;
+  return surfaceOf(useProjectStore.getState().project, clipId)?.analysis ?? null;
 }
 
 export function readPlanarTrackApplication(targetId: string): PlanarApplication | null {

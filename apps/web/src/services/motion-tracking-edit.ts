@@ -5,7 +5,7 @@ import { useUIStore } from "../stores/ui-store";
 import { EditingSession } from "./agent/editing-session";
 import { motionTrackingSourceSignature } from "./motion-tracking-source";
 import { refreshPlanarTargets } from "./planar-track-apply";
-import { followAgain } from "./track-followers";
+import { cameraZoom, followAgain } from "./track-followers";
 import { TRACKING_APPLICATION, animatedTransform, compactLinearKeys, originalKeys, projectTrackedPoint, replaceTarget, type Application, type MotionTrackingApplyOptions, type Target } from "./tracked-point";
 
 export { TRACKING_APPLICATION, compactLinearKeys, projectTrackedPoint, replaceTarget, type MotionTrackingApplyOptions } from "./tracked-point";
@@ -137,10 +137,12 @@ export function computeApplication(project: Project, source: Clip, media: MediaI
   const properties = new Map<string, Keyframe[]>();
   for (const [index, sample] of selected.entries()) {
     const point = projectPoint(sample), deltaX = point.x - anchor.x, deltaY = point.y - anchor.y;
+    // When the camera moves in, the distance to the tracked thing grows as the thing itself does.
+    const zoom = cameraZoom(source, point.transform), offset = { x: options.offset.x * zoom, y: options.offset.y * zoom };
     const divisorX = target.normalized ? project.settings.width : 1, divisorY = target.normalized ? project.settings.height : 1;
     const values: Record<string, number> = {
-      "position.x": options.mode === "pin" ? (point.x - (target.normalized ? 0 : project.settings.width / 2) + options.offset.x) / divisorX : base.position.x + (deltaX + options.offset.x) / divisorX,
-      "position.y": options.mode === "pin" ? (point.y - (target.normalized ? 0 : project.settings.height / 2) + options.offset.y) / divisorY : base.position.y + (deltaY + options.offset.y) / divisorY,
+      "position.x": options.mode === "pin" ? (point.x - (target.normalized ? 0 : project.settings.width / 2) + offset.x) / divisorX : base.position.x + (deltaX + offset.x) / divisorX,
+      "position.y": options.mode === "pin" ? (point.y - (target.normalized ? 0 : project.settings.height / 2) + offset.y) / divisorY : base.position.y + (deltaY + offset.y) / divisorY,
       "scale.x": base.scale.x * (sample.scale ?? 1) / (first.scale ?? 1) * (Math.abs(anchor.transform.scale.x) < .000001 ? 1 : point.transform.scale.x / anchor.transform.scale.x),
       "scale.y": base.scale.y * (sample.scale ?? 1) / (first.scale ?? 1) * (Math.abs(anchor.transform.scale.y) < .000001 ? 1 : point.transform.scale.y / anchor.transform.scale.y),
       rotation: base.rotation + (sample.rotation ?? 0) - (first.rotation ?? 0) + point.transform.rotation - anchor.transform.rotation,

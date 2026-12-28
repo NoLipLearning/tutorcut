@@ -5,6 +5,7 @@ import {
   type TrackingHandle,
 } from "../../../stores/motion-tracking-overlay-store";
 import { useT } from "@openreel/i18n/react";
+import { useAnimatedBounds } from "./animated-bounds";
 
 interface Bounds {
   x: number;
@@ -31,7 +32,8 @@ const HANDLES: Array<{ handle: Exclude<TrackingHandle, "move">; label: string; s
  * and use the arrow keys (Shift = 10 px). `bounds` is the tracked clip's picture
  * on the monitor, in the monitor frame's own pixels.
  */
-export const MotionTrackingOverlay: React.FC<{ clipId: string | null; bounds: Bounds | null }> = ({ clipId, bounds }) => {
+export const MotionTrackingOverlay: React.FC<{ clipId: string | null; bounds: Bounds | null }> = ({ clipId, bounds: still }) => {
+  const bounds = useAnimatedBounds(clipId, still);
   const t = useT();
   const state = useMotionTrackingOverlayStore();
   const drag = useRef<{ handle: TrackingHandle; startX: number; startY: number; region: NonNullable<typeof state.region> } | null>(null);

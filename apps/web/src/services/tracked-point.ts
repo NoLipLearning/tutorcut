@@ -1,4 +1,7 @@
-import { interpretedDisplaySize, keyframeEngine, resolveCanvasFitDimensions, type Clip, type ClipMetadata, type Effect, type Keyframe, type MediaItem, type Project, type Transform } from "@openreel/core";
+import type { Clip, ClipMetadata, Effect, Keyframe, MediaItem, Project, Transform } from "@openreel/core";
+import { interpretedDisplaySize } from "@openreel/core/media/interpretation";
+import { keyframeEngine } from "@openreel/core/video/keyframe-engine";
+import { resolveCanvasFitDimensions } from "@openreel/core/video/canvas-fit";
 
 /** Where a tracked point is on the canvas, and what an attached item remembers about it. Pure maths; no stores. */
 

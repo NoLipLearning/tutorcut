@@ -1,7 +1,8 @@
-import {
-  PRO_EFFECT_NEUTRAL_PARAMS, interpretedDisplaySize, planarCornersAt, resolveCanvasFitDimensions,
-  type Clip, type Effect, type Keyframe, type MediaItem, type PlanarTrackData, type Project,
-} from "@openreel/core";
+import type { Clip, Effect, Keyframe, MediaItem, PlanarTrackData, Project } from "@openreel/core";
+import { interpretedDisplaySize } from "@openreel/core/media/interpretation";
+import { resolveCanvasFitDimensions } from "@openreel/core/video/canvas-fit";
+import { PRO_EFFECT_NEUTRAL_PARAMS } from "@openreel/core/video/pro-effects";
+import { planarCornersAt } from "@openreel/core/video/planar-track";
 import { effectInstanceKeyframeProperty } from "@openreel/core/video/effect-instance-keyframes";
 import type { Mask, MaskKeyframe } from "@openreel/core/video/mask-engine";
 import { compactLinearKeys, projectTrackedPoint, replaceTarget } from "./tracked-point";

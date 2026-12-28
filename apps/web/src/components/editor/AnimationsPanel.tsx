@@ -3,6 +3,7 @@ import { ScrollArea } from "@openreel/ui";
 import { useProjectStore } from "../../stores/project-store";
 import { useUIStore } from "../../stores/ui-store";
 import { OpenLayers } from "./OpenLayers";
+import { TrackButton } from "./OpenTrack";
 import { MotionPresetsPanel, TextAnimationSection } from "./inspector";
 
 /** One-click movements for the selected clip. Finer control stays in the properties on the right. */
@@ -28,6 +29,7 @@ export function AnimationsPanel() {
           )}
         </div>
       </ScrollArea>
+      {media && <div className="px-3 pb-3"><TrackButton clipId={media.id} /></div>}
       <OpenLayers clipId={media?.id} add />
     </div>
   );

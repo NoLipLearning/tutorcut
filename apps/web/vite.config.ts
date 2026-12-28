@@ -133,6 +133,9 @@ export default defineConfig({
           // coalesce it shifts the audio selector and its Radix dependencies
           // into the welcome screen. Keep the queue with the editor requests.
           if (isDesktop && id.endsWith("/services/import-batch-queue.ts")) return "media-import-queue";
+          // The welcome screen waits for these two small services. Without a chunk of their own, Rollup folds the media
+          // engine and the effects into theirs when an editor window changes which modules are shared.
+          if (isDesktop && /\/services\/native-(?:decode|path-hydration)\.ts$/.test(id)) return "native-paths";
           // The import dialog and watch folders share proxy presets. Keep these and
           // their desktop ingest helpers off the welcome screen until import.
           if (isDesktop && id.endsWith("/packages/core/src/media/ingest-presets.ts")) return "ingest-presets";

@@ -1,10 +1,16 @@
-import { GraphicsEngine, resolveCanvasFitDimensions, interpretedDisplaySize, resolveTimelinePlacement, type Clip, type Effect, type MediaItem, type Project, type ShapeType } from "@openreel/core";
+import type { Clip, Effect, MediaItem, Project, ShapeType } from "@openreel/core";
+import { GraphicsEngine } from "@openreel/core/graphics/graphics-engine";
+import { resolveCanvasFitDimensions } from "@openreel/core/video/canvas-fit";
+import { interpretedDisplaySize } from "@openreel/core/media/interpretation";
+import { resolveTimelinePlacement } from "@openreel/core/timeline/timeline-placement";
 import { PRO_EFFECT_DEFAULTS } from "@openreel/core/video/pro-effects";
 import { translateNow } from "@openreel/i18n/translate";
 import { useProjectStore } from "../stores/project-store";
 import { EditingSession } from "./agent/editing-session";
 import { assertEditable, attachedTargetIds, computeApplication, getMotionTrackingTarget, moveFollowers, trackOf, type MotionTrackingAnalysis } from "./motion-tracking-edit";
-import { followWithCamera, followWithSpot, followersOf, stopCamera, stopSpot, type CameraFollow } from "./track-followers";
+import { applyTrackToProject } from "./planar-track-apply";
+import { surfaceOf } from "./planar-track-edit";
+import { cameraZoom, followWithCamera, followWithSpot, followersOf, stopCamera, stopSpot, type CameraFollow } from "./track-followers";
 import { TRACKING_APPLICATION, animatedTransform, originalKeys, projectTrackedPoint, replaceTarget, type Application, type MotionTrackingApplyOptions } from "./tracked-point";
 
 /**
@@ -13,7 +19,11 @@ import { TRACKING_APPLICATION, animatedTransform, originalKeys, projectTrackedPo
  */
 
 interface Tracked { readonly clip: Clip; readonly media: MediaItem; readonly analysis: MotionTrackingAnalysis }
-export interface Box { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+export interface Box {
+  readonly x: number; readonly y: number; readonly width: number; readonly height: number;
+  /** How much closer the following camera is at this moment. Distances to the box are kept without it. */
+  readonly zoom: number;
+}
 
 /** The tracked box on the canvas at a moment of the timeline: its middle and size, in pixels of the project. */
 export function trackedBox(project: Project, { clip, media, analysis: { data } }: Tracked, at: number): Box {
@@ -21,7 +31,7 @@ export function trackedBox(project: Project, { clip, media, analysis: { data } }
   const key = data.keyframes.reduce((best, one) => (Math.abs(one.frame - frame) < Math.abs(best.frame - frame) ? one : best));
   const scale = key.scale ?? 1, point = (dx: number, dy: number) => projectTrackedPoint(project, clip, media, { x: key.position.x + (dx * data.region.width * scale) / 2, y: key.position.y + (dy * data.region.height * scale) / 2 }, local);
   const middle = point(0, 0), right = point(1, 0), bottom = point(0, 1);
-  return { x: middle.x, y: middle.y, width: 2 * Math.hypot(right.x - middle.x, right.y - middle.y), height: 2 * Math.hypot(bottom.x - middle.x, bottom.y - middle.y) };
+  return { x: middle.x, y: middle.y, width: 2 * Math.hypot(right.x - middle.x, right.y - middle.y), height: 2 * Math.hypot(bottom.x - middle.x, bottom.y - middle.y), zoom: cameraZoom(clip, middle.transform) };
 }
 
 async function edit(clipId: string, label: string, build: (project: Project, tracked: Tracked, session: EditingSession) => Project | Promise<Project>): Promise<void> {
@@ -57,8 +67,8 @@ async function act(session: EditingSession, type: string, params: Record<string,
 
 /** How far from the tracked point something of this height goes: above the box, or below it where the top of the picture is too close. */
 function beside(project: Project, box: Box, height: number): { readonly y: number; readonly above: boolean } {
-  const distance = box.height / 2 + height / 2 + project.settings.height * 0.02, above = box.y - distance - height / 2 >= 0;
-  return { y: above ? -distance : distance, above };
+  const distance = box.height / 2 + height / 2 + project.settings.height * 0.04, above = box.y - distance - height / 2 >= 0;
+  return { y: (above ? -distance : distance) / box.zoom, above };
 }
 
 /** Returns the id of the new text. */
@@ -92,23 +102,43 @@ export async function followWithShape(clipId: string, shapeType: Extract<ShapeTy
   return made;
 }
 
-/** Puts a picture or clip from the library over the tracked thing, as large as its box, growing and turning with it. */
+/** A picture or clip from the library on a row above the tracked clip, for as long as that clip lasts. */
+async function placeAbove(session: EditingSession, clip: Clip, mediaId: string, look: (project: Project, item: MediaItem) => Pick<Clip["transform"], "scale" | "fitMode">): Promise<{ readonly project: Project; readonly id: string }> {
+  const id = crypto.randomUUID(), item = session.getProject().mediaLibrary.items.find((one) => one.id === mediaId);
+  if (!item || (item.type !== "image" && item.type !== "video")) throw new Error(translateNow("Choose a picture or a video clip."));
+  const trackId = await rowAbove(session, clip), project = session.getProject(), duration = item.type === "image" ? clip.duration : Math.min(clip.duration, item.metadata.duration || clip.duration);
+  const picture: Clip = {
+    id, mediaId, trackId, startTime: clip.startTime, duration, inPoint: 0, outPoint: duration, effects: [], audioEffects: [], volume: 0, keyframes: [],
+    transform: { position: { x: 0, y: 0 }, rotation: 0, anchor: { x: 0.5, y: 0.5 }, opacity: 1, ...look(project, item) },
+  };
+  return { id, project: { ...project, timeline: { ...project.timeline, tracks: project.timeline.tracks.map((track) => (track.id === trackId ? { ...track, clips: [...track.clips, picture].sort((a, b) => a.startTime - b.startTime) } : track)) } } };
+}
+
+/** Puts a picture or clip from the library over the tracked thing, large enough to hide its box, growing and turning with it. */
 export async function followWithMedia(clipId: string, mediaId: string): Promise<string> {
-  const id = crypto.randomUUID();
+  let made = "";
   await edit(clipId, "Picture follows track", async (_, tracked, session) => {
-    const { clip } = tracked, item = session.getProject().mediaLibrary.items.find((one) => one.id === mediaId);
-    if (!item || (item.type !== "image" && item.type !== "video")) throw new Error(translateNow("Choose a picture or a video clip."));
-    const trackId = await rowAbove(session, clip), project = session.getProject(), { width, height } = project.settings;
-    const display = interpretedDisplaySize(item), fitted = resolveCanvasFitDimensions("contain", display.width, display.height, width, height), box = trackedBox(project, tracked, clip.startTime);
-    const size = Math.min(box.width / fitted.width, box.height / fitted.height) * 1.1, duration = item.type === "image" ? clip.duration : Math.min(clip.duration, item.metadata.duration || clip.duration);
-    const picture: Clip = {
-      id, mediaId, trackId, startTime: clip.startTime, duration, inPoint: 0, outPoint: duration, effects: [], audioEffects: [], volume: 0, keyframes: [],
-      transform: { position: { x: 0, y: 0 }, scale: { x: size, y: size }, rotation: 0, anchor: { x: 0.5, y: 0.5 }, opacity: 1, fitMode: "contain" },
-    };
-    const placed = { ...project, timeline: { ...project.timeline, tracks: project.timeline.tracks.map((track) => (track.id === trackId ? { ...track, clips: [...track.clips, picture].sort((a, b) => a.startTime - b.startTime) } : track)) } };
-    return pin(placed, clipId, id, { applyScale: true, applyRotation: true });
+    const placed = await placeAbove(session, tracked.clip, mediaId, (project, item) => {
+      const display = interpretedDisplaySize(item), fitted = resolveCanvasFitDimensions("contain", display.width, display.height, project.settings.width, project.settings.height), box = trackedBox(project, tracked, tracked.clip.startTime);
+      const size = Math.max(box.width / fitted.width, box.height / fitted.height) * 1.1;
+      return { scale: { x: size, y: size }, fitMode: "contain" };
+    });
+    made = placed.id;
+    return pin(placed.project, clipId, made, { applyScale: true, applyRotation: true });
   });
-  return id;
+  return made;
+}
+
+/** Puts a picture or clip on the tracked screen, sign or wall, corner on corner. Returns its id. */
+export async function coverSurface(clipId: string, mediaId: string): Promise<string> {
+  const session = new EditingSession(), transaction = session.beginTransaction(), surface = surfaceOf(session.getProject(), clipId);
+  if (!surface) throw new Error(translateNow("Track a screen or a sign in this clip first."));
+  assertEditable(session.getProject(), surface.clip);
+  // The four corners are places on the whole canvas, so the picture has to fill it first.
+  const placed = await placeAbove(session, surface.clip, mediaId, () => ({ scale: { x: 1, y: 1 }, fitMode: "stretch" }));
+  session.replaceDraft(applyTrackToProject(placed.project, surface.clip, surface.media, placed.id, surface.analysis.data, { smoothing: 0, mode: "corner-pin" }));
+  await session.commitTransaction(transaction, "Cover tracked surface");
+  return placed.id;
 }
 
 /** Something that is on the timeline already follows from the place it has at this moment. */
@@ -119,7 +149,7 @@ export async function followWithItem(clipId: string, targetId: string, at: numbe
     assertEditable(project, target.clip);
     const { clip } = target, now = animatedTransform(clip, Math.max(0, Math.min(clip.duration, at - clip.startTime))).position, { width, height } = project.settings, box = trackedBox(project, tracked, at);
     const x = target.normalized ? now.x * width : now.x + width / 2, y = target.normalized ? now.y * height : now.y + height / 2;
-    return pin(project, clipId, targetId, { offset: { x: x - box.x, y: y - box.y } });
+    return pin(project, clipId, targetId, { offset: { x: (x - box.x) / box.zoom, y: (y - box.y) / box.zoom } });
   });
 }
 

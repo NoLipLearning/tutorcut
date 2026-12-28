@@ -8,8 +8,9 @@ import { useTimelineStore } from "../stores/timeline-store";
 import { useUIStore } from "../stores/ui-store";
 import { getMotionTrackingTarget, persistMotionTrackingAnalysis, trackOf } from "./motion-tracking-edit";
 import { motionTrackingSourceSignature } from "./motion-tracking-source";
+import { persistPlanarTrackAnalysis } from "./planar-track-edit";
 import { projectTrackedPoint } from "./tracked-point";
-import { changeFollower, followWithEffect, followWithItem, followWithMedia, followWithShape, followWithText, followWithTheCamera, readFollowers, stopFollowing, trackedBox } from "./track-attach";
+import { changeFollower, coverSurface, followWithEffect, followWithItem, followWithMedia, followWithShape, followWithText, followWithTheCamera, readFollowers, stopFollowing, trackedBox } from "./track-attach";
 
 const state = () => useProjectStore.getState();
 const plain = { position: { x: 0, y: 0 }, scale: { x: 1, y: 1 }, rotation: 0, opacity: 1, anchor: { x: 0.5, y: 0.5 } };
@@ -79,8 +80,8 @@ describe("things that follow a track", () => {
     const id = await followWithMedia("source", "photo"), clip = state().getClip(id)!;
     expect(clip).toMatchObject({ mediaId: "photo", startTime: 1, duration: 2 });
     // A 200 by 100 picture inside a box of 20 by 20.
-    expect(at(id, "scale.x", 0)).toBeCloseTo(0.11, 2);
-    expect(at(id, "scale.x", 2)).toBeCloseTo(0.22, 2);
+    expect(at(id, "scale.x", 0)).toBeCloseTo(0.22, 2);
+    expect(at(id, "scale.x", 2)).toBeCloseTo(0.44, 2);
     await expect(followWithMedia("source", "missing")).rejects.toThrow("Choose a picture");
   });
 
@@ -115,6 +116,16 @@ describe("things that follow a track", () => {
     expect(source().keyframes).toEqual([]);
   });
 
+  it("keeps things as far from the thing as they look, also when the camera moves in", async () => {
+    const text = await followWithText("source", "Look", 2), distance = () => 50 - at(text, "position.y", 1) * 100, before = distance();
+    await followWithTheCamera("source", { zoom: 2, smoothing: 0 });
+    expect(distance()).toBeCloseTo(before * 2, 1);
+    const second = await followWithText("source", "Again", 2);
+    await stopFollowing("source", { camera: true });
+    expect(distance()).toBeCloseTo(before, 1);
+    expect(at(second, "position.y", 1)).toBeGreaterThan(-0.5);
+  });
+
   it("keeps the camera's own keys for later", async () => {
     const zoomed = { id: "mine", property: "scale.x", time: 0, value: 1.4, easing: "linear" as const }, project = state().project;
     useProjectStore.setState({ project: { ...project, timeline: { ...project.timeline, tracks: project.timeline.tracks.map((one) => ({ ...one, clips: one.clips.map((clip) => ({ ...clip, keyframes: [zoomed] })) })) } } });
@@ -136,5 +147,26 @@ describe("things that follow a track", () => {
     onThing(path(80));
     expect(at("source", effectInstanceKeyframeProperty(effect, "centerX"), 2)).toBe(40);
     expect(readFollowers("source")).toMatchObject({ camera: { zoom: 2 }, items: [{ id: text }] });
+  });
+
+  it("covers a tracked screen corner to corner, and follows when the screen is tracked again", async () => {
+    const project = state().project, corners = (shift: number) => [20 + shift, 10, 120 + shift, 20, 120 + shift, 80, 20 + shift, 70];
+    const surface = (end: number) => persistPlanarTrackAnalysis(project.id, {
+      version: 1, signature: motionTrackingSourceSignature(state().project, source(), state().project.mediaLibrary.items[0]),
+      data: { version: 1, trackId: "screen", clipId: "source", frameRate: 10, anchorFrame: 0, anchorCorners: corners(0), keyframes: Array.from({ length: 21 }, (_, frame) => ({ frame, corners: corners((end * frame) / 20) })), confidence: Array(21).fill(1), lostFrames: [], manualFrames: [] },
+    });
+    await expect(coverSurface("source", "photo")).rejects.toThrow(/Track a screen/);
+    await surface(40);
+    state().actionHistory.clear();
+    const id = await coverSurface("source", "photo"), cover = () => state().getClip(id)!, pinned = (param: string, time: number) => at(id, effectInstanceKeyframeProperty(cover().effects[0].id, param), time);
+    expect(undoSteps()).toBe(1);
+    expect(cover()).toMatchObject({ startTime: 1, duration: 2, transform: { fitMode: "stretch" }, effects: [{ type: "corner-pin" }] });
+    const params = Object.keys(cover().effects[0].params);
+    const before = params.map((param) => pinned(param, 2));
+    await surface(20);
+    expect(params.map((param) => pinned(param, 0))).not.toEqual(before);
+    expect(params.map((param) => pinned(param, 2))).not.toEqual(before);
+    await state().undo(); await state().undo();
+    expect(state().getClip(id)).toBeUndefined();
   });
 });

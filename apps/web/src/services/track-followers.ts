@@ -85,6 +85,11 @@ function cameraKeys(project: Project, clip: Clip, media: MediaItem, data: Tracki
   ];
 }
 
+/** How much closer the following camera is at a moment of the clip; 1 without one. */
+export function cameraZoom(clip: Pick<Clip, "metadata" | "transform">, transform: Clip["transform"]): number {
+  return followersOf(clip).camera && clip.transform.scale.x ? transform.scale.x / clip.transform.scale.x : 1;
+}
+
 const withoutCamera = (clip: Clip): readonly Keyframe[] => {
   const { camera } = followersOf(clip);
   if (!camera) return clip.keyframes;
