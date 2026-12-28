@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { Button, Input, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Slider } from "@openreel/ui";
+import { Button, Input, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Slider, Switch } from "@openreel/ui";
 import { MoveHorizontal, RotateCcw, Shuffle } from "lucide-react";
 import { sceneOfClip } from "@openreel/core";
-import { STAGE_PRESETS, stageOf, type StagePresetId } from "@openreel/core/motion/motion-stage";
+import { STAGE_DETAIL_LOOKS, STAGE_LOOKS, STAGE_PRESETS, stageOf, type StagePresetId } from "@openreel/core/motion/motion-stage";
 import { useT } from "@openreel/i18n/react";
 import { useProjectStore } from "../../../stores/project-store";
 import { toast } from "../../../stores/notification-store";
@@ -45,6 +45,16 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
       </div>
     );
   };
+  const pick = (key: "look" | "detail", label: string, options: readonly { readonly id: string; readonly label: string }[]) => (
+    <div className="flex items-center justify-between gap-2 text-xs">
+      <Label className="shrink-0">{t(label)}</Label>
+      <Select value={recipe[key] || "plain"} disabled={busy} onValueChange={(value) => void change({ [key]: value === "plain" ? "" : value })}>
+        <SelectTrigger aria-label={t(label)} className="h-7 w-44 text-xs"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="plain">{t("As designed")}</SelectItem>{options.map((one) => <SelectItem key={one.id} value={one.id}>{t(one.label)}</SelectItem>)}</SelectContent>
+      </Select>
+    </div>
+  );
+  const looks = STAGE_LOOKS[stage.preset], letters = stage.preset === "bent-words";
   const percent = (value: number) => `${Math.round(value * 100)}%`;
   if (stage.edited) {
     return (
@@ -63,6 +73,7 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
         </Select>
         <Button variant="secondary" size="sm" className="gap-1.5" disabled={busy} onClick={() => void change({ seed: 1 + Math.floor(Math.random() * 999_983) })}><Shuffle size={13} aria-hidden />{t("Shuffle")}</Button>
       </div>
+      {looks && pick("look", letters ? "Solid letters" : stage.preset === "projector-stage" ? "Light in the air" : "Kind of gem", looks)}
       {preset.words && (
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-words`} className="text-xs">{t("Words")}</Label>
@@ -71,7 +82,7 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
         </div>
       )}
       {stage.preset === "bent-words" && <>
-        {slider("lines", "Lines", 0, 6, 1, (value) => (value ? String(value) : t("Auto")))}
+        {!recipe.look && slider("lines", "Lines", 0, 6, 1, (value) => (value ? String(value) : t("Auto")))}
         <div className="flex items-center justify-between text-xs">
           <Label htmlFor={`${id}-letters`}>{t("Letter color")}</Label>
           <input key={recipe.letters} id={`${id}-letters`} type="color" defaultValue={recipe.letters || "#ffffff"} disabled={busy} className="h-7 w-10 cursor-pointer rounded border border-border bg-transparent"
@@ -103,6 +114,13 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
       </div>
       {slider("every", "New picture", 1, 30, 1, (value) => t("{count} fr", { count: String(value) }))}
       {slider("light", "Light", 0, 2, 0.05, percent)}
+      {pick("detail", "Strong light", STAGE_DETAIL_LOOKS)}
+      {(stage.preset === "projector-stage" || !!recipe.detail) && (
+        <div className="flex items-center justify-between text-xs">
+          <Label htmlFor={`${id}-opening`}>{t(stage.preset === "projector-stage" ? "Starts dark, like an old projector" : "The light hits and settles")}</Label>
+          <Switch id={`${id}-opening`} checked={!!recipe.opening} disabled={busy} onCheckedChange={(opening) => void change({ opening })} />
+        </div>
+      )}
       {slider("blur", "Focus blur", 0, 2, 0.05, percent)}
       {slider("shake", "Camera shake", 0, 3, 0.05, percent)}
       {Math.abs(length - recipe.duration) > 0.05 && (

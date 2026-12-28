@@ -168,6 +168,8 @@ export interface ProEffectParamSpec {
   readonly wrap?: number;
   /** Shown only after "Advanced" is opened. */
   readonly advanced?: boolean;
+  /** Shown only while another setting of the effect has one of these values. */
+  readonly when?: { readonly key: string; readonly is: readonly unknown[] };
   /** A clearly non-neutral value `proEffectActingParams` uses for this parameter when the effect's defaults are neutral (tests, the effects sweep). */
   readonly acting?: number | boolean | string;
 }

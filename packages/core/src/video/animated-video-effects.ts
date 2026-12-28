@@ -13,6 +13,7 @@ import {
   withProEffectTime,
   type ProEffectType,
 } from "./pro-effects";
+import { hasEffectTiming, NO_CUES, withEffectTiming } from "./effect-timing";
 import {
   hasBurnInEffects,
   isBurnInEffectType,
@@ -101,7 +102,7 @@ export function hasAnimatedVideoEffects(clip: Pick<VideoEffectSource, "keyframes
     // Keyframed Basic Correction / vignette / white balance are sampled per frame as well.
     hasAnimatedColorGrading(clip) ||
     // Time-driven effects (VHS / glitch) change every frame even without keyframes.
-    (clip.effects?.some(isTimeVaryingProEffect) ?? false) ||
+    (clip.effects?.some((effect) => isTimeVaryingProEffect(effect) || hasEffectTiming(effect)) ?? false) ||
     // Burn-ins (timecode, names) draw text resolved from the clip's position, so they are sampled per frame too.
     hasBurnInEffects(clip) ||
     // Keyframed plugin parameters and time driven plugins (grain, flicker) are sampled per frame.
@@ -115,7 +116,8 @@ export function getAnimatedVideoEffects(clip: VideoEffectSource, localTime: numb
   // Time-driven pro effects get the clip-local time added last so preview,
   // playback and export agree; the array is returned unchanged otherwise.
   const sampled = samplePluginEffects(sampleKeyframedEffects(clip, localTime), clip.keyframes, localTime);
-  const timed = withProEffectTime(sampled, localTime) as Effect[];
+  const started = withEffectTiming(sampled, clip.startTime ?? 0, localTime, burnIn?.cues ?? (() => NO_CUES));
+  const timed = withProEffectTime(started, localTime) as Effect[];
   // Burn-ins read the clip's place on the timeline and in its source, so they need the project's burn-in source.
   return withBurnInText(timed, clip, localTime, burnIn) as Effect[];
 }

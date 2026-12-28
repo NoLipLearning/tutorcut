@@ -4,6 +4,7 @@
  */
 import type { Effect } from "../types/timeline";
 import { getPersonSegmentationEngine } from "../ai/person-segmentation-engine";
+import { drawElectric, isElectric } from "./electric-contour";
 import { isTemporalEffectType } from "./temporal-effects";
 
 export type EffectScope = "subject" | "background";
@@ -15,6 +16,22 @@ export const canScopeEffect = (type: string): boolean =>
 export function effectScope(effect: { readonly type: string; readonly params: Record<string, unknown> }): EffectScope | null {
   const scope = effect.params.onlyOn ?? (effect.type === "hyper-cutout" ? "background" : undefined);
   return (scope === "subject" || scope === "background") && canScopeEffect(effect.type) ? scope : null;
+}
+
+/** Effects that need to know where the person is, to stay on or off them or to run along their edge. */
+export const needsPerson = (effect: { readonly type: string; readonly params: Record<string, unknown> }): boolean => effectScope(effect) !== null || isElectric(effect);
+
+/** A picture that is itself a cut-out, or null when it fills its frame. */
+function cutOutOf(image: ImageBitmap): OffscreenCanvas | null {
+  const { ctx } = canvasOf(64, 64);
+  ctx.drawImage(image, 0, 0, 64, 64);
+  const data = ctx.getImageData(0, 0, 64, 64).data;
+  let clear = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 100) clear++;
+  if (clear < 40) return null;
+  const full = canvasOf(image.width, image.height);
+  full.ctx.drawImage(image, 0, 0);
+  return full.canvas;
 }
 
 type MaskSource = (image: ImageBitmap) => Promise<ImageData | null>;
@@ -42,7 +59,8 @@ export async function applyScopedEffects(
   person: MaskSource = findPerson,
 ): Promise<ImageBitmap> {
   const { width, height } = image;
-  const mask = await person(image);
+  const own = effects.some(isElectric) ? cutOutOf(image) : null;
+  const mask = own && !effects.some(effectScope) ? null : await person(image);
   let shape: OffscreenCanvas | null = null;
   if (mask) {
     const small = canvasOf(mask.width, mask.height);
@@ -58,9 +76,15 @@ export async function applyScopedEffects(
     current = next;
   };
   for (let i = 0; i < effects.length; ) {
+    if (isElectric(effects[i])) {
+      const { canvas, ctx } = canvasOf(width, height);
+      drawElectric(ctx, current, own ?? shape, width, height, effects[i++].params);
+      adopt(canvas.transferToImageBitmap());
+      continue;
+    }
     const scope = effectScope(effects[i]);
     let end = i + 1;
-    while (end < effects.length && effectScope(effects[end]) === scope) end++;
+    while (end < effects.length && !isElectric(effects[end]) && effectScope(effects[end]) === scope) end++;
     const group = effects.slice(i, end);
     i = end;
     if (!scope) {

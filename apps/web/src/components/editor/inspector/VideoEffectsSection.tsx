@@ -21,6 +21,7 @@ import {
 import { PropertySlider } from "./shell/PropertySlider";
 import { EffectAnimationControls } from "./EffectAnimationControls";
 import { useCornerPinOverlayStore } from "../../../stores/corner-pin-overlay-store";
+import { EffectTimingControls, FoldedSettings } from "./EffectTimingControls";
 import { EffectPresetsPanel } from "./EffectPresetsPanel";
 import { useProjectStore } from "../../../stores/project-store";
 import { useUIStore } from "../../../stores/ui-store";
@@ -52,6 +53,7 @@ import {
   PRO_EFFECT_TYPES,
   resolveProEffectParams,
   type ProEffectType,
+  type ProEffectParamSpec,
   type Effect,
   type Project,
 } from "@openreel/core";
@@ -314,6 +316,13 @@ const CornerPinMonitorToggle: React.FC<{ clipId: string; effectId: string }> = (
 // VR Projection's "Fill sequence" button loads with the first VR Projection effect that is inspected.
 const VrFillSequenceButton = lazyWithRetry(() => import("./VrFillSequenceButton").then((m) => ({ default: m.VrFillSequenceButton })));
 
+/** The three settings of a color that starts with this one, "part" when it belongs to one that was already shown, or null. */
+const colorOfSpec = (key: string, all: readonly ProEffectParamSpec[]): readonly [string, string, string] | "part" | null => {
+  const name = /^(\w+)([RGB])$/.exec(key);
+  if (!name || !["R", "G", "B"].every((end) => all.some((spec) => spec.key === name[1] + end && spec.kind === "number" && spec.max === 255))) return null;
+  return name[2] === "R" ? [`${name[1]}R`, `${name[1]}G`, `${name[1]}B`] : "part";
+};
+
 /** Inspector controls for the pro effects library, generated from PRO_EFFECT_SPECS. */
 const ProEffectControls: React.FC<{
   type: ProEffectType;
@@ -323,9 +332,23 @@ const ProEffectControls: React.FC<{
 }> = ({ type, params, onChange, disabled }) => {
   const t = useT();
   const values = resolveProEffectParams(type, params);
-  return (
-    <>
-      {PRO_EFFECT_SPECS[type].params.map((spec) => {
+  const all = PRO_EFFECT_SPECS[type].params;
+  const shown = all.filter((spec) => !spec.when || spec.when.is.includes(values[spec.when.key] ?? undefined));
+  const control = (spec: ProEffectParamSpec) => {
+        const color = colorOfSpec(spec.key, all);
+        if (color === "part") return null;
+        if (color) {
+          const [r, g, b] = color;
+          return (
+            <EffectColorField
+              key={spec.key}
+              label={t(spec.label.replace(/ R$/, ""))}
+              value={`#${[r, g, b].map((key) => Math.round(Number(values[key])).toString(16).padStart(2, "0")).join("")}`}
+              disabled={disabled}
+              onChange={(hex) => { const v = parseInt(hex.slice(1, 7), 16); if (Number.isFinite(v)) onChange({ [r]: v >> 16, [g]: (v >> 8) & 255, [b]: v & 255 }); }}
+            />
+          );
+        }
         if (spec.kind === "toggle") {
           return (
             <div key={spec.key} className="flex items-center justify-between gap-2">
@@ -375,10 +398,16 @@ const ProEffectControls: React.FC<{
             unit={spec.unit}
           />
         );
-      })}
+  };
+  const folded = shown.filter((spec) => spec.advanced);
+  return (
+    <>
+      {shown.filter((spec) => !spec.advanced).map(control)}
+      {folded.length > 0 && <FoldedSettings title={t("Advanced")}>{folded.map(control)}</FoldedSettings>}
     </>
   );
 };
+
 
 /**
  * Controls for a third-party plugin effect, generated from its manifest.
@@ -1087,7 +1116,7 @@ const EffectItem: React.FC<{
           </Button>
         </div>
         <div inert={!isExpanded} aria-hidden={!isExpanded}>
-          <CollapsibleContent><div className="space-y-3 p-3">{renderParams()}<EffectScopeControls effect={effect} disabled={editingDisabled} onChange={(params) => onUpdate(effect.id, params)} /><EffectAnimationControls clipId={clipId} effect={effect} disabled={editingDisabled} /></div></CollapsibleContent>
+          <CollapsibleContent><div className="space-y-3 p-3">{renderParams()}<EffectScopeControls effect={effect} disabled={editingDisabled} onChange={(params) => onUpdate(effect.id, params)} />{isProEffectType(effect.type) && <EffectTimingControls effect={effect} disabled={editingDisabled} onChange={(params) => onUpdate(effect.id, params)} />}<EffectAnimationControls clipId={clipId} effect={effect} disabled={editingDisabled} /></div></CollapsibleContent>
         </div>
       </Card>
       </Collapsible>

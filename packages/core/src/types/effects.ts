@@ -774,6 +774,12 @@ export interface TransitionParams {
     length: number;
     patch: number;
     tear: number;
+    /** Size of the teeth, how many strips hang on, how far colors come apart and how much torn paper shows, all 0 to 1. */
+    size: number;
+    pieces: number;
+    colors: number;
+    paper: number;
+    seed: number;
   };
   lightBurst: {
     duration: number;

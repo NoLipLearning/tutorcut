@@ -53,7 +53,9 @@ export interface TornSmear {
   readonly keep: number;
   /** How far colors run together across the smear. */
   readonly soft: number;
-  /** Per row: how far it is torn out of line, and how far its picture jumped. */
+  /** How far red and blue come apart along the smear. */
+  readonly split: number;
+  /** Per row: how far it is torn out of line, how far its picture jumped, and how wide the white of the torn paper is. */
   readonly rows: Float32Array<ArrayBuffer>;
 }
 
@@ -63,18 +65,30 @@ export function tornSmearAt(params: Params, p: number, w: number, h: number): To
   const side = direction === "right" || direction === "down" ? -1 : 1, tear = clamp(num(params.tear, 0.6), 0, 1), long = clamp(num(params.length, 0.8), 0, 1);
   const ramp = clamp(Math.min(p, 1 - p) / 0.22, 0, 1), pull = ramp * ramp * (3 - 2 * ramp);
   // Whole pixels, so an edge is as sharp on the canvas as it is on the graphics card.
-  const cell = Math.max(2, Math.round(span * (0.1 + 0.55 * clamp(num(params.patch, 0.4), 0, 1)))), count = 216, rows = new Float32Array(count * 2);
+  const cell = Math.max(2, Math.round(span * (0.1 + 0.55 * clamp(num(params.patch, 0.4), 0, 1)))), count = 216, rows = new Float32Array(count * 3);
+  const size = 0.35 * Math.pow(7, clamp(num(params.size, 0.54), 0, 1)), pieces = clamp(num(params.pieces, 0), 0, 1), seed = Math.floor(num(params.seed, 0)) * 101, paper = clamp(num(params.paper, 0), 0, 1);
+  const seam = clamp(Math.min(p, 1 - p) / 0.12, 0, 1);
   for (let row = 0; row < count; row++) {
     // Broad teeth, shreds in them, and hairs on those.
-    rows[row * 2] = Math.round(tear * span * (0.13 * drift(3, row, 34) + 0.1 * drift(5, row, 7) + 0.075 * drift(7, row, 1.6) * spot(9, row >> 3)));
+    let torn = tear * span * (0.13 * drift(3 + seed, row, 34 * size) + 0.1 * drift(5 + seed, row, 7 * size) + 0.075 * drift(7 + seed, row, Math.max(1, 1.6 * size)) * spot(9 + seed, row >> 3));
+    if (pieces > 0) {
+      // Strips of the old shot that hang on after the tear has passed, and then snap away one by one; others go ahead of it.
+      const strip = Math.floor((row + 5 * drift(19 + seed, row, 5)) / Math.max(2, 9 * size)), roll = spot(23 + seed, strip);
+      if (roll < pieces * 0.75) {
+        const early = spot(29 + seed, strip) < 0.35, from = early ? 0.1 : 0.2, snap = 0.45 + 0.42 * spot(31 + seed, strip), out = clamp((p - from) / 0.2, 0, 1), back = clamp((p - snap) / 0.07, 0, 1);
+        torn += side * (early ? -0.32 : 0.62) * (0.5 + 0.5 * spot(37 + seed, strip)) * span * out * (1 - back * back);
+      }
+    }
+    rows[row * 3] = Math.round(torn);
     // Now and then a whole band has jumped: the sharp steps.
-    const band = Math.floor((row + 6 * drift(11, row >> 5, 1)) / 13);
-    rows[row * 2 + 1] = spot(13, band) < 0.3 ? tear * pull * span * 0.22 * (spot(17, band) - 0.5) : 0;
+    const band = Math.floor((row + 6 * drift(11 + seed, row >> 5, 1)) / (13 * size));
+    rows[row * 3 + 1] = spot(13 + seed, band) < 0.3 ? tear * pull * span * 0.22 * (spot(17 + seed, band) - 0.5) : 0;
+    rows[row * 3 + 2] = Math.round(paper * seam * wide * 0.022 * (0.35 + 0.65 * spot(41 + seed, row)) * (0.4 + 0.6 * spot(43 + seed, row >> 2)));
   }
   const reach = 0.32, go = -reach + (1 + 2 * reach) * p;
   return {
     vertical, side, cell, rows, front: Math.round(span * (side > 0 ? 1 - go : go)), start: Math.round(-side * span * 0.55 * p),
-    keep: 1 - pull * (0.55 + 0.42 * long), soft: pull * wide * 0.05,
+    keep: 1 - pull * 0.97 * Math.pow(long, 0.35), soft: pull * wide * 0.05 * Math.min(1, long * 1.25), split: Math.round(pull * span * 0.06 * clamp(num(params.colors, 0), 0, 1)),
   };
 }
 
@@ -138,7 +152,7 @@ export function drawStripWhip(ctx: Ctx, outgoing: CanvasImageSource, incoming: C
 }
 
 export function drawTornSmear(ctx: Ctx, outgoing: CanvasImageSource, incoming: CanvasImageSource, w: number, h: number, params: Params, p: number): void {
-  const { vertical, side, front, cell, start, keep, soft, rows } = tornSmearAt(params, p, w, h), span = vertical ? h : w, wide = vertical ? w : h, count = rows.length / 2;
+  const { vertical, side, front, cell, start, keep, soft, split, rows } = tornSmearAt(params, p, w, h), span = vertical ? h : w, wide = vertical ? w : h, count = rows.length / 3;
   // Both shots with their colors run together across the smear, once for all rows.
   const shots = [outgoing, incoming].map((image, i) => {
     const run = spare(12 + i, w, h);
@@ -147,13 +161,29 @@ export function drawTornSmear(ctx: Ctx, outgoing: CanvasImageSource, incoming: C
       to.drawImage(image, 0, 0, w, h);
       if (off) to.drawImage(image, vertical ? off : 0, vertical ? 0 : off, w, h);
     });
-    return run.canvas;
+    if (!split) return run.canvas;
+    // Red from ahead, blue from behind, each kept inside the shot.
+    const apart = spare(14 + i, w, h), one = spare(16, w, h);
+    apart.clearRect(0, 0, w, h);
+    (["#f00", "#0f0", "#00f"] as const).forEach((color, k) => {
+      const off = (k - 1) * split;
+      one.globalCompositeOperation = "source-over";
+      for (const [x, stretch] of [[0, 0], [off, 1]] as const) {
+        if (stretch || off === 0) one.drawImage(run.canvas, vertical ? 0 : x, vertical ? x : 0);
+        else if (vertical) one.drawImage(run.canvas, 0, off > 0 ? 0 : h - 1, w, 1, 0, 0, w, h);
+        else one.drawImage(run.canvas, off > 0 ? 0 : w - 1, 0, 1, h, 0, 0, w, h);
+      }
+      one.globalCompositeOperation = "multiply"; one.fillStyle = color; one.fillRect(0, 0, w, h);
+      apart.globalCompositeOperation = k ? "lighter" : "source-over"; apart.drawImage(one.canvas, 0, 0);
+    });
+    one.globalCompositeOperation = apart.globalCompositeOperation = "source-over";
+    return apart.canvas;
   });
   ctx.clearRect(0, 0, w, h);
   for (let row = 0; row < count; row++) {
     const top = Math.round((row * wide) / count), tall = Math.round(((row + 1) * wide) / count) - top;
     if (tall <= 0) continue;
-    const tear = rows[row * 2], step = rows[row * 2 + 1], meet = front + tear, first = start + tear;
+    const tear = rows[row * 3], step = rows[row * 3 + 1], paper = rows[row * 3 + 2], meet = front + tear, first = start + tear;
     const cuts = new Set([0, span]);
     if (meet > 0 && meet < span) cuts.add(meet);
     for (let at = first + Math.ceil(-first / cell) * cell; at < span; at += cell) if (at > 0) cuts.add(at);
@@ -171,6 +201,11 @@ export function drawTornSmear(ctx: Ctx, outgoing: CanvasImageSource, incoming: C
       put(shot, 0, 1, a, low);
       put(shot, Math.max(0, at(low)), Math.max(0.01, Math.min(span, at(high)) - Math.max(0, at(low))), low, high);
       put(shot, span - 1, 1, high, b);
+    }
+    if (paper) {
+      const from = side > 0 ? meet - paper : meet;
+      ctx.fillStyle = "#f4efe4";
+      if (vertical) ctx.fillRect(top, from, tall, paper); else ctx.fillRect(from, top, paper, tall);
     }
   }
 }

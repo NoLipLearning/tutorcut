@@ -1,6 +1,7 @@
 import type { Effect, Keyframe, Track, Transform } from "../types/timeline";
 import type { BlendMode } from "./types";
 import { applyEffectInstanceKeyframes } from "./effect-instance-keyframes";
+import { NO_CUES, withEffectTiming, type EffectCues } from "./effect-timing";
 import { withProEffectTime } from "./pro-effects";
 
 export type { BlendMode };
@@ -362,9 +363,10 @@ export interface AdjustmentLayerPlacement {
 }
 
 /** What a layer draws at `time`: its switched-on effects, with the moving ones at the layer's own time, like a clip's. */
-export function adjustmentEffectsAt(layer: AdjustmentLayer, time: number): readonly Effect[] {
+export function adjustmentEffectsAt(layer: AdjustmentLayer, time: number, cues: () => EffectCues = () => NO_CUES): readonly Effect[] {
   const on = layer.effects.filter((effect) => effect.enabled !== false), local = time - layer.startTime;
-  return withProEffectTime(layer.keyframes?.length ? applyEffectInstanceKeyframes(on, layer.keyframes, local) : on, local) as readonly Effect[];
+  const now = layer.keyframes?.length ? applyEffectInstanceKeyframes(on, layer.keyframes, local) : on;
+  return withProEffectTime(withEffectTiming(now, layer.startTime, local, cues), local) as readonly Effect[];
 }
 
 /**

@@ -18,7 +18,7 @@ import {
   proEffectGpuUniforms,
   type ProEffectType,
 } from "./pro-effects";
-import { applyScopedEffects, effectScope } from "./effect-scope";
+import { applyScopedEffects, needsPerson } from "./effect-scope";
 import { isTemporalEffectType } from "./temporal-effects";
 import { PRO_EFFECT_SHADER_DEFS } from "./pro-effect-shaders";
 import { isVrEffectType, isVrRuntimeLoaded, loadVrRuntime } from "./vr-runtime-loader";
@@ -688,7 +688,7 @@ export class VideoEffectsEngine {
       };
     }
 
-    if (enabledEffects.some((effect) => effectScope(effect))) {
+    if (enabledEffects.some(needsPerson)) {
       const scoped = await applyScopedEffects(image, enabledEffects, (input, group) => this.applyEffectsCPU(input, group));
       return { image: scoped, processingTime: performance.now() - startTime, gpuAccelerated: false };
     }

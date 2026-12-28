@@ -13,6 +13,11 @@ export const rgb = (prefix: string, label: string, def: readonly [number, number
   (["R", "G", "B"] as const).map((c, i) => num(`${prefix}${c}`, `${label} ${c}`, 0, 255, 1, def[i]));
 export const point = (x: number, y: number) => [num("centerX", "Center X", 0, 100, 0.5, x, "%"), num("centerY", "Center Y", 0, 100, 0.5, y, "%")];
 
+/** Settings for the fold-out part of the list. */
+export const advanced = (...params: readonly ProEffectParamSpec[]): ProEffectParamSpec[] => params.map((param) => ({ ...param, advanced: true }));
+/** Settings that only mean something while `key` has one of these values. */
+export const onlyWhen = (key: string, is: readonly unknown[], ...params: readonly ProEffectParamSpec[]): ProEffectParamSpec[] => params.map((param) => ({ ...param, when: { key, is } }));
+
 export const toggle = (key: string, label: string, def: boolean): ProEffectParamSpec => ({ key, label, kind: "toggle", default: def, neutral: def });
 export const choice = (key: string, label: string, options: readonly (readonly [string, string])[]): ProEffectParamSpec =>
   ({ key, label, kind: "select", default: options[0][0], neutral: options[0][0], options: options.map(([value, name]) => ({ value, label: name })) });
@@ -54,6 +59,18 @@ export function noise(x: number, y: number, salt: number): number {
 export type Pixel = [number, number, number];
 export type Fetch = (x: number, y: number) => number[];
 export type Shade = (x: number, y: number, own: readonly number[], fetch: Fetch, w: number, h: number, u: HyperUniforms) => Pixel;
+
+/** One effect in full: its settings, the numbers it draws with, and the same drawing for the processor and the graphics card. */
+export interface HyperParts {
+  readonly label: string;
+  readonly description: string;
+  readonly params: readonly ProEffectParamSpec[];
+  readonly uniforms: (p: ResolvedProParams, amount: number) => HyperUniforms;
+  readonly shade: Shade;
+  /** Functions the body uses; the shared helpers come before them. */
+  readonly functions?: string;
+  readonly body: string;
+}
 
 export const blend = (a: readonly number[], b: readonly number[], t: number): Pixel => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 

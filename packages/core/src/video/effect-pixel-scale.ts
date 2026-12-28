@@ -25,7 +25,7 @@ export function registerPixelParams(
   specs: Readonly<Record<string, { readonly params: readonly { readonly key: string; readonly unit?: string; readonly default?: unknown }[] }>>,
 ): void {
   for (const [type, spec] of Object.entries(specs)) {
-    const inPixels = spec.params.filter((param) => param.unit === "px");
+    const inPixels = spec.params.filter((param) => param.unit === "px" || param.unit === "px/s");
     pixelParamsByType.set(type, inPixels.map((param) => param.key));
     pixelDefaults.set(type, Object.fromEntries(inPixels.flatMap((param) => (typeof param.default === "number" ? [[param.key, param.default]] : []))));
   }

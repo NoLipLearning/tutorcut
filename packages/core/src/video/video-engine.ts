@@ -1248,6 +1248,7 @@ export class VideoEngine {
               clipInfo.sourceTime,
               width,
               height,
+              time,
             );
             if (compoundFrame) {
               const transform = clipInfo.transform;
@@ -1885,6 +1886,8 @@ export class VideoEngine {
     localTime: number,
     width: number,
     height: number,
+    /** The same moment on the timeline of `project`. */
+    time: number,
   ): Promise<ImageBitmap | null> {
     const compound = project.compoundClips?.find((item) => item.id === compoundId);
     if (compound?.compositionId) return this.renderScene(project, compound.compositionId, localTime, width, height);
@@ -1919,10 +1922,11 @@ export class VideoEngine {
       ...project,
       settings: nestedSettings,
       timeline: {
-        // Own captions / duration only: nothing of the parent's timeline leaks into the nest.
+        // Own captions / duration only. The parent's beats and markers come along at the nest's own time, for effects that start on them.
         tracks: compound.content.tracks,
         subtitles: compound.content.subtitles ?? [],
-        markers: [],
+        markers: project.timeline.markers?.map((marker) => ({ ...marker, time: marker.time - time + snapped })) ?? [],
+        beatMarkers: project.timeline.beatMarkers?.map((beat) => ({ ...beat, time: beat.time - time + snapped })),
         duration: compound.content.duration,
       },
       textClips: [],
@@ -1960,7 +1964,7 @@ export class VideoEngine {
     {
       // Burn-ins on an adjustment layer count from the layer's first frame, like a clip's.
       const effects = withBurnInText(
-        [...adjustmentEffectsAt(layer, time)],
+        [...adjustmentEffectsAt(layer, time, this.burnInSource?.cues)],
         { id: layer.id, startTime: layer.startTime, inPoint: 0 },
         time - layer.startTime,
         this.burnInSource,
@@ -3236,7 +3240,7 @@ export class VideoEngine {
     try {
       const decode = (clip: Clip, media: MediaItem | undefined, compoundId: string | null): Promise<ImageBitmap | null> =>
         compoundId && project
-          ? this.renderCompoundFrame(project, compoundId, this.heldCompoundTime(project, compoundId, clip, time), width, height)
+          ? this.renderCompoundFrame(project, compoundId, this.heldCompoundTime(project, compoundId, clip, time), width, height, time)
           : media
             ? this.decodeClipBitmap(clip, media, time, width, height)
             : Promise.resolve(null);

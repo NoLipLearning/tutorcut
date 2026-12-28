@@ -3,6 +3,7 @@ import { getBackgroundRemovalEngine, hasAnimatedVideoEffects, getAnimatedVideoEf
 import { getEffectsBridge } from "../../../bridges/effects-bridge";
 import { applyEffectsToFrame, applyEffectsToFrameCanvas, type PreviewEffectFrame } from "./canvas-renderers";
 import { isColorBypassed, withPreviewOverrides } from "./program-frame-control";
+import { currentBurnInSource } from "../../../utils/burn-in-source";
 import { inputTransformForClip } from "./clip-input-transform";
 
 interface PreparedPreviewFrame {
@@ -36,7 +37,7 @@ export const clipNeedsFrameProcessing = (
   }
 
   const effects = animated && localTime !== undefined
-    ? getAnimatedVideoEffects({ id: clipId, ...clip }, localTime)
+    ? getAnimatedVideoEffects({ id: clipId, ...clip }, localTime, currentBurnInSource())
     : effectsBridge.getEffects(clipId);
   if (effects.map((effect) => withPreviewOverrides(effectsBridge, effect)).some(isRenderableVideoEffect)) return true;
 

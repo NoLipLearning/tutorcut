@@ -273,6 +273,12 @@ export interface StageRecipe {
   readonly letters?: string;
   /** How many lines the words are split into. 0: as many as fit. */
   readonly lines?: number;
+  /** One of `STAGE_LOOKS` of the scene. Empty: as designed. */
+  readonly look?: string;
+  /** One of `STAGE_DETAIL_LOOKS`. Empty: as designed. */
+  readonly detail?: string;
+  /** The light comes on like an old projector, or hits and settles again. */
+  readonly opening?: boolean;
 }
 
 export interface MotionStage {
@@ -466,13 +472,50 @@ export interface StageIngredients {
   readonly shake?: number;
   readonly letters?: string;
   readonly lines?: number;
+  readonly look?: string;
+  readonly detail?: string;
+  readonly opening?: boolean;
 }
 
 const shape = (asset: MotionAsset | undefined) => (asset?.width && asset.height ? asset.width / asset.height : undefined);
 
+/** Other ways a ready-made scene can look. */
+export const STAGE_LOOKS: Readonly<Partial<Record<StagePresetId, readonly { readonly id: string; readonly label: string }[]>>> = {
+  "projector-stage": STAGE_BEAM_LOOKS,
+  "glass-gem": STAGE_GEM_LOOKS,
+  "bent-words": [...STAGE_TYPE_LOOKS, ...STAGE_TYPE_SHAPES.filter(({ id }) => id !== "crown" && id !== "tunnel")],
+};
+/** Gives a scene as designed one of its other looks. */
+function dressed(stage: MotionStage, { look, detail, opening, words = "", letters, color, duration, cast }: StageIngredients): MotionStage {
+  const lamp = STAGE_DETAIL_LOOKS.find(({ id }) => id === detail), beam = STAGE_BEAM_LOOKS.find(({ id }) => id === look), gem = STAGE_GEM_LOOKS.find(({ id }) => id === look);
+  let next = lamp ? { ...stage, detail: { ...lamp.light, ...(opening && stage.preset !== "projector-stage" ? { hit: Math.min(2, duration) } : {}) } } : stage;
+  if (stage.preset === "projector-stage") next = {
+    ...next, ...(beam ? { rays: 0 } : {}),
+    lights: next.lights.map((light, i) => (i ? light : { ...light, ...(beam ? { beam: beam.beam, softness: beam.softness, strength: light.strength * 2 ** beam.power } : {}), ...(opening ? { opening: 0 } : {}) })),
+  };
+  if (stage.preset === "glass-gem" && gem) next = { ...next, items: next.items.map((item) => (item.gem ? { ...item, gem: { ...item.gem, ...gem.gem } } : item)) };
+  const type = STAGE_TYPE_LOOKS.find(({ id }) => id === look), form = STAGE_TYPE_SHAPES.find(({ id }) => id === look);
+  if (stage.preset !== "bent-words" || (!type && !form)) return next;
+  const said = words.trim().replace(/\s+/g, " ") || "LOOK", kind = type?.type.shape ?? form?.id ?? "crown", round = kind === "orbit" || kind === "tunnel", again = round ? 26 : kind === "spiral" ? 36 : 0;
+  // Words that go all the way round are said again until the ring is full.
+  const text = again ? `${said} `.repeat(Math.max(1, Math.round(again / (said.length + 1)))) : said, long = Math.max(4, text.trim().length);
+  const item: StageItem = {
+    id: "letters", name: said, words: text, look: "lit", color: letters || "#fff3d9", shadow: true,
+    position: ({ crown: [0, -0.4, 0], orbit: [0, -0.2, -2.2], tunnel: [0, 0, 0], ribbon: [0, -0.4, 0], stairs: [0, -2.2, 1], spiral: [0, 1.6, -2.2], collapse: [0, -0.4, 0] } satisfies Record<string, StageVector>)[kind],
+    height: { crown: Math.min(2.2, 13 / long), orbit: Math.min(1.5, 34 / long), tunnel: Math.min(1.2, 28 / long), ribbon: Math.min(2, 13.5 / long), stairs: Math.min(1.6, 17 / long), spiral: Math.min(1.2, 40 / long), collapse: Math.min(2.2, 13 / long) }[kind],
+    bend: type?.bend ?? { crown: 85, orbit: 330, tunnel: 300, ribbon: 20, stairs: 0, spiral: 700, collapse: 85 }[kind], depth: type?.depth ?? 0.45, arch: round ? 0 : 0.2,
+    type: { ...type?.type, shape: kind, ...(form && kind !== "collapse" ? { lines: 1 } : {}), ...(kind === "ribbon" ? { wave: 0.25, twist: 60 } : kind === "stairs" ? { wave: 0, twist: 0 } : {}), ...(color ? { edge: color, side: color } : {}), enter: 0, ...(kind === "collapse" ? { leave: Math.max(0.8, duration - 0.5) } : {}) },
+  };
+  return {
+    ...next, items: [...next.items.flatMap((one) => (one.id === "backdrop" ? [{ ...one, height: one.height * 1.5, position: [0, one.position[1] - one.height * 0.25, one.position[2]] as StageVector }] : one.id.startsWith("cast-") && !round && cast.length > 0 ? [one] : [])), item], ambient: 0.35,
+    ...(kind === "tunnel" ? { camera: [{ time: 0, position: [0, 0, 8] as StageVector, target: [0, 0, -4] as StageVector, fov: 52, focus: 8 }, { time: duration, position: [0.3, 0.1, 2.5] as StageVector, target: [0, 0, -9] as StageVector, fov: 56, roll: 8, focus: 7, ease: "in" as const }] } : {}),
+    ...(kind === "orbit" ? { camera: [{ time: 0, position: [-1.5, 2.6, 9.5] as StageVector, target: [0, 0.2, -2] as StageVector, fov: 52, roll: -4, focus: 9 }, { time: duration, position: [1.5, 1.6, 8] as StageVector, target: [0, 0.2, -2] as StageVector, fov: 52, roll: 4, focus: 8, ease: "smooth" as const }] } : {}),
+  };
+}
+
 /** Builds one of the ready-made scenes. Anything missing (no cut-out, no picture) is left out or replaced, never an error. */
 export function buildStage(preset: StagePresetId, given: StageIngredients): MotionStage {
-  const stage = plainStage(preset, given), light = given.light ?? 1, blur = given.blur ?? 1, shake = given.shake ?? 1;
+  const stage = dressed(plainStage(preset, given), given), light = given.light ?? 1, blur = given.blur ?? 1, shake = given.shake ?? 1;
   return {
     ...stage,
     lights: stage.lights.map((one) => ({ ...one, strength: one.strength * light })),
@@ -481,6 +524,7 @@ export function buildStage(preset: StagePresetId, given: StageIngredients): Moti
       cast: given.cast.map((asset) => asset.id), pictures: given.pictures.map((asset) => asset.id), words: given.words ?? "", color: given.color ?? "",
       every: Math.max(1, Math.round(given.every ?? 2)), duration: given.duration, light, blur, shake,
       letters: given.letters ?? "", lines: Math.max(0, Math.round(given.lines ?? 0)),
+      ...(given.look ? { look: given.look } : {}), ...(given.detail ? { detail: given.detail } : {}), ...(given.opening ? { opening: true } : {}),
     },
   };
 }

@@ -521,6 +521,11 @@ export const TransitionInspector: React.FC<TransitionInspectorProps> = ({
             <TransitionSlider label={t("Smear length")} value={((params.length as number) ?? 0.8) * 100} onChange={(value) => handleParamChange("length", value / 100)} min={0} max={100} step={5} unit="%" />
             <TransitionSlider label={t("Patch size")} value={((params.patch as number) ?? 0.4) * 100} onChange={(value) => handleParamChange("patch", value / 100)} min={0} max={100} step={5} unit="%" />
             <TransitionSlider label={t("Tear")} value={((params.tear as number) ?? 0.6) * 100} onChange={(value) => handleParamChange("tear", value / 100)} min={0} max={100} step={5} unit="%" />
+            <TransitionSlider label={t("Tear size")} value={((params.size as number) ?? 0.54) * 100} onChange={(value) => handleParamChange("size", value / 100)} min={0} max={100} step={1} unit="%" />
+            <TransitionSlider label={t("Loose pieces")} value={((params.pieces as number) ?? 0.45) * 100} onChange={(value) => handleParamChange("pieces", value / 100)} min={0} max={100} step={5} unit="%" />
+            <TransitionSlider label={t("Color split")} value={((params.colors as number) ?? 0.15) * 100} onChange={(value) => handleParamChange("colors", value / 100)} min={0} max={100} step={5} unit="%" />
+            <TransitionSlider label={t("Paper edge")} value={((params.paper as number) ?? 0) * 100} onChange={(value) => handleParamChange("paper", value / 100)} min={0} max={100} step={5} unit="%" />
+            <TransitionSlider label={t("Seed")} value={(params.seed as number) ?? 0} onChange={(value) => handleParamChange("seed", value)} min={0} max={999} step={1} unit="" />
           </>
         );
 

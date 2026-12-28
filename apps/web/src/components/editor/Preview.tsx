@@ -103,7 +103,7 @@ import {
   planAdjustmentLayers,
   trackHasAdjustableContent,
   drawImageWithBlend,
-  effectScope,
+  needsPerson,
   overlayBlendAlpha,
   type MediaItem,
   getTrackTransitionAudioFades,
@@ -289,7 +289,7 @@ const applyPreviewAdjustmentLayers = async (
   for (const layer of layers) {
     // Burn-ins on an adjustment layer count from the layer's first frame, like a clip's.
     const effects = withBurnInText(
-      [...adjustmentEffectsAt(layer, time)],
+      [...adjustmentEffectsAt(layer, time, currentBurnInSource().cues)],
       { id: layer.id, startTime: layer.startTime, inPoint: 0 },
       time - layer.startTime,
       currentBurnInSource(),
@@ -323,7 +323,7 @@ const clipCssFilterOnly = (clipId: string, clip?: Partial<Pick<Clip, "keyframes"
   // Effect masks need the processed picture as a bitmap next to the raw one, not a CSS filter on the draw.
   if (clipHasEffectMasks(clipId)) return null;
   // Nor does an effect on the person or the background only.
-  if (getEffectsBridge().getEffects(clipId).some((effect) => effect.enabled && effectScope(effect))) return null;
+  if (getEffectsBridge().getEffects(clipId).some((effect) => effect.enabled && needsPerson(effect))) return null;
   const bgEngine = getBackgroundRemovalEngine();
   if (bgEngine?.isInitialized() && bgEngine.getSettings(clipId).enabled) {
     return null;

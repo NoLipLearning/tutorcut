@@ -12,6 +12,7 @@
  * share those two functions, so a frame shows the same digits wherever it is rendered. Digits are placed on a
  * fixed advance (one cell per character) so the picture does not depend on the font's tabular figures.
  */
+import { effectCues, type CueTimeline, type EffectCues } from "./effect-timing";
 import {
   framesToTimecode,
   makeFrameRate,
@@ -286,6 +287,8 @@ export interface BurnInSource {
   readonly sequenceName: string;
   readonly sequenceStartTimecode?: string;
   readonly media: (mediaId: string | undefined) => BurnInMedia | undefined;
+  /** Beats and markers of the timeline as they are now, for effects that start on them. */
+  readonly cues?: () => EffectCues;
 }
 
 export interface BurnInClipTiming {
@@ -309,6 +312,7 @@ export interface BurnInProjectLike {
   };
   readonly sequences?: readonly { readonly id: string; readonly name: string }[];
   readonly activeSequenceId?: string;
+  readonly timeline?: CueTimeline;
 }
 
 const sourceCache = new WeakMap<object, BurnInSource>();
@@ -328,11 +332,21 @@ export function createBurnInSource(project: BurnInProjectLike): BurnInSource {
     });
   }
   const sequence = project.sequences?.find((s) => s.id === project.activeSequenceId);
+  let cues: EffectCues | null = null, seen: readonly unknown[] = [];
   const source: BurnInSource = {
     frameRate: project.settings.frameRate,
     sequenceName: sequence?.name || project.name,
     sequenceStartTimecode: project.settings.startTimecode,
     media: (mediaId) => (mediaId ? byId.get(mediaId) : undefined),
+    // Projects can be changed in place, so the lists are looked at again; they are only sorted anew when they were replaced.
+    cues: () => {
+      const { markers, beatMarkers } = project.timeline ?? {};
+      if (!cues || seen[0] !== markers || seen[1] !== beatMarkers || seen[2] !== (markers?.length ?? 0) + (beatMarkers?.length ?? 0)) {
+        seen = [markers, beatMarkers, (markers?.length ?? 0) + (beatMarkers?.length ?? 0)];
+        cues = effectCues(project.timeline);
+      }
+      return cues;
+    },
   };
   sourceCache.set(project, source);
   return source;
@@ -474,7 +488,7 @@ export const DEFAULT_TIMECODE_BURN_IN: Required<Omit<TimecodeBurnInSettings, "en
 };
 
 interface OverlayProject extends BurnInProjectLike {
-  readonly timeline: {
+  readonly timeline: CueTimeline & {
     readonly tracks: readonly {
       readonly type: string;
       readonly hidden?: boolean;

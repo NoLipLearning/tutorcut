@@ -1,3 +1,4 @@
+import { effectCues, followsCues } from "../video/effect-timing";
 import { ocioSettingsKey } from "../color/ocio/settings";
 import type { Project, MediaItem } from "../types/project";
 import type { Clip, Track, Transition, Effect } from "../types/timeline";
@@ -232,6 +233,9 @@ function globalFingerprint(project: Project): string {
     if (NON_PIXEL_TIMELINE_KEYS.has(key)) continue;
     timelineRest[key] = value;
   }
+  // Beats and markers only reach a frame through effects that start on them.
+  const starts = [...project.timeline.tracks.flatMap((track) => track.clips), ...(project.adjustmentLayers ?? [])].some((item) => item.effects?.some(followsCues));
+  if (starts) timelineRest.cues = effectCues(project.timeline);
   return stableStringify({
     width: project.settings.width,
     height: project.settings.height,

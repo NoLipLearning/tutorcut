@@ -1,28 +1,17 @@
 /**
- * Two "Hyperjumper Style" effects that work with light: Detail Light, which hits the picture hard without burning it to
+ * "Hyperjumper Style" effects that work with light (the gem is in hyper-gem-effect.ts): Detail Light, which hits the picture hard without burning it to
  * white, and Living Plaster, which puts the picture on a rough wall. For each: the settings, the numbers, the processor's
  * version and the graphics card's, side by side because they must stay the same.
  * The light is added up in linear light, like in the 3D scenes.
  */
-import { blend, choice, clamp, colorOf, GOLDEN, hash, luma, mix, n, num, point, rate, rgb, seeded, seedOf, smooth, stepOf, strength, type HyperUniforms, type Pixel, type Shade } from "./hyper-parts";
-import type { ProEffectParamSpec, ResolvedProParams } from "./pro-effects";
+import { advanced, blend, choice, clamp, colorOf, GOLDEN, hash, luma, mix, n, num, point, rate, rgb, seeded, seedOf, smooth, stepOf, strength, type HyperParts, type HyperUniforms, type Pixel } from "./hyper-parts";
+import { HYPER_GEM } from "./hyper-gem-effect";
+import type { ResolvedProParams } from "./pro-effects";
 import { SURFACE_GLSL, SURFACE_KINDS, SURFACE_MIX, surfaceAt, surfaceNumbers, type SurfaceKind, type SurfaceNumbers } from "./surface-material";
 
-export const HYPER_LIGHT_TYPES = ["hyper-detail-light", "hyper-plaster"] as const;
+export const HYPER_LIGHT_TYPES = ["hyper-detail-light", "hyper-plaster", "hyper-gem"] as const;
 export type HyperLightType = (typeof HYPER_LIGHT_TYPES)[number];
 
-interface Parts {
-  readonly label: string;
-  readonly description: string;
-  readonly params: readonly ProEffectParamSpec[];
-  readonly uniforms: (p: ResolvedProParams, amount: number) => HyperUniforms;
-  readonly shade: Shade;
-  /** Functions the body uses; the shared helpers come before them. */
-  readonly functions?: string;
-  readonly body: string;
-}
-
-const advanced = (...params: readonly ProEffectParamSpec[]): ProEffectParamSpec[] => params.map((param) => ({ ...param, advanced: true }));
 const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
 const screen = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
 const linearPx = (c: readonly number[]): Pixel => [linear(c[0]), linear(c[1]), linear(c[2])];
@@ -50,7 +39,7 @@ const beam = (x: number, y: number, w: number, h: number, u: HyperUniforms) => {
   const d = Math.hypot(x + 0.5 - u.cx * w, y + 0.5 - u.cy * h) / (h * u.size);
   return 1 - smooth(0.15, 1, d);
 };
-const detailLight: Parts = {
+const detailLight: HyperParts = {
   label: "Detail Light",
   description: "A hard light on the picture that keeps faces and drawing instead of burning them to white",
   params: [
@@ -123,7 +112,7 @@ vec3 light(vec2 p, float w, float h) { return u_base + vec3(u_l0, u_l1, u_l2) * 
 };
 
 const pct = (p: ResolvedProParams, key: string) => n(p, key) / 100;
-const plaster: Parts = {
+const plaster: HyperParts = {
   label: "Living Plaster",
   description: "Puts the picture on a rough wall whose bumps, chips and cracks catch the light",
   params: [
@@ -195,4 +184,4 @@ ${LINEAR_GLSL}${SURFACE_GLSL}`,
   return mix(own, screen3(clamp(v, 0.0, 1.0)), u_amount);`,
 };
 
-export const HYPER_LIGHT: Readonly<Record<HyperLightType, Parts>> = { "hyper-detail-light": detailLight, "hyper-plaster": plaster };
+export const HYPER_LIGHT: Readonly<Record<HyperLightType, HyperParts>> = { "hyper-detail-light": detailLight, "hyper-plaster": plaster, "hyper-gem": HYPER_GEM };

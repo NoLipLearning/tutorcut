@@ -9,9 +9,10 @@
  * Changes that jump instead of glide use `rate` (changes per second) and a pure hash of (seed, step), so the preview, the
  * export and a second export are the same picture.
  */
+import { ELECTRIC_MODES } from "./electric-contour";
 import { HYPER_LIGHT, HYPER_LIGHT_TYPES, type HyperLightType } from "./hyper-light-effects";
 import { FLASHY, hyperQuickLookAt } from "./hyper-quick-looks";
-import { num, strength, rate, seeded, rgb, point, toggle, choice, n, seedOf, timeOf, stepOf, frameOf, colorOf, hash, clamp, mix, fract, smooth, luma, TAU, GOLDEN, noise, blend, softLuma, disc, softPx, type HyperUniforms, type Pixel, type Fetch, type Shade } from "./hyper-parts";
+import { advanced, blend, choice, clamp, colorOf, disc, fract, frameOf, GOLDEN, hash, luma, mix, n, noise, num, onlyWhen, point, rate, rgb, seeded, seedOf, smooth, softLuma, softPx, stepOf, strength, TAU, timeOf, toggle, type Fetch, type HyperUniforms, type Pixel, type Shade } from "./hyper-parts";
 import type { ProEffectParamSpec, ProEffectSpec, ResolvedProParams } from "./pro-effects";
 
 export const HYPER_EFFECT_TYPES = [
@@ -85,15 +86,21 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
     strength(), choice("mode", "Look", [["light", "From the light"], ["lines", "Thin lines"]]), num("clusters", "Clusters", 0, 8, 1, 4), num("length", "Length", 0, 100, 1, 60, "%"), num("near", "Near the subject", 0, 100, 1, 0, "%"), ...point(50, 45), ...rgb("ray", "Color", [255, 60, 30]), rate(12), ...seeded]),
   "hyper-projector": spec("hyper-projector", "Old Projector", "An oval of warm light on a dark wall; every new picture starts too bright and settles", [
     strength(), num("size", "Size", 20, 160, 1, 82, "%"), num("warmth", "Warmth", 0, 100, 1, 60, "%"), num("flicker", "Flicker", 0, 100, 1, 35, "%"),
-    num("dust", "Dust", 0, 100, 1, 50, "%"), rate(6, "Pictures per second"), ...seeded]),
+    num("dust", "Dust", 0, 100, 1, 50, "%"), rate(6, "Pictures per second"),
+    num("unstable", "Instability", 0, 100, 1, 0, "%"), num("shutter", "Shutter speed", 1, 30, 0.5, 12, "Hz"), num("blackout", "Blackout depth", 0, 100, 1, 65, "%"),
+    ...advanced(num("oval", "Oval frame", 0, 100, 1, 100, "%"), num("jitter", "Mechanical jitter", 0, 20, 0.1, 2, "px"), num("vary", "Exposure variation", 0, 3, 0.05, 1.2, "EV"), num("double", "Double image", 0, 100, 1, 12, "%"), num("rolling", "Rolling shadow", 0, 100, 1, 35, "%"), num("missed", "Missed frames", 0, 50, 1, 8, "%")), ...seeded]),
   "hyper-invert": spec("hyper-invert", "Inverted Hit", "Turns the picture into its negative for a hit", [strength()]),
   "hyper-holy-glow": spec("hyper-holy-glow", "Holy Glow", "Bright areas bloom and throw rays, keeping their color", [
     strength(80), num("level", "Bright level", 0, 100, 1, 50, "%"), num("size", "Glow size", 0, 100, 1, 45, "%"), num("rays", "Rays", 0, 100, 1, 60, "%"), ...point(50, 40)]),
   "hyper-cutout": spec("hyper-cutout", "Person Cut-Out", "Takes away everything but the person, so the track below shows behind them", [strength()]),
   "hyper-flicker": spec("hyper-flicker", "Light Flicker", "The brightness jumps every few frames, like a broken lamp", [
     strength(80), rate(15), choice("pattern", "Pattern", [["random", "Random"], ["blink", "Bright and dark"], ["hit", "Flash and fade"]]), num("dark", "Darkest", 0, 100, 1, 15, "%"), num("bright", "Brightest", 100, 400, 1, 190, "%"), toggle("whites", "Keep whites", true), ...seeded]),
-  "hyper-outline": spec("hyper-outline", "Neon Outline", "Draws thick white outlines with a colored glow", [
-    strength(), num("width", "Line width", 1, 40, 0.5, 7, "px"), num("glow", "Glow size", 0, 200, 1, 55, "px"), num("level", "Edge level", 1, 100, 1, 22, "%"), num("keep", "Picture", 0, 100, 1, 35, "%"), num("fill", "Fill", 0, 100, 1, 50, "%"), num("rings", "Rings", 0, 100, 1, 0, "%"), ...rgb("tint", "Color", [255, 40, 160])]),
+  "hyper-outline": spec("hyper-outline", "Neon Outline", "Draws thick white outlines with a colored glow, or lets short electric lines race around the person", [
+    strength(), choice("mode", "Kind", [["steady", "Whole outline"], ["runner", "Electric: racing"], ["ignition", "Electric: igniting"], ["impact", "Electric: impact"], ["heartbeat", "Electric: heartbeat"], ["reverse", "Electric: gathering"]]),
+    ...onlyWhen("mode", ["steady", undefined], num("width", "Line width", 1, 40, 0.5, 7, "px")), ...onlyWhen("mode", ELECTRIC_MODES, num("lines", "Lines", 1, 100, 1, 12), num("lineLength", "Line length", 2, 400, 1, 65, "px"), num("travel", "Travel speed", -2000, 2000, 10, 380, "px/s")),
+    num("glow", "Glow size", 0, 200, 1, 55, "px"), ...onlyWhen("mode", ["steady", undefined], num("level", "Edge level", 1, 100, 1, 22, "%")), num("keep", "Picture", 0, 100, 1, 35, "%"), ...onlyWhen("mode", ["steady", undefined], num("fill", "Fill", 0, 100, 1, 50, "%"), num("rings", "Rings", 0, 100, 1, 0, "%")), ...rgb("tint", "Color", [255, 40, 160]),
+    ...onlyWhen("mode", ELECTRIC_MODES, ...rgb("other", "Second color", [0, 239, 255]), ...advanced(num("power", "Glow power", 0, 500, 5, 180, "%"), num("thick", "Line thickness", 0.5, 25, 0.5, 3, "px"), num("jitter", "Electrical jitter", 0, 20, 0.1, 2, "px"), num("sparks", "Sparks", 0, 200, 1, 15), num("offset", "Distance from the edge", -50, 50, 0.5, 2, "px"), num("life", "Line lifetime", 0.02, 3, 0.01, 0.22, "s"), num("from", "Starting point", 0, 100, 1, 0, "%"),
+      choice("direction", "Direction", [["mixed", "Both ways"], ["cw", "Clockwise"], ["ccw", "Counterclockwise"]]), ...seeded))]),
   "hyper-quick": spec("hyper-quick", "Quick Changes", "A burst of strong looks, a new one every few frames, then a rest on the plain picture", [
     strength(), rate(10), num("burst", "Burst length", 0.2, 10, 0.1, 1, "s"), num("rest", "Rest length", 0, 10, 0.1, 1, "s"), toggle("softer", "Softer, no hard flashes", false), ...seeded]),
   ...(Object.fromEntries(HYPER_LIGHT_TYPES.map((type) => [type, spec(type, HYPER_LIGHT[type].label, HYPER_LIGHT[type].description, HYPER_LIGHT[type].params)])) as Record<HyperLightType, ProEffectSpec>),
@@ -118,6 +125,15 @@ export const HYPER_PRESETS: readonly { readonly id: string; readonly type: Hyper
   { id: "hyper-neon-glow", type: "hyper-holy-glow", label: "Neon Glow", description: "A wide, strong glow in the picture's own colors", params: { amount: 100, rays: 0, size: 70, level: 8 } },
   { id: "hyper-neon-rings", type: "hyper-outline", label: "Neon Rings", description: "A neon outline with fine red and purple lines spreading from it, for one or two frames", params: { rings: 85, fill: 60, glow: 40 } },
   { id: "hyper-neon-lines", type: "hyper-rays", label: "Neon Lines", description: "Clusters of sharp neon lines and small boxes behind the person", params: { mode: "lines", onlyOn: "background" } },
+  { id: "hyper-shutter-family", type: "hyper-projector", label: "Family Film", description: "An old home film whose light breathes a little", params: { amount: 80, oval: 0, warmth: 40, flicker: 10, rate: 0, dust: 30, unstable: 25, shutter: 6, blackout: 20, missed: 4 } },
+  { id: "hyper-shutter-forgotten", type: "hyper-projector", label: "Forgotten Cinema", description: "A worn projector: uneven light, a passing shadow and frames that go missing", params: { amount: 100, oval: 0, warmth: 15, flicker: 0, rate: 0, dust: 35, unstable: 75, shutter: 12, blackout: 65 } },
+  { id: "hyper-shutter-failure", type: "hyper-projector", label: "Projector Failure", description: "The light nearly dies and comes back with a jolt", params: { amount: 100, oval: 0, warmth: 15, flicker: 0, rate: 0, dust: 45, unstable: 100, shutter: 19, blackout: 95, missed: 22, vary: 2, jitter: 5, double: 30, rolling: 60 } },
+  { id: "hyper-gem-clear", type: "hyper-gem", label: "Clear Crystal", description: "A small, quiet crystal in front of the shot", params: { amount: 85, size: 30, bend: 1.25, facets: 6, fire: 20 } },
+  { id: "hyper-gem-diamond", type: "hyper-gem", label: "Diamond Vision", description: "A turning diamond that shows the face in many pieces", params: { size: 60 } },
+  { id: "hyper-gem-prison", type: "hyper-gem", label: "Reality Prison", description: "The whole shot caught in a huge, many-sided gem", params: { size: 90, bend: 2.35, facets: 16, fire: 80, hops: 3 } },
+  { id: "hyper-electric-static", type: "hyper-outline", label: "Static Charge", description: "A few small sparks of light along the edge of the person", params: { mode: "ignition", amount: 75, keep: 100, lines: 5, lineLength: 35, travel: 180, glow: 12, tintR: 0, tintG: 239, tintB: 255, otherR: 255, otherG: 35, otherB: 138 } },
+  { id: "hyper-electric-witness", type: "hyper-outline", label: "Electric Witness", description: "Short electric lines race around the person", params: { mode: "runner", keep: 70, lines: 12, lineLength: 65, travel: 380, glow: 15, tintR: 0, tintG: 239, tintB: 255, otherR: 255, otherG: 35, otherB: 138 } },
+  { id: "hyper-electric-overload", type: "hyper-outline", label: "Overloaded", description: "Far too much power: long lines, wide glow and sparks", params: { mode: "runner", keep: 45, lines: 34, lineLength: 130, travel: 1150, glow: 18, power: 170, thick: 3.5, jitter: 5, sparks: 50, tintR: 0, tintG: 239, tintB: 255, otherR: 255, otherG: 35, otherB: 138 } },
   { id: "hyper-light-museum", type: "hyper-detail-light", label: "Soft Museum", description: "A quiet light on the picture, as in a gallery", params: { amount: 60, power: 0.4, rescue: 45, guard: 68, floor: 35, knee: 75, radius: 5, shadow: 55, keep: 50, glow: 20, limit: 0.35 } },
   { id: "hyper-light-interrogation", type: "hyper-detail-light", label: "Divine Interrogation", description: "A far too strong light out of the dark that still shows every line of a face", params: { power: 4.2, rescue: 95, guard: 100, floor: 6, knee: 48, radius: 9, shadow: 100, keep: 14, glow: 165, vary: 38, limit: 1.1 } },
   { id: "hyper-plaster-gallery", type: "hyper-plaster", label: "Gallery Wall", description: "A finely plastered wall with hardly any damage", params: { amount: 80, rough: 30, grain: 80, catch: 70, cracks: 0, loss: 3, pits: 12, height: 45, shine: 5 } },
@@ -206,8 +222,14 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
       return { amount, thin: p.mode === "lines" ? 1 : 0, clusters: n(p, "clusters"), length: pct("length"), near: pct("near"), cx: pct("centerX"), cy: pct("centerY"), ...colorOf(p, "ray", "c"), step: stepOf(p), seed: seedOf(p) };
     case "hyper-projector": {
       const since = n(p, "rate") > 0 ? timeOf(p) - stepOf(p) / n(p, "rate") : 1;
-      return { amount, size: pct("size"), warmth: pct("warmth"), dust: pct("dust"), frame: frameOf(p), seed: seedOf(p),
-        gain: (1 + 1.2 * Math.exp(-Math.max(0, since) * 24)) * lampOf(pct("flicker"), hash(seedOf(p), frameOf(p), 6)) };
+      const wild = pct("unstable"), t = timeOf(p), seed = seedOf(p), hz = n(p, "shutter");
+      // The shutter's own rhythm: its turns come early and late, so it never beats evenly.
+      const turn = (at: number) => { const i = Math.floor(at), late = 0.55 * hash(seed, i, 81); return at - i < late ? i - 1 : i; }, event = turn(t * hz), roll = hash(seed, event, 82);
+      const shut = roll < pct("missed") + 0.25 * wild * pct("missed"), light = shut ? 1 - pct("blackout") : Math.pow(2, (hash(seed, event, 83) * 2 - 1.25) * n(p, "vary"));
+      const at = (salt: number) => (hash(seed, event, salt) * 2 - 1) * n(p, "jitter") * wild, twice = hash(seed, event, 86) < 0.45 ? 1 : 0.25;
+      return { amount, size: pct("size"), warmth: pct("warmth"), dust: pct("dust"), frame: frameOf(p), seed, oval: pct("oval"), jx: at(84), jy: at(85) * 1.6 + (hash(seed, event, 87) < 0.1 * wild ? n(p, "jitter") * 6 : 0),
+        double: pct("double") * wild * twice, dx: (hash(seed, event, 88) - 0.5) * 0.03, dy: 0.012 + 0.03 * hash(seed, event, 89), rolling: pct("rolling") * wild, roll: (((t * hz * 0.31 + 0.6 * noise(t * 1.7, 0.5, seed)) % 1) + 1) % 1,
+        gain: (1 + 1.2 * Math.exp(-Math.max(0, since) * 24)) * lampOf(pct("flicker"), hash(seed, frameOf(p), 6)) * mix(1, light, wild) };
     }
     case "hyper-holy-glow":
       return { amount, level: pct("level"), size: pct("size"), rays: pct("rays"), cx: pct("centerX"), cy: pct("centerY") };
@@ -225,6 +247,7 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
       return { amount, cx: pct("centerX"), cy: pct("centerY"), hw: pct("width") / 2, hh: pct("height") / 2, box: p.shape === "box" ? 1 : 0, edge: pct("edge") + 0.004, dim: pct("dim"), gray: pct("gray") };
     case "hyper-detail-light":
     case "hyper-plaster":
+    case "hyper-gem":
       return HYPER_LIGHT[type].uniforms(p, amount);
     case "hyper-quick":
     case "hyper-invert":
@@ -525,11 +548,15 @@ const SHADE: Record<HyperEffectType, Shade> = {
     return [clamp(own[0] + (u.c0 + white) * ray, 0, 1), clamp(own[1] + (u.c1 + white) * ray, 0, 1), clamp(own[2] + (u.c2 + white) * ray, 0, 1)];
   },
   "hyper-projector": (x, y, own, fetch, w, h, u) => {
+    // A dark bar that the shutter leaves behind, soft at both ends.
+    const bar = Math.abs(((((y + 0.5) / h - u.roll) % 1) + 1.5) % 1 - 0.5), shade = 1 - u.rolling * 0.85 * (1 - smooth(0.04, 0.26, bar));
     const half = (h * u.size) / 2, ox = (x + 0.5 - w / 2) / (half * 1.28), oy = (y + 0.5 - h / 2) / half, d = Math.hypot(ox, oy);
-    const zoom = Math.max((half * 2.56) / w, (half * 2) / h);
-    const c = fetch(w / 2 + (x + 0.5 - w / 2) / zoom - 0.5, h / 2 + (y + 0.5 - h / 2) / zoom - 0.5), l = luma(c);
+    const zoom = mix(1, Math.max((half * 2.56) / w, (half * 2) / h), u.oval), px = w / 2 + (x + 0.5 - w / 2) / zoom - 0.5 + u.jx, py = h / 2 + (y + 0.5 - h / 2) / zoom - 0.5 + u.jy;
+    let c: number[] = fetch(px, py);
+    if (u.double > 0) { const other = fetch(px + u.dx * w, py + u.dy * h); c = c.map((v, k) => mix(v, other[k], u.double)); }
+    const l = luma(c);
     const wall = 0.012 * noise(x / (h * 0.01), y / (h * 0.01), u.seed);
-    const lit = 1 - smooth(0.25, 1.12, d);
+    const lit = mix(1, 1 - smooth(0.25, 1.12, d), u.oval);
     let spot = 0;
     for (let i = 0; i < 10; i++) {
       const sx = hash(u.seed + i, u.frame, 41) * w, sy = hash(u.seed + i, u.frame, 42) * h, r = h * (0.0015 + 0.006 * hash(u.seed + i, u.frame, 43));
@@ -540,7 +567,7 @@ const SHADE: Record<HyperEffectType, Shade> = {
       const tint = mix(1, warm[k], Math.min(1, u.warmth * 1.5)), flat = mix(c[k], l, Math.min(1, u.warmth * 1.2));
       // Dark pictures stay dark: the contrast is always there, and more of it the warmer it is.
       const pic = 1 - Math.exp(-Math.max(0, mix(flat, (flat - 0.4) * 1.45 + 0.4, mix(0.5, 1, Math.min(1, u.warmth)))) * tint * u.gain * 1.7);
-      const v = (pic * (1 - spot * 0.85) + 0.03 * Math.min(1.5, u.gain) * tint) * lit + wall * tint;
+      const v = (pic * (1 - spot * 0.85) * shade + 0.03 * u.oval * Math.min(1.5, u.gain) * tint) * lit + wall * u.oval * tint;
       return mix(own[k], clamp(v, 0, 1), u.amount);
     }) as Pixel;
   },
@@ -593,6 +620,7 @@ const SHADE: Record<HyperEffectType, Shade> = {
   },
   "hyper-detail-light": HYPER_LIGHT["hyper-detail-light"].shade,
   "hyper-plaster": HYPER_LIGHT["hyper-plaster"].shade,
+  "hyper-gem": HYPER_LIGHT["hyper-gem"].shade,
   "hyper-cutout": (_x, _y, own) => [own[0], own[1], own[2]],
   "spot-hide": (x, y, own, fetch, w, h, u) => {
     const k = spotAt(x, y, w, h, u) * u.amount;
