@@ -8070,5 +8070,11 @@
   "Glow energy": "Năng lượng phát sáng",
   "Keep surface color": "Giữ màu bề mặt",
   "Some media was not saved with the project": "Một số nội dung chưa được lưu cùng dự án",
-  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Không thể ghi {names} vào thư mục Media bên cạnh dự án. Hãy kiểm tra xem ổ đĩa còn chỗ trống không."
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Không thể ghi {names} vào thư mục Media bên cạnh dự án. Hãy kiểm tra xem ổ đĩa còn chỗ trống không.",
+  "Smooth Emerald": "Ngọc lục bảo mịn",
+  "Calm faces": "Mặt cắt êm dịu",
+  "Passing light": "Ánh sáng lướt qua",
+  "Seconds between passes": "Số giây giữa các lần lướt",
+  "Kept Plaster": "Giữ nét thạch cao",
+  "Brightest white": "Trắng sáng nhất"
 }

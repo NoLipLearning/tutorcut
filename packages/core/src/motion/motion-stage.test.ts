@@ -87,6 +87,14 @@ describe("ready-made 3D scenes", () => {
     expect(Math.max(...levels)).toBeGreaterThan(2);
   });
 
+  it("keeps the projector's wall below white, unless a stronger light is asked for", () => {
+    const top = (extra: Partial<StageIngredients>) => stageDetailAt(buildStage("projector-stage", given(extra)), 0);
+    expect(top({})).toMatchObject({ power: 0, top: 0.72 });
+    expect(top({ look: "cinema", light: 2 })!.top).toBe(0.72);
+    expect(top({ detail: "interrogation" })!.top).toBe(1);
+    expect(buildStage("giant-and-watcher", given()).detail).toBeUndefined();
+  });
+
   it("goes through every picture before one comes back, never twice in a row", () => {
     const shown = Array.from({ length: 12 }, (_, step) => stagePick(4, step, 5));
     expect(new Set(shown.slice(0, 4)).size).toBe(4);

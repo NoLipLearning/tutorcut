@@ -94,7 +94,7 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
     strength(80), num("level", "Bright level", 0, 100, 1, 50, "%"), num("size", "Glow size", 0, 100, 1, 45, "%"), num("rays", "Rays", 0, 100, 1, 60, "%"), ...point(50, 40)]),
   "hyper-cutout": spec("hyper-cutout", "Person Cut-Out", "Takes away everything but the person, so the track below shows behind them", [strength()]),
   "hyper-flicker": spec("hyper-flicker", "Light Flicker", "The brightness jumps every few frames, like a broken lamp", [
-    strength(80), rate(15), choice("pattern", "Pattern", [["random", "Random"], ["blink", "Bright and dark"], ["hit", "Flash and fade"], ["burst", "Burst: wild jumps"]]), num("dark", "Darkest", 0, 100, 1, 15, "%"), num("bright", "Brightest", 100, 1000, 1, 190, "%"), toggle("whites", "Keep whites", true), ...seeded]),
+    strength(80), rate(15), choice("pattern", "Pattern", [["random", "Random"], ["blink", "Bright and dark"], ["hit", "Flash and fade"], ["burst", "Burst: wild jumps"]]), num("dark", "Darkest", 0, 100, 1, 15, "%"), num("bright", "Brightest", 100, 1000, 1, 190, "%"), toggle("whites", "Keep whites", true), num("lines", "Keep the drawing", 0, 100, 1, 0, "%"), ...seeded]),
   "hyper-outline": spec("hyper-outline", "Neon Outline", "Draws thick white outlines with a colored glow, or lets short electric lines race around the person", [
     strength(), choice("mode", "Kind", [["steady", "Whole outline"], ["runner", "Electric: racing"], ["ignition", "Electric: igniting"], ["impact", "Electric: impact"], ["heartbeat", "Electric: heartbeat"], ["reverse", "Electric: gathering"]]),
     ...onlyWhen("mode", ["steady", undefined], num("width", "Line width", 1, 40, 0.5, 7, "px")), ...onlyWhen("mode", ELECTRIC_MODES, num("lines", "Lines", 1, 100, 1, 12), num("lineLength", "Line length", 2, 400, 1, 65, "px"), num("travel", "Travel speed", -2000, 2000, 10, 380, "px/s")),
@@ -125,7 +125,11 @@ export const HYPER_PRESETS: readonly { readonly id: string; readonly type: Hyper
   { id: "hyper-neon-glow", type: "hyper-holy-glow", label: "Neon Glow", description: "A wide, strong glow in the picture's own colors", params: { amount: 100, rays: 0, size: 70, level: 8 } },
   { id: "hyper-neon-rings", type: "hyper-outline", label: "Neon Rings", description: "A neon outline with fine red and purple lines spreading from it, for one or two frames", params: { rings: 85, fill: 60, glow: 40 } },
   { id: "hyper-neon-lines", type: "hyper-rays", label: "Neon Lines", description: "Clusters of sharp neon lines and small boxes behind the person", params: { mode: "lines", onlyOn: "background" } },
-  { id: "hyper-wild-light", type: "hyper-flicker", label: "Wild Light", description: "The light jumps from nearly black to nearly white, almost every frame", params: { amount: 100, pattern: "burst", rate: 30, dark: 12, bright: 550 } },
+  { id: "hyper-wild-light", type: "hyper-flicker", label: "Wild Light", description: "The light jumps from nearly black to nearly white, almost every frame", params: { amount: 100, pattern: "burst", rate: 30, dark: 12, bright: 550, lines: 80 } },
+  { id: "hyper-threads-red", type: "hyper-threads", label: "Red Threads", description: "Red glowing threads that slide over a dark shot", params: {} },
+  { id: "hyper-threads-grid", type: "hyper-threads", label: "Laser Grid", description: "Thick red beams in front, thin ones behind, crossing each other", params: { pattern: "grid", count: 7, width: 12, glow: 90, wave: 0, angle: 9, slide: 4, vary: 90, depth: 80, power: 140, white: 5 } },
+  { id: "hyper-word-glow-violet", type: "hyper-word-glow", label: "Burning Words", description: "Words in white light with a wide violet glow and sparks", params: {} },
+  { id: "hyper-word-glow-soft", type: "hyper-word-glow", label: "Quiet Words", description: "Small white words with a little light around them", params: { size: 45, power: 80, tintR: 255, tintG: 250, tintB: 240, sparks: 0 } },
   { id: "hyper-shutter-family", type: "hyper-projector", label: "Family Film", description: "An old home film whose light breathes a little", params: { amount: 80, oval: 0, warmth: 40, flicker: 10, rate: 0, dust: 30, unstable: 25, shutter: 6, blackout: 20, missed: 4 } },
   { id: "hyper-shutter-forgotten", type: "hyper-projector", label: "Forgotten Cinema", description: "A worn projector: uneven light, a passing shadow and frames that go missing", params: { amount: 100, oval: 0, warmth: 15, flicker: 0, rate: 0, dust: 35, unstable: 75, shutter: 12, blackout: 65 } },
   { id: "hyper-shutter-failure", type: "hyper-projector", label: "Projector Failure", description: "The light nearly dies and comes back with a jolt", params: { amount: 100, oval: 0, warmth: 15, flicker: 0, rate: 0, dust: 45, unstable: 100, shutter: 19, blackout: 95, missed: 22, vary: 2, jitter: 5, double: 30, rolling: 60 } },
@@ -244,8 +248,8 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
     case "hyper-flicker": {
       const step = stepOf(p), since = n(p, "rate") > 0 ? timeOf(p) * n(p, "rate") - step : 0, dark = pct("dark"), bright = pct("bright");
       const roll = hash(seedOf(p), step, 61), at = p.pattern === "blink" ? (step + seedOf(p)) % 2 : p.pattern === "hit" ? 1 - Math.min(1, Math.max(0, since)) : roll;
-      if (p.pattern === "burst") return { whites: p.whites === false ? 0 : 1, gain: 1 + (burstLight(seedOf(p), step, dark, bright) - 1) * amount };
-      return { whites: p.whites === false ? 0 : 1, gain: 1 + (dark + (bright - dark) * at - 1) * amount };
+      if (p.pattern === "burst") return { whites: p.whites === false ? 0 : 1, lines: pct("lines"), gain: 1 + (burstLight(seedOf(p), step, dark, bright) - 1) * amount };
+      return { whites: p.whites === false ? 0 : 1, lines: pct("lines"), gain: 1 + (dark + (bright - dark) * at - 1) * amount };
     }
     case "hyper-outline":
       return { amount, width: n(p, "width"), glow: n(p, "glow"), level: pct("level"), keep: pct("keep"), fill: pct("fill"), rings: pct("rings"), ...colorOf(p, "tint", "c") };
@@ -257,6 +261,8 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
     case "hyper-detail-light":
     case "hyper-plaster":
     case "hyper-gem":
+    case "hyper-threads":
+    case "hyper-word-glow":
       return HYPER_LIGHT[type].uniforms(p, amount);
     case "hyper-quick":
     case "hyper-invert":
@@ -601,7 +607,8 @@ const SHADE: Record<HyperEffectType, Shade> = {
   },
   "hyper-flicker": (_x, _y, own, _f, _w, _h, u) => {
     const gain = mix(u.gain, 1, u.gain < 1 ? u.whites * smooth(0.72, 0.92, luma(own)) : 0);
-    return [clamp(own[0] * gain, 0, 1), clamp(own[1] * gain, 0, 1), clamp(own[2] * gain, 0, 1)];
+    // Bright light is rolled off, so dark lines stay darker than what they are drawn on.
+    return own.slice(0, 3).map((c) => mix(clamp(c * gain, 0, 1), (c * gain) / (1 + c * Math.max(0, gain - 1)), gain > 1 ? u.lines : 0)) as unknown as Pixel;
   },
   "hyper-outline": (x, y, own, fetch, w, h, u) => {
     const line = smooth(u.level * 0.6, u.level, disc(fetch, x, y, u.width)[3] * 2);
@@ -630,6 +637,8 @@ const SHADE: Record<HyperEffectType, Shade> = {
   "hyper-detail-light": HYPER_LIGHT["hyper-detail-light"].shade,
   "hyper-plaster": HYPER_LIGHT["hyper-plaster"].shade,
   "hyper-gem": HYPER_LIGHT["hyper-gem"].shade,
+  "hyper-threads": HYPER_LIGHT["hyper-threads"].shade,
+  "hyper-word-glow": HYPER_LIGHT["hyper-word-glow"].shade,
   "hyper-cutout": (_x, _y, own) => [own[0], own[1], own[2]],
   "spot-hide": (x, y, own, fetch, w, h, u) => {
     const k = spotAt(x, y, w, h, u) * u.amount;
@@ -656,18 +665,31 @@ const SHADE: Record<HyperEffectType, Shade> = {
   },
 };
 
+/** Effects that add light. On a clip with a see-through background the light also shows beside the picture, over the track below. */
+const ADDS_LIGHT: ReadonlySet<string> = new Set<HyperEffectType>(["hyper-outline", "hyper-threads", "hyper-word-glow"]);
+export const hyperAddsLight = (type: string): boolean => ADDS_LIGHT.has(type);
+
 export function applyHyperEffect(type: HyperEffectType, p: ResolvedProParams, data: Uint8ClampedArray, width: number, height: number): void {
   if (isHyperNeutral(p)) return;
-  const src = new Uint8ClampedArray(data), u = hyperEffectUniforms(type, p), shade = SHADE[type];
+  const src = new Uint8ClampedArray(data), u = hyperEffectUniforms(type, p), shade = SHADE[type], adds = hyperAddsLight(type);
+  // The light is worked out as if the picture lay on black: what is see-through counts as dark.
+  const cover = (o: number) => (adds ? src[o + 3] / 255 : 1);
   const fetch: Fetch = (x, y) => {
     x = clamp(x, 0, width - 1); y = clamp(y, 0, height - 1);
     const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(width - 1, x0 + 1), y1 = Math.min(height - 1, y0 + 1), fx = x - x0, fy = y - y0;
     const at = [(y0 * width + x0) * 4, (y0 * width + x1) * 4, (y1 * width + x0) * 4, (y1 * width + x1) * 4];
-    return [0, 1, 2].map((k) => mix(mix(src[at[0] + k], src[at[1] + k], fx), mix(src[at[2] + k], src[at[3] + k], fx), fy) / 255);
+    const there = adds ? mix(mix(cover(at[0]), cover(at[1]), fx), mix(cover(at[2]), cover(at[3]), fx), fy) : 1;
+    return [0, 1, 2].map((k) => (mix(mix(src[at[0] + k], src[at[1] + k], fx), mix(src[at[2] + k], src[at[3] + k], fx), fy) / 255) * there);
   };
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const o = (y * width + x) * 4;
-    const c = shade(x, y, [src[o] / 255, src[o + 1] / 255, src[o + 2] / 255], fetch, width, height, u);
+    const c = shade(x, y, [(src[o] / 255) * cover(o), (src[o + 1] / 255) * cover(o), (src[o + 2] / 255) * cover(o)], fetch, width, height, u);
+    if (adds && src[o + 3] < 255) {
+      const alpha = Math.max(src[o + 3] / 255, clamp(Math.max(c[0], c[1], c[2]), 0, 1));
+      for (let k = 0; k < 3; k++) data[o + k] = alpha > 0 ? Math.round(Math.min(1, c[k] / alpha) * 255) : 0;
+      data[o + 3] = Math.round(alpha * 255);
+      continue;
+    }
     data[o] = Math.round(c[0] * 255); data[o + 1] = Math.round(c[1] * 255); data[o + 2] = Math.round(c[2] * 255);
     if (type === "hyper-cutout") data[o + 3] = Math.round(src[o + 3] * (1 - u.amount));
   }

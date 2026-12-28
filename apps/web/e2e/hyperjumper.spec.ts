@@ -28,11 +28,20 @@ test("every Hyperjumper effect draws the same picture on the graphics card and o
       ["hyper-detail-light", { power: 3, rescue: 100 }], ["hyper-detail-light", { power: -2, vary: 100, rate: 8, glow: 200 }],
       ...["concrete", "brick", "canvas", "stone", "planks"].map((kind) => ["hyper-plaster", { kind, loss: 60, cracks: 60 }] as [string, Record<string, unknown>]),
       ["hyper-projector", { unstable: 100, missed: 50, rolling: 100, double: 60, jitter: 12 }], ["hyper-gem", { facets: 16, size: 120 }],
+      ["hyper-flicker", { pattern: "burst", rate: 30, bright: 600, lines: 80 }], ["hyper-threads", { pattern: "grid", width: 12, wave: 0 }],
+      // On a cut-out, light shows beside the picture too.
+      ...["hyper-outline", "hyper-threads", "hyper-word-glow"].map((type) => [type, { cut: true, ...(type === "hyper-outline" ? { rings: 90 } : {}) }] as [string, Record<string, unknown>]),
       ["depth-portal", { world: "sea" }], ["depth-portal", { world: "space" }], ["depth-portal", { world: "below" }], ["depth-marble", { stone: "black", takes: 1 }], ["depth-zipper", { wave: 60, startX: 0, startY: 40, endX: 100, endY: 60, takes: 1.5 }],
       ["depth-sculptor", { style: "blocks", height: 40 }], ["depth-sculptor", { style: "rods", height: 60 }], ["depth-eclipse", { takes: 1.5 }], ["depth-eclipse", { reveal: true, takes: 1.2 }],
       ["spot-hide", { style: "pixels" }], ["spot-hide", { style: "solid" }], ["spot-hide", { shape: "box" }], ["spot-light", { shape: "box" }],
     ];
-    return cases.map(([type, extra]) => {
+    const whole = card, cut = document.createElement("canvas");
+    cut.width = W; cut.height = H;
+    const c = cut.getContext("2d", { willReadFrequently: true })!;
+    c.fillStyle = "#fff"; c.beginPath(); c.arc(W * 0.6, H * 0.45, H * 0.2, 0, 7); c.fill();
+    c.fillStyle = "#0a5"; c.fillRect(W * 0.2, H * 0.3, W * 0.1, H * 0.4);
+    return cases.map(([type, { cut: onCut, ...extra }]) => {
+      const card = onCut ? cut : whole, src = card.getContext("2d")!.getImageData(0, 0, W, H);
       const params = { ...fx.PRO_EFFECT_DEFAULTS[type], ...extra, ...("time" in fx.PRO_EFFECT_DEFAULTS[type] ? { time: 0.73 } : {}) };
       const cpu = new Uint8ClampedArray(src.data);
       fx.applyProEffect(type, params, cpu, W, H);
@@ -46,9 +55,9 @@ test("every Hyperjumper effect draws the same picture on the graphics card and o
         let worst = 0;
         for (let k = 0; k < 4; k++) { const a = k < 3 ? (cpu[i * 4 + k] * cpu[i * 4 + 3]) / 255 : cpu[i * 4 + 3], b = k < 3 ? (gpu[i * 4 + k] * gpu[i * 4 + 3]) / 255 : gpu[i * 4 + 3]; worst = Math.max(worst, Math.abs(a - b)); }
         sum += worst; if (worst > 24) off++;
-        if (Math.abs(gpu[i * 4] - src.data[i * 4]) + Math.abs(gpu[i * 4 + 1] - src.data[i * 4 + 1]) + Math.abs(gpu[i * 4 + 3] - 255) > 6) changed++;
+        if (Math.abs(gpu[i * 4] - src.data[i * 4]) + Math.abs(gpu[i * 4 + 1] - src.data[i * 4 + 1]) + Math.abs(gpu[i * 4 + 3] - src.data[i * 4 + 3]) > 6) changed++;
       }
-      return { name: `${type} ${JSON.stringify(extra)}`, mean: sum / (W * H), off: off / (W * H), changed: changed / (W * H) };
+      return { name: `${type} ${JSON.stringify(extra)}${onCut ? " on a cut-out" : ""}`, mean: sum / (W * H), off: off / (W * H), changed: changed / (W * H) };
     });
   });
   // Hard edges may land one pixel apart, so a few points can differ completely; the picture as a whole may not.

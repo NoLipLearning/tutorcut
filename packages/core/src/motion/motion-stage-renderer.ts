@@ -3,7 +3,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { isBent, stageBend, stageCameraAt, stageDetailAt, stageFrame, stageItemAt, stageLightAt, stagePick, stageRandom, stageTypeAt, type MotionStage, type StageDebris, type StageItem } from "./motion-stage";
 import { LETTER_BOX, LETTER_FOOT, stageAmountAt, stageFoldPage, stagePulled } from "./motion-stage-acts";
 import { beamOpening, beamWaver, StageBeams } from "./motion-stage-beam";
-import { gemMaterial, gemShape, gemSides, gemSparkles, SPARKLES } from "./motion-stage-gem";
+import { gemMaterial, gemPass, gemShape, gemSides, gemSparkles, SPARKLES } from "./motion-stage-gem";
 import { isActing, PHOTO_EDGE, poseItem } from "./motion-stage-poses";
 import { sheetMesh, type StageSheetMesh } from "./motion-stage-sheets";
 import { roughen, type RoughWall } from "./motion-stage-surfaces";
@@ -71,27 +71,29 @@ void main() {
  * The second pass draws only what was taken away, for the glow around it.
  */
 const DETAIL = `
-varying vec2 vUv; uniform sampler2D tPicture, tDepth; uniform vec2 uSize; uniform float uNear, uFar, uKnee, uGuard, uRescue, uLimit, uRadius, uExcess;${LINEAR_GLSL}${PROTECT_GLSL}
+varying vec2 vUv; uniform sampler2D tPicture, tDepth; uniform vec2 uSize; uniform float uNear, uFar, uKnee, uGuard, uRescue, uLimit, uRadius, uExcess, uTop;${LINEAR_GLSL}${PROTECT_GLSL}
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 float far(vec2 p) { float d = texture2D(tDepth, p).x; return uNear * uFar / (uFar - d * (uFar - uNear)); }
 void main() {
-  vec3 raw = max(texture2D(tPicture, vUv).rgb, 0.0); vec3 held = raw * protect(top3(raw), uKnee, uGuard);
-  if (uExcess > 0.5) { gl_FragColor = vec4(min(raw * (1.0 - protect(top3(raw), uKnee, 1.0)), 3.0), 1.0); return; }
+  vec3 raw = max(texture2D(tPicture, vUv).rgb, 0.0); vec3 held = raw * protect(top3(raw) / uTop, uKnee, uGuard);
+  if (uExcess > 0.5) { gl_FragColor = vec4(min(raw * (1.0 - protect(top3(raw) / uTop, uKnee, 1.0)), 3.0), 1.0); return; }
   float seen = log2(lum(raw) + 0.001), lit = log2(lum(held) + 0.001), z = far(vUv), before = 0.0, after = 0.0, all = 0.0;
   for (int i = 0; i < 24; i++) {
     float at = sqrt((float(i) + 0.5) / 24.0) * uRadius * 2.0, t = float(i) * 2.39996; vec2 p = vUv + vec2(cos(t), sin(t)) * at / uSize;
     vec3 c = max(texture2D(tPicture, p).rgb, 0.0); float l = log2(lum(c) + 0.001), k = exp(-(l - seen) * (l - seen) / 4.5) * (1.0 - smoothstep(0.02, 0.06, abs(far(p) / z - 1.0)));
-    before += l * k; after += log2(lum(c) * protect(top3(c), uKnee, uGuard) + 0.001) * k; all += k;
+    before += l * k; after += log2(lum(c) * protect(top3(c) / uTop, uKnee, uGuard) + 0.001) * k; all += k;
   }
   all = max(all, 1e-4);
-  float missing = seen - before / all - (lit - after / all), hot = smoothstep(uKnee * 0.7, 1.2, top3(raw));
+  float missing = seen - before / all - (lit - after / all), hot = smoothstep(uKnee * 0.7, 1.2, top3(raw) / uTop);
   vec3 c = held * exp2(clamp(missing, -uLimit, uLimit) * uRescue * hot);
-  gl_FragColor = vec4(c * mix(1.0, protect(top3(c), uKnee, 1.0), uGuard * hot), 1.0);
+  c *= mix(1.0, protect(top3(c) / uTop, uKnee, 1.0), uGuard * hot);
+  // A ceiling below white holds however much gets past the guard.
+  gl_FragColor = vec4(uTop < 1.0 ? c * protect(top3(c) / uTop, 0.8, 1.0) : c, 1.0);
 }`;
 
 /** Light rays, then the look of a lens and film, and light to screen numbers. */
 const FINISH = `
-varying vec2 vUv; uniform sampler2D tPicture, tDepth, tExcess; uniform vec2 uSize, uFrom, uAbove; uniform float uExcess, uRays, uGrain, uVignette, uFrame, uBeams, uTime, uNear, uFar, uFocus; uniform vec3 uBeam; uniform vec4 uStars[${SPARKLES}];
+varying vec2 vUv; uniform sampler2D tPicture, tDepth, tExcess; uniform vec2 uSize, uFrom, uAbove; uniform float uExcess, uTop, uRays, uGrain, uVignette, uFrame, uBeams, uTime, uNear, uFar, uFocus; uniform vec3 uBeam; uniform vec4 uStars[${SPARKLES}];
 float far(vec2 p) { float d = texture2D(tDepth, p).x; return uNear * uFar / (uFar - d * (uFar - uNear)); }
 float wave(float x, float s) { return 0.5 + 0.5 * sin(x + s + sin(x * 0.47 + s * 1.7) * 1.9); }
 float dots(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uFrame * 3.17) * 43758.5453); }
@@ -101,7 +103,7 @@ void main() {
     // The glow stays mostly off what the light falls on, dark lines included, or it would wash the drawing out again.
     float lit = 0.0;
     for (int i = 0; i < 16; i++) { float at = sqrt((float(i) + 0.5) / 16.0) * 0.03, t = float(i) * 2.39996; vec3 s = texture2D(tPicture, vUv + vec2(cos(t) * uSize.y / uSize.x, sin(t)) * at).rgb; lit += max(s.r, max(s.g, s.b)) / 16.0; }
-    c = max(c, 1.0 - (1.0 - min(c, 1.0)) * exp(-min(texture2D(tExcess, vUv).rgb, 2.5) * uExcess * mix(1.0, 0.12, smoothstep(0.2, 0.65, lit))));
+    c = max(c, uTop - (uTop - min(c, uTop)) * exp(-min(texture2D(tExcess, vUv).rgb, 2.5) * uExcess * mix(1.0, 0.12, smoothstep(0.2, 0.65, lit))));
   }
   if (uRays > 0.0) {
     vec2 step_ = (uFrom - vUv) * 0.94 / 48.0, p = vUv + step_ * dots(floor(vUv * uSize) * 0.731); vec3 beam = vec3(0.0); float fade = 1.0;
@@ -191,8 +193,8 @@ export class MotionStageRenderer {
       const pass = (fragmentShader: string, uniforms: Record<string, unknown>) =>
         new THREE.ShaderMaterial({ vertexShader: SCREEN, fragmentShader, uniforms: Object.fromEntries(Object.entries(uniforms).map(([key, value]) => [key, { value }])), depthTest: false, depthWrite: false, toneMapped: false });
       this.focusPass = pass(FOCUS, { tPicture: null, tDepth: null, uSize: new THREE.Vector2(), uNear: 0.1, uFar: 200, uFocus: 5, uReach: 0, uKeep: 1 });
-      this.detailPass = pass(DETAIL, { tPicture: null, tDepth: null, uSize: new THREE.Vector2(), uNear: 0.1, uFar: 200, uKnee: 0.65, uGuard: 0.8, uRescue: 0.7, uLimit: 0.65, uRadius: 6, uExcess: 0 });
-      this.finishPass = pass(FINISH, { tPicture: null, tExcess: null, uExcess: 0, uSize: new THREE.Vector2(), uFrom: new THREE.Vector2(), uRays: 0, uGrain: 0, uVignette: 0, uFrame: 0, tDepth: null, uAbove: new THREE.Vector2(), uBeams: 0, uBeam: new THREE.Vector3(1, 1, 1), uTime: 0, uNear: 0.1, uFar: 200, uFocus: 5, uStars: Array.from({ length: SPARKLES }, () => new THREE.Vector4()) });
+      this.detailPass = pass(DETAIL, { tPicture: null, tDepth: null, uSize: new THREE.Vector2(), uNear: 0.1, uFar: 200, uKnee: 0.65, uGuard: 0.8, uRescue: 0.7, uLimit: 0.65, uRadius: 6, uExcess: 0, uTop: 1 });
+      this.finishPass = pass(FINISH, { tPicture: null, tExcess: null, uExcess: 0, uTop: 1, uSize: new THREE.Vector2(), uFrom: new THREE.Vector2(), uRays: 0, uGrain: 0, uVignette: 0, uFrame: 0, tDepth: null, uAbove: new THREE.Vector2(), uBeams: 0, uBeam: new THREE.Vector3(1, 1, 1), uTime: 0, uNear: 0.1, uFar: 200, uFocus: 5, uStars: Array.from({ length: SPARKLES }, () => new THREE.Vector4()) });
       this.bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 1, 0.6, 0.75);
     }
     if (!this.drawn || this.drawn.width !== width || this.drawn.height !== height) {
@@ -301,9 +303,10 @@ export class MotionStageRenderer {
       show(false);
       renderer.setRenderTarget(this.behind); renderer.clear(); renderer.render(built.scene, camera);
       show(true);
-      for (const { piece } of gems) for (const mesh of [piece.front, piece.mirrored]) if (mesh) {
+      for (const { item, piece } of gems) for (const mesh of [piece.front, piece.mirrored]) if (mesh) {
         const uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
         uniforms.uBehind.value = this.behind.texture; uniforms.uEye.value.copy(camera.position); uniforms.uView.value.copy(camera.matrixWorldInverse);
+        uniforms.uPass.value = gemPass(item, time); uniforms.uMiddle.value.setFromMatrixPosition(mesh.matrixWorld);
         // From the room to the stone's own directions: the turn, undone.
         uniforms.uTurn.value.setFromMatrix4(new THREE.Matrix4().extractRotation(mesh.matrixWorld)).transpose();
       }
@@ -317,7 +320,7 @@ export class MotionStageRenderer {
       const uniforms = this.detailPass!.uniforms, target = () => new THREE.WebGLRenderTarget(input.width, input.height, { type: THREE.HalfFloatType, depthBuffer: false });
       this.held ??= target();
       uniforms.tPicture.value = picture.texture; uniforms.tDepth.value = this.drawn!.depthTexture; uniforms.uSize.value.set(input.width, input.height);
-      uniforms.uKnee.value = detail.knee; uniforms.uGuard.value = detail.guard; uniforms.uRescue.value = detail.rescue; uniforms.uLimit.value = detail.limit;
+      uniforms.uKnee.value = detail.knee; uniforms.uGuard.value = detail.guard; uniforms.uRescue.value = detail.rescue; uniforms.uLimit.value = detail.limit; uniforms.uTop.value = detail.top;
       uniforms.uRadius.value = (detail.radius * Math.min(input.width, input.height)) / 1080; uniforms.uExcess.value = 0;
       this.pass(renderer, this.detailPass!, this.held);
       picture = this.held;
@@ -340,7 +343,7 @@ export class MotionStageRenderer {
     }
     finish.tPicture.value = this.focused!.texture; finish.uSize.value.set(...size); finish.uFrame.value = frame % 997;
     // The glow alone, without the picture it came from.
-    finish.uExcess.value = detail ? detail.glow * 0.4 : 0; finish.tExcess.value = detail && detail.glow > 0 ? this.halo!.renderTargetsHorizontal[0].texture : null;
+    finish.uTop.value = detail ? detail.top : 1; finish.uExcess.value = detail ? detail.glow * 0.4 : 0; finish.tExcess.value = detail && detail.glow > 0 ? this.halo!.renderTargetsHorizontal[0].texture : null;
     finish.uGrain.value = stage.grain ?? 0; finish.uVignette.value = stage.vignette ?? 0;
     const from = stage.raysFrom && new THREE.Vector3(...stage.raysFrom).project(camera), ahead = from && Math.abs(from.z) <= 1;
     finish.uRays.value = ahead ? (stage.rays ?? 0) : 0;
