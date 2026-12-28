@@ -5,7 +5,7 @@
 import { HYPER_EFFECT_SPECS, HYPER_EFFECT_TYPES, hyperEffectUniforms, type HyperEffectType } from "./hyper-effects";
 import { PRELUDE } from "./pro-effect-prelude";
 
-const HELPERS = `
+export const HYPER_HELPERS = `
 #define TAU 6.283185307179586
 float hashU(int a, int b, int c) {
   uint h = uint(a) * 374761393u + uint(b) * 668265263u;
@@ -390,7 +390,7 @@ export const HYPER_UNIFORMS = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) =
 )])) as unknown as Record<HyperEffectType, readonly string[]>;
 
 export const HYPER_GLSL = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) => [type, `${PRELUDE}
-${HELPERS}
+${HYPER_HELPERS}
 ${HYPER_UNIFORMS[type].map((name) => `uniform float u_${name};`).join("\n")}
 vec3 shade(vec2 p, vec3 own, float w, float h) {${BODY[type]}
 }

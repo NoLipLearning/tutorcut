@@ -1,4 +1,5 @@
 import { HYPER_EFFECT_TYPES } from "./hyper-effects";
+import { LAB_EFFECT_TYPES } from "./lab-types";
 import { VR_PRO_EFFECT_TYPES } from "./vr-effects";
 import { VR_IMAGE_EFFECT_TYPES } from "./vr-image-effects";
 import { describe, expect, it } from "vitest";
@@ -97,6 +98,7 @@ describe("pro effects registration", () => {
         ...VR_PRO_EFFECT_TYPES,
         ...VR_IMAGE_EFFECT_TYPES,
         ...HYPER_EFFECT_TYPES,
+        ...LAB_EFFECT_TYPES,
       ].sort(),
     );
   });
@@ -127,7 +129,9 @@ describe("pro effects neutral-parameter identity", () => {
     // Temporal effects choose frames, not pixels: their pixel pass is the identity (temporal-effects.test.ts). Deflicker's
     // gain comes from neighbour frames (deflicker.test.ts), and Deband only rewrites pixels whose neighbours are within
     // its threshold, so it leaves this hard-edged noise card alone by design (repair-effects.test.ts).
-    it.skipIf(isTemporalEffectType(type) || type === "deflicker" || type === "deband")(`${type} changes the image with its default params and is not neutral`, () => {
+    // Shadow Rebellion and Perspective Theft have nothing to move without a person, and Chemical Bloom, Sound Fossils and
+    // Perspective Theft start from the untouched picture (lab-effects.test.ts).
+    it.skipIf(isTemporalEffectType(type) || ["deflicker", "deband", "lab-shadow-rebellion", "lab-perspective-theft", "lab-chemical-bloom", "lab-sound-fossils"].includes(type))(`${type} changes the image with its default params and is not neutral`, () => {
       const original = makeImage(W, H);
       const data = new Uint8ClampedArray(original);
       // Effects whose defaults are neutral (every VR effect, as in Premiere) are given a non-neutral value first.

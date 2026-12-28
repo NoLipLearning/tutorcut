@@ -41,6 +41,20 @@ interface Lane {
 /** Stabilization crops the frame edges to leave room to steady it: the card shows that crop. */
 const STABILIZE_CROP = 1.08;
 
+/** Cards do not load the person finder: a head and shoulders in the middle show what an effect does with one. */
+async function cardPerson({ width, height }: ImageBitmap): Promise<ImageData | null> {
+  const ctx = new OffscreenCanvas(width, height).getContext("2d");
+  if (!ctx) return null;
+  const s = Math.min(width, height), x = width / 2;
+  ctx.beginPath();
+  ctx.ellipse(x, height * 0.38, s * 0.13, s * 0.17, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x, height + s * 0.05, s * 0.32, s * 0.48, 0, 0, Math.PI * 2);
+  ctx.fill();
+  return ctx.getImageData(0, 0, width, height);
+}
+
 function drawScaled(frame: ImageBitmap, scale: number, mirror = false): Promise<ImageBitmap> {
   const canvas = new OffscreenCanvas(frame.width, frame.height);
   const ctx = canvas.getContext("2d");
@@ -194,6 +208,12 @@ export class EngineEffectRenderer implements EffectRenderer {
           input.trail.map((entry) => ({ image: entry.frame, weight: entry.weight })),
           input.temporal.echo,
         );
+      }
+
+      if (modules.isLabEffectType(def.type)) {
+        const params = { ...modules.withEffectDefaults(def.type, def.params), time: input.poster ? 1.7 : Math.max(0, input.progress) * 3.2, copies: 6, moments: 6 };
+        const { image } = await lane.effects.applyEffects(frame, [{ id: `card-${def.id ?? def.type}`, type: def.type, enabled: true, params }], { labMoments: input.trail?.map((entry) => entry.frame), person: cardPerson });
+        return image;
       }
 
       const params = previewParams(def, { ...(modules.withEffectDefaults(def.type, def.params) ?? {}) });

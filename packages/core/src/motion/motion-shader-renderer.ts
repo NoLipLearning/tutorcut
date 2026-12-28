@@ -19,6 +19,8 @@ export interface MotionShaderRenderInput {
   readonly progress?: number;
   readonly params: Record<string, number | string>;
   readonly inputCanvas?: CanvasImageSource;
+  /** A second picture, for shaders that declare `uniform sampler2D u_extra`. */
+  readonly extraCanvas?: CanvasImageSource;
   /**
    * When true a failed GPU render returns null instead of the decorative 2D
    * fallback. Used by effects that have a faithful CPU implementation and must
@@ -277,6 +279,7 @@ export class MotionShaderRenderer {
   private vertexBuffer: WebGLBuffer | null = null;
   private vertexShader: WebGLShader | null = null;
   private inputTexture: WebGLTexture | null = null;
+  private extraTexture: WebGLTexture | null = null;
   private noiseTexture: WebGLTexture | null = null;
   private readonly programs = new Map<string, CompiledProgram | null>();
   private contextLostHandler: ((event: Event) => void) | null = null;
@@ -345,6 +348,8 @@ export class MotionShaderRenderer {
         return null;
       }
 
+      if (input.extraCanvas && !this.bindExtraTexture(gl, compiled, input.extraCanvas) && input.strict) return null;
+
       if (def.needsNoiseTexture) {
         this.bindNoiseTexture(gl, compiled, def.needsNoiseTexture);
       }
@@ -410,6 +415,7 @@ export class MotionShaderRenderer {
         if (this.vertexShader) gl.deleteShader(this.vertexShader);
         if (this.vertexBuffer) gl.deleteBuffer(this.vertexBuffer);
         if (this.inputTexture) gl.deleteTexture(this.inputTexture);
+        if (this.extraTexture) gl.deleteTexture(this.extraTexture);
         if (this.noiseTexture) gl.deleteTexture(this.noiseTexture);
       } catch {
         // Disposal is best-effort; a lost context already freed these resources.
@@ -431,6 +437,7 @@ export class MotionShaderRenderer {
     this.vertexShader = null;
     this.vertexBuffer = null;
     this.inputTexture = null;
+    this.extraTexture = null;
     this.noiseTexture = null;
     this.gl = null;
     this.canvas = null;
@@ -474,6 +481,7 @@ export class MotionShaderRenderer {
         }
         this.programs.clear();
         this.inputTexture = null;
+        this.extraTexture = null;
         this.noiseTexture = null;
       };
       canvas.addEventListener(
@@ -790,6 +798,25 @@ export class MotionShaderRenderer {
       return null;
     }
     return shader;
+  }
+
+  private bindExtraTexture(gl: WebGL2RenderingContext, compiled: CompiledProgram, picture: CanvasImageSource): boolean {
+    const info = compiled.activeUniforms.get("u_extra"), source = asTexImageSource(picture);
+    if (!info) return true;
+    const { width, height } = picture as { width: number; height: number }, most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+    if (!source || width > most || height > most) return false;
+    this.extraTexture ??= gl.createTexture();
+    if (!this.extraTexture) return false;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.extraTexture);
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+    for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    gl.uniform1i(info.location, 2);
+    gl.activeTexture(gl.TEXTURE0);
+    return true;
   }
 
   private uploadInputTexture(

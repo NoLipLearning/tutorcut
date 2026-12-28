@@ -1,6 +1,6 @@
 {
  "count": 503,
- "total": "a0ae404cf573b0ba32e4e83174e67776f2e9cf4867339c02e892ad5b105ace58",
+ "total": "61e11eaba409a9b599c85de5f1f6c71f05949324161114a08af08f3ef032e4d8",
  "tools": [
   "get_editor_state:4bec3e3c3b0bfb2c",
   "list_media:a1a504efe61847d6",
@@ -89,7 +89,7 @@
   "set_clip_transform:6363a2feb7f8c336",
   "set_clip_blend_mode:422866e304f927a2",
   "set_clip_blend_opacity:0f56b31a240daf7c",
-  "add_video_effect:b7bb6d546c614d58",
+  "add_video_effect:9fa1194b9e6f1a2c",
   "remove_video_effect:33b1142b3e468e48",
   "update_video_effect:8c6922fa11abff03",
   "toggle_video_effect:b22e7c15d35cfa9f",
@@ -107,9 +107,9 @@
   "update_subtitle:75f45cd79c29db6c",
   "import_srt:b5bee3cbc6d1d393",
   "set_subtitle_style:b3d8f3d1725ea6e9",
-  "add_keyframe:ebbf2bde9c5ada97",
+  "add_keyframe:7c2105f0ecf24be4",
   "remove_keyframe:a7e4c49e61f1aa95",
-  "set_clip_keyframes:2fdff27c6c3fd34b",
+  "set_clip_keyframes:6551d3d8275866b6",
   "add_transition:d525547df65396a9",
   "update_transition:4d9e8c8cfe676cd8",
   "remove_transition:affd305d4127f586",
@@ -345,7 +345,7 @@
   "open_scopes:a324efa1d6373e05",
   "close_scopes:9648cceaba5cb5da",
   "get_scope_stats:21b10eba89440790",
-  "list_pro_effects:45362b6fbc0fcb43",
+  "list_pro_effects:d745aa0a23211561",
   "add_hsl_secondary:0eb5bcc9e783fd32",
   "set_secondary_qualifier:f870154f2b58aa71",
   "grab_still:dbf74f13f3bfb39f",
@@ -502,8 +502,8 @@
   "review_timeline:42ca82cc2df83a71",
   "list_overlays:5598f0f98ff15dca",
   "inspect_frames:79c36545e5e096c6",
-  "describe_video_effects:6d54c727722c9e37",
-  "create_custom_effect:0c537b52e9a8a315",
+  "describe_video_effects:5f2ce9de6ac82334",
+  "create_custom_effect:b3e1128a85bc8519",
   "add_media_overlay:94f05d0a2d302ad1"
  ]
 }

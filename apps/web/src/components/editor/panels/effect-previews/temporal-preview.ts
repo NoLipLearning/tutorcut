@@ -1,4 +1,4 @@
-import { PRO_EFFECT_DEFAULTS, planEcho, posterizeTime, resolveEcho, type ResolvedEcho } from "@openreel/core";
+import { labMoments, labNeedsMoments, PRO_EFFECT_DEFAULTS, planEcho, posterizeTime, resolveEcho, type ResolvedEcho } from "@openreel/core";
 
 /**
  * Echo and Posterize Time choose which frames of the clip are shown, so their cards walk the footage window
@@ -12,7 +12,7 @@ export const ECHO_CARD_STRIDE = 2;
 /** Window frames each held frame of a Posterize Time card lasts (12 fps held at 4 fps). */
 export const POSTERIZE_CARD_HOLD = 3;
 
-export const isTemporalCard = (type: string): boolean => type === "echo" || type === "posterize-time";
+export const isTemporalCard = (type: string): boolean => type === "echo" || type === "posterize-time" || labNeedsMoments(type);
 
 export interface TemporalWindow {
   readonly count: number;
@@ -47,6 +47,12 @@ export function planTemporalCard(
     const at = poster ? window.posterIndex : index;
     const held = posterizeTime(at / window.fps, window.fps / POSTERIZE_CARD_HOLD);
     return { frameIndex: clampIndex(Math.round(held * window.fps), window.count), trail: [], echo: null };
+  }
+  // The other moments of Time Cathedral and its kin, squeezed into the two seconds of the window.
+  if (labNeedsMoments(type)) {
+    const at = clampIndex(poster ? window.posterIndex : index, window.count), length = window.count / window.fps, settings = { ...PRO_EFFECT_DEFAULTS[type as keyof typeof PRO_EFFECT_DEFAULTS], ...(params ?? {}) };
+    const few = { ...settings, copies: 6, moments: 6, gap: length / 8, delay: length / 3 };
+    return { frameIndex: at, trail: labMoments(type, few, at / window.fps, length).map((time) => ({ index: clampIndex(Math.round(time * window.fps), window.count), weight: 1 })), echo: null };
   }
   const echo = resolveEcho({
     ...PRO_EFFECT_DEFAULTS.echo,
