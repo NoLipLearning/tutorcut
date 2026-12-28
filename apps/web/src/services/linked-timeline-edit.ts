@@ -1,3 +1,4 @@
+import { isExitKey } from "@openreel/core/editing/one-click-keys";
 import {
   clipHold,
   clipPlayDuration,
@@ -389,7 +390,7 @@ export async function trimLinkedTimelineClips(
           outPoint:
             clip.outPoint + source * (clip.speed ?? 1),
           keyframes: clip.keyframes.map((keyframe) =>
-            keyframe.id.startsWith("kf-exit-")
+            isExitKey(keyframe)
               ? { ...keyframe, time: duration + keyframe.time - clip.duration }
               : keyframe,
           ),

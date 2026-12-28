@@ -61,6 +61,7 @@ import { synchronizeSelectedClips } from "../../../services/sync-clips-commands"
 import { copyProperties, extendFrameAtPlayhead, pasteProperties, stitchClips, useCopiedProperties } from "../../../services/clip-commands";
 import { useSimpleScreen } from "../../../stores/screen-store";
 import { keyboardShortcuts } from "../../../services/keyboard-shortcuts";
+import { AddToLibraryItem } from "./AddToLibraryItem";
 import { useT } from "@openreel/i18n/react";
 import { translateNow } from "@openreel/i18n/translate";
 
@@ -310,6 +311,7 @@ export function ClipContextMenu({
         {hasLayers(useProjectStore.getState().project, clip) && <ContextMenuItem data-testid="open-layers" disabled={editingDisabled} onSelect={() => { void openClipLayers(clip.id); onClose?.(); }}>{scene ? t("Open Layers") : t("Open as Layers")}</ContextMenuItem>}
         {nested && !scene && <ContextMenuItem data-testid="open-group" onSelect={() => { void openNestClip(clip.id); onClose?.(); }}>{t("Open Group")}</ContextMenuItem>}
         {item(t("Ungroup"), "editing.ungroup", command("editing.ungroup"), editingDisabled || !((nested && !scene) || clip.groupId))}
+        <AddToLibraryItem clipId={clip.id} onClose={onClose} />
         <ContextMenuSeparator />
         {item(t("Copy Properties"), "editing.copyProperties", () => copyProperties(clip.id))}
         {item(t("Paste Properties"), "editing.pasteProperties", () => pasteProperties(clip.id), editingDisabled || !copiedProperties)}
@@ -325,6 +327,7 @@ export function ClipContextMenu({
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={handleCopy}><Copy size={14} aria-hidden />{t("Copy Clip")}</ContextMenuItem>
       <ContextMenuItem disabled={editingDisabled} onSelect={() => void handleDuplicate()}><Layers size={14} aria-hidden />{t("Duplicate")}</ContextMenuItem>
+      <AddToLibraryItem clipId={clip.id} icon onClose={onClose} />
       <ContextMenuItem onSelect={handleSelectTrackClips}><ListChecks size={14} aria-hidden />{t("Select All Clips on Track")}</ContextMenuItem>
       <ContextMenuSeparator />
       {canTrack(useProjectStore.getState().project, clip) && <ContextMenuItem data-testid="track-something" disabled={editingDisabled} onSelect={() => { useTrackPanelStore.getState().open(clip.id); onClose?.(); }}><Crosshair size={14} aria-hidden />{t("Track something…")}</ContextMenuItem>}

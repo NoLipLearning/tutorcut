@@ -1,3 +1,4 @@
+import { shapeHasBox, type ShapeClip, type StickerClip, type SVGClip } from "@openreel/core";
 import type { HandlePosition } from "./types";
 
 interface Point { readonly x: number; readonly y: number }
@@ -50,3 +51,13 @@ export function graphicBetween(box: GraphicBox, from: Point, to: Point, frame: F
   const anchor = turned({ x: box.anchor.x * length, y: (box.anchor.y - 0.5) * box.base.height * box.scale.y }, rotation);
   return { position: { x: (from.x + anchor.x) / frame.width, y: (from.y + anchor.y) / frame.height }, scale: { x: length / box.base.width, y: box.scale.y }, rotation };
 }
+
+/** Unscaled size in project pixels, as canvas-renderers draws it, so the selection box fits the shape. */
+export const graphicBaseSize = (clip: ShapeClip | SVGClip | StickerClip, canvasWidth: number, canvasHeight: number) => {
+  if (!("shapeType" in clip)) return { width: 200, height: 200 };
+  const base = Math.min(canvasWidth, canvasHeight);
+  const box = shapeHasBox(clip) ? clip.extent : null;
+  return box
+    ? { width: (box.width * base) / 1080, height: (box.height * base) / 1080 }
+    : { width: base * 0.15, height: base * 0.15 };
+};

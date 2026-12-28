@@ -365,7 +365,7 @@ export type TransformAction = {
   type: "transform/update";
   params: { clipId: string } & (
     | { transform: Partial<Transform>; replace?: false }
-    | { transform: Transform; replace: true }
+    | { transform: Transform; replace: true; keyframes?: Keyframe[] }
   );
 };
 

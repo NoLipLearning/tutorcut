@@ -1,3 +1,4 @@
+import { carryOneClickKeys, isExitKey } from "@openreel/core/editing/one-click-keys";
 import type { StoreApi } from "zustand";
 import { getLoadedEngineModules } from "../../services/lazy-engines";
 import type {
@@ -67,6 +68,12 @@ type TextGraphicsSlice = Pick<
   | "deleteStickerClip"
   | "deleteTextClip"
 >;
+
+/** One-click animations come along when their clip is moved or resized. */
+function carried<C extends { readonly transform: Transform; readonly keyframes: readonly Keyframe[] }>(before: C | undefined, after: C | undefined, write: (keyframes: Keyframe[]) => C | undefined): C | undefined {
+  const keyframes = before && after ? carryOneClickKeys(after.keyframes, before.transform, after.transform) : undefined;
+  return keyframes && keyframes !== after?.keyframes ? write([...keyframes]) : after;
+}
 
 export function createTextGraphicsSlice(
   set: Set,
@@ -161,7 +168,7 @@ export function createTextGraphicsSlice(
       updates.keyframes ??
       (duration !== resolved.clip.duration
         ? resolved.clip.keyframes.map((keyframe) =>
-            keyframe.id.startsWith("kf-exit-")
+            isExitKey(keyframe)
               ? {
                   ...keyframe,
                   time: duration + (keyframe.time - resolved.clip.duration),
@@ -281,7 +288,7 @@ export function createTextGraphicsSlice(
       if (!titleEngine) return null;
       const before = titleEngine.getTextClip(clipId);
       const beforeSnapshot = before ? cloneClipSnapshot(before) : undefined;
-      const updatedClip = titleEngine.updateTextClip(clipId, { transform });
+      const updatedClip = carried(beforeSnapshot, titleEngine.updateTextClip(clipId, { transform }), (keyframes) => titleEngine.updateTextClip(clipId, { keyframes }));
       if (updatedClip) {
         recordOverlayUpdate("text", "textClips", clipId, updatedClip, beforeSnapshot);
       }
@@ -426,7 +433,7 @@ export function createTextGraphicsSlice(
       const shapeClip = graphicsEngine.getShapeClip(clipId);
       if (shapeClip) {
         const before = cloneClipSnapshot(shapeClip);
-        const updatedClip = graphicsEngine.updateShapeClip(clipId, { transform });
+        const updatedClip = carried(before, graphicsEngine.updateShapeClip(clipId, { transform }), (keyframes) => graphicsEngine.updateShapeClip(clipId, { keyframes }));
         if (updatedClip) {
           recordOverlayUpdate("shape", "shapeClips", clipId, updatedClip, before);
         }
@@ -435,7 +442,7 @@ export function createTextGraphicsSlice(
       const svgClip = graphicsEngine.getSVGClip(clipId);
       if (svgClip) {
         const before = cloneClipSnapshot(svgClip);
-        const updatedClip = graphicsEngine.updateSVGClip(clipId, { transform });
+        const updatedClip = carried(before, graphicsEngine.updateSVGClip(clipId, { transform }), (keyframes) => graphicsEngine.updateSVGClip(clipId, { keyframes }));
         if (updatedClip) {
           recordOverlayUpdate("svg", "svgClips", clipId, updatedClip, before);
         }
@@ -444,7 +451,7 @@ export function createTextGraphicsSlice(
       const stickerClip = graphicsEngine.getStickerClip(clipId);
       if (stickerClip) {
         const before = cloneClipSnapshot(stickerClip);
-        const updatedClip = graphicsEngine.updateStickerClip(clipId, { transform });
+        const updatedClip = carried(before, graphicsEngine.updateStickerClip(clipId, { transform }), (keyframes) => graphicsEngine.updateStickerClip(clipId, { keyframes }));
         if (updatedClip) {
           recordOverlayUpdate("sticker", "stickerClips", clipId, updatedClip, before);
         }

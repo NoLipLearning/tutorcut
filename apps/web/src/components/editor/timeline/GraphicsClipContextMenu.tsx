@@ -18,6 +18,7 @@ import { useProjectStore } from "../../../stores/project-store";
 import { useUIStore } from "../../../stores/ui-store";
 import { getTimelineTrackSelection } from "../../../utils/timeline-item-actions";
 import { replaceSelectionWithLinkedComposition } from "../../../services/linked-comp-commands";
+import { AddToLibraryItem } from "./AddToLibraryItem";
 import { useT } from "@openreel/i18n/react";
 
 type GraphicsClipType = ShapeClip | SVGClip | StickerClip | TextClip;
@@ -125,6 +126,7 @@ export function GraphicsClipContextMenu({
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={handleCopy}><Copy size={14} aria-hidden />{t("Copy Clip")}</ContextMenuItem>
       <ContextMenuItem disabled={editingDisabled} onSelect={() => void handleDuplicate()}><Layers size={14} aria-hidden />{t("Duplicate")}</ContextMenuItem>
+      {!isCaption && <AddToLibraryItem clipId={clip.id} icon onClose={onClose} />}
       <ContextMenuItem onSelect={handleSelectTrackClips}><ListChecks size={14} aria-hidden />{isCaption ? t("Select All Captions") : t("Select All Clips on Track")}</ContextMenuItem>
       {(clipType === "text" || clipType === "shape" || clipType === "svg") && !isCaption && (
         <ContextMenuItem

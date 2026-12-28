@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useSimpleScreen } from "../../stores/screen-store";
 import { Button, Input } from "@openreel/ui";
 import { Search } from "lucide-react";
@@ -8,6 +8,9 @@ import type { BackgroundPreset } from "../../services/background-generator";
 import { StockFootagePanel } from "./StockFootagePanel";
 import { WorkspaceTabs, workspaceTabPanel } from "./WorkspacePrimitives";
 import { useT } from "@openreel/i18n/react";
+const MyLibraryPanel = lazy(() => import("./panels/MyLibraryPanel").then((m) => ({ default: m.MyLibraryPanel })));
+const ThemesPanel = lazy(() => import("./panels/ThemesPanel").then((m) => ({ default: m.ThemesPanel })));
+
 const BACKGROUND_GROUPS: { category: BackgroundPreset["category"]; title: string }[] = [
   { category: "solid", title: "Solid colours" },
   { category: "gradient", title: "Gradients" },
@@ -26,7 +29,7 @@ export function WorkspaceStockPanel({
 }) {
   const t = useT();
   const simple = useSimpleScreen();
-  const [tab, setTab] = useState(simple ? "backgrounds" : "footage");
+  const [tab, setTab] = useState(simple ? "mine" : "footage");
   const [query, setQuery] = useState("");
   const exporting = useUIStore((state) => state.exportState.isExporting);
   const lockedReason = useTimelineStore((state) => state.playbackLockedReason);
@@ -36,16 +39,19 @@ export function WorkspaceStockPanel({
         label="Stock sources"
         value={tab}
         onChange={setTab}
-        options={[
-          { value: "footage", label: "Footage" },
-          { value: "backgrounds", label: "Backgrounds" },
-        ].sort((a) => (simple && a.value === "backgrounds" ? -1 : 0))}
+        options={simple
+          ? [{ value: "mine", label: "Mine" }, { value: "themes", label: "Themes" }, { value: "backgrounds", label: "Backgrounds" }, { value: "footage", label: "Footage" }]
+          : [{ value: "footage", label: "Footage" }, { value: "backgrounds", label: "Backgrounds" }, { value: "mine", label: "Mine" }]}
       />
       <div
         className="flex min-h-0 flex-1 flex-col pt-2.5"
         {...workspaceTabPanel("Stock sources", tab)}
       >
-        {tab === "footage" ? (
+        {tab === "mine" || tab === "themes" ? (
+          <div className="min-h-0 flex-1 overflow-auto px-2.5 pb-3">
+            <Suspense fallback={null}>{tab === "mine" ? <MyLibraryPanel /> : <ThemesPanel />}</Suspense>
+          </div>
+        ) : tab === "footage" ? (
           <StockFootagePanel />
         ) : tab === "backgrounds" ? (
           <div className="flex-1 min-h-0 overflow-auto px-2.5 pb-3">

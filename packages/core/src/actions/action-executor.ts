@@ -1,5 +1,6 @@
 import { normalizeVrProperties } from "../vr/vr-properties";
 import { clonePlain } from "../editing/clone-plain";
+import { carryOneClickKeys } from "../editing/one-click-keys";
 import { reuseUnchangedTracks } from "./stabilize-tracks";
 import { subclipRange } from "../media/bins";
 import { interpretationSpeed } from "../media/interpretation";
@@ -1885,17 +1886,20 @@ export class ActionExecutor {
         // Deep-merge nested objects so a partial-axis update (e.g.
         // { position: { x } }) does not drop the other axis, matching the
         // store's own deep-merge behavior.
-        return {
-          ...clip,
-          // History restores the whole previous transform, including the
-          // absence of optional properties such as rotate3d and perspective.
-          transform: action.params.replace ? { ...action.params.transform } : {
+        const transform = action.params.replace ? { ...action.params.transform } : {
             ...prev,
             ...next,
             position: { ...prev.position, ...(next.position ?? {}) },
             scale: { ...prev.scale, ...(next.scale ?? {}) },
             anchor: { ...prev.anchor, ...(next.anchor ?? {}) },
-          },
+          };
+        const keyframes = action.params.replace ? action.params.keyframes ?? clip.keyframes : carryOneClickKeys(clip.keyframes, prev, transform) ?? clip.keyframes;
+        return {
+          ...clip,
+          // History restores the whole previous transform, including the
+          // absence of optional properties such as rotate3d and perspective.
+          transform,
+          ...(keyframes === clip.keyframes ? {} : { keyframes: [...keyframes] }),
         };
       }),
     }));
