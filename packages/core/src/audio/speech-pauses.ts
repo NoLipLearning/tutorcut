@@ -148,6 +148,29 @@ export function findQuietParts(levels: SoundLevels, duration: number, sourceTime
     .filter((run) => run.end - run.start >= 0.04);
 }
 
+/** The sound between two steps that stands alone, with real quiet on both sides, and lies nearest to a time. */
+function soundAlone({ step, db }: SoundLevels, low: number, high: number, near: number, threshold: number): number | null {
+  const apart = Math.round(0.1 / step);
+  let best: number | null = null, from = -1, last = -1, away = Infinity;
+  const done = () => {
+    // A sound that reaches an end of the search belongs to the word there.
+    if (from - low < apart || high - last < apart || last - from < 2) return;
+    const far = near < from ? from - near : near > last ? near - last : 0;
+    if (far >= away) return;
+    away = far;
+    best = from;
+    for (let i = from; i <= last; i++) if (db[i] > db[best]) best = i;
+  };
+  for (let i = low; i <= high; i++) {
+    if (db[i] < threshold) continue;
+    if (from >= 0 && i - last > apart) { done(); from = -1; }
+    if (from < 0) from = i;
+    last = i;
+  }
+  if (from >= 0) done();
+  return best;
+}
+
 /**
  * Where to cut a spoken word out: from the pause before it to the pause after it, with a little quiet left on each
  * side. The times of a speech model are off by a tenth of a second or two, so the sound itself decides. Words that run
@@ -158,6 +181,8 @@ export function cutAroundWord(levels: SoundLevels, word: { start: number; end: n
   const low = index(Math.max(limits.low ?? 0, word.start - 0.6)), high = index(Math.min(limits.high ?? Infinity, word.end + 0.6));
   let centre = index((word.start + word.end) / 2);
   for (let i = index(word.start); i <= index(word.end); i++) if (db[i] > db[centre]) centre = i;
+  // The model can also point at the pause beside the word, or at the start of the next one.
+  centre = soundAlone(levels, low, high, centre, threshold) ?? centre;
   const side = (direction: -1 | 1, edge: number): number => {
     const limit = direction < 0 ? low : high, open = (i: number) => (direction < 0 ? i >= limit : i <= limit);
     for (let i = centre; open(i); i += direction) {
