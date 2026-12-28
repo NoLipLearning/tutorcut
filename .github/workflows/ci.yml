@@ -90,7 +90,7 @@ jobs:
   perf-smoke:
     name: Perf smoke (bundle budgets + render counts)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -137,7 +137,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.60 cannot install Chromium on.
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 110
     # The full suite (3 projects) is ~3 hours of CPU-only runner time, so it is split across 10 shards
     # balanced by measured test duration (apps/web/e2e/shard-plan.mjs, weights in shard-weights.json);
     # Slow software-rendered exports need extra time on shared Linux runners.
