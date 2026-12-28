@@ -8264,5 +8264,10 @@
   "Beat": "Temps",
   "{count} s": "{count} s",
   "Some shots become 3D scenes with your pictures, your words and the people in them.": "Certains plans deviennent des scènes 3D avec vos images, vos mots et les personnes qui y figurent.",
-  "Cutting people out for the 3D scenes…": "Détourage des personnes pour les scènes 3D…"
+  "Cutting people out for the 3D scenes…": "Détourage des personnes pour les scènes 3D…",
+  "Learn a look from": "Reprendre le look de",
+  "Picture or video": "Image ou vidéo",
+  "Learned from {name}": "Repris de {name}",
+  "No look could be read from this file": "Aucun look n’a pu être lu dans ce fichier",
+  "Choose a picture or video of your project whose look you like.": "Choisissez une image ou une vidéo du projet dont le look vous plaît."
 }

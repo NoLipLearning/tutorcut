@@ -1,3 +1,4 @@
+import { liftedPicture } from "./lifted-picture";
 import type {
   MotionAsset,
   MotionComposition,
@@ -1337,7 +1338,7 @@ export class MotionRenderer {
           const asset = composition.assets.find((candidate) => candidate.id === assetId);
           if (!asset) return null;
           const found = asset.type === "video" ? await options.assetResolver?.resolveVideoFrame?.(asset, localTime) : await options.assetResolver?.resolveImageAsset(asset);
-          return (found ?? null) as CanvasImageSource | null;
+          return found && asset.lift ? liftedPicture(found as CanvasImageSource, asset.lift, asset.type === "video") : ((found ?? null) as CanvasImageSource | null);
         },
       },
       (picture) => {

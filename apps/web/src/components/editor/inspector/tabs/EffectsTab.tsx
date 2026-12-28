@@ -10,6 +10,7 @@ import type {
   EditingTemplate,
   EditingTemplatePrimitive,
 } from "@openreel/core";
+import { isProEffectType, PRO_EFFECT_SPECS } from "@openreel/core";
 import {
   VideoEffectsSection,
   GreenScreenSection,
@@ -227,9 +228,9 @@ export const EffectsTab: React.FC<EffectsTabProps> = ({
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <Zap size={11} className="text-amber-400 shrink-0" />
-                    <span className="text-fg truncate text-[11px] font-medium capitalize"
+                    <span className="text-fg truncate text-[11px] font-medium first-letter:uppercase"
                     >
-                      {effect.type.replace(/^lab-/, "").replace(/-/g, " ")}
+                      {isProEffectType(effect.type) ? PRO_EFFECT_SPECS[effect.type].label : effect.type.replace(/-/g, " ")}
                     </span>
                   </div>
                   <span className={cn("text-[12px] leading-5", (effect.enabled !== false ? "text-accent" : "text-fg-2"), "font-normal", `text-[9px] font-medium ${

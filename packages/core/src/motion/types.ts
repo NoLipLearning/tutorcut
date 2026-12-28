@@ -988,6 +988,8 @@ export interface MotionAsset {
   readonly width?: number;
   readonly height?: number;
   readonly duration?: number;
+  /** Makes a dark, foggy or washed-out picture watchable in a 3D scene: settings of the Exposure effect and the share of color it keeps. */
+  readonly lift?: { readonly exposure: number; readonly offset: number; readonly gamma: number; readonly color?: number };
 }
 
 export interface MotionVariable {

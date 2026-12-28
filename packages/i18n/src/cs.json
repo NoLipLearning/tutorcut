@@ -8264,5 +8264,10 @@
   "Beat": "Doba",
   "{count} s": "{count} s",
   "Some shots become 3D scenes with your pictures, your words and the people in them.": "Některé záběry se změní na 3D scény s vašimi obrázky, slovy a lidmi z nich.",
-  "Cutting people out for the 3D scenes…": "Vyřezávání lidí pro 3D scény…"
+  "Cutting people out for the 3D scenes…": "Vyřezávání lidí pro 3D scény…",
+  "Learn a look from": "Převzít vzhled z",
+  "Picture or video": "Obrázek nebo video",
+  "Learned from {name}": "Převzato z {name}",
+  "No look could be read from this file": "Z tohoto souboru nešlo vzhled přečíst",
+  "Choose a picture or video of your project whose look you like.": "Vyberte obrázek nebo video z projektu, jehož vzhled se vám líbí."
 }

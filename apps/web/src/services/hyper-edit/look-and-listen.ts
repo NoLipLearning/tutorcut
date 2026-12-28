@@ -1,6 +1,7 @@
 /** Looks through clips and pictures for their best moments, and listens to a song. Everything stays on this computer. */
 import {
   applyExposure,
+  calmFor,
   getBeatDetectionEngine,
   getPersonSegmentationEngine,
   liftFor,
@@ -114,8 +115,9 @@ export async function lookAtMedia(items: readonly MediaItem[], onProgress: (done
       width ||= picture.width;
       height ||= picture.height;
       const later = image ? null : await engine.decodeFrame(item, Math.min(duration - 0.02, time + 0.12));
-      const pixels = small(picture), next = later ? small(later) : undefined, tone = measureLight([pixels]), lift = tone && liftFor(tone);
-      if (lift) for (const data of [pixels, next]) if (data) applyExposure(data, lift.exposure, lift.offset, lift.gamma);
+      const pixels = small(picture), next = later ? small(later) : undefined, tone = measureLight([pixels]), light = tone && liftFor(tone);
+      if (light) for (const data of [pixels, next]) if (data) applyExposure(data, light.exposure, light.offset, light.gamma);
+      const color = light ? calmFor(pixels) : 1, lift: HyperLift | null = light && (color < 1 ? { ...light, color } : light);
       const seen = measurePicture(pixels, next);
       later?.close();
       const shown = lift ? lifted(picture, lift) : picture;

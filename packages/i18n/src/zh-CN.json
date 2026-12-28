@@ -8264,5 +8264,10 @@
   "Beat": "节拍",
   "{count} s": "{count} 秒",
   "Some shots become 3D scenes with your pictures, your words and the people in them.": "部分镜头会变成 3D 场景，包含你的图片、文字和其中的人物。",
-  "Cutting people out for the 3D scenes…": "正在为 3D 场景抠出人物…"
+  "Cutting people out for the 3D scenes…": "正在为 3D 场景抠出人物…",
+  "Learn a look from": "学习外观来源",
+  "Picture or video": "图片或视频",
+  "Learned from {name}": "学自 {name}",
+  "No look could be read from this file": "无法从此文件读取外观",
+  "Choose a picture or video of your project whose look you like.": "选择项目中你喜欢其外观的图片或视频。"
 }

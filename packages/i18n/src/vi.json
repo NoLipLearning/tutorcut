@@ -8264,5 +8264,10 @@
   "Beat": "Nhịp",
   "{count} s": "{count} giây",
   "Some shots become 3D scenes with your pictures, your words and the people in them.": "Một số cảnh quay trở thành cảnh 3D với hình ảnh, chữ và những người trong đó.",
-  "Cutting people out for the 3D scenes…": "Đang tách người cho các cảnh 3D…"
+  "Cutting people out for the 3D scenes…": "Đang tách người cho các cảnh 3D…",
+  "Learn a look from": "Học phong cách từ",
+  "Picture or video": "Ảnh hoặc video",
+  "Learned from {name}": "Học từ {name}",
+  "No look could be read from this file": "Không đọc được phong cách từ tệp này",
+  "Choose a picture or video of your project whose look you like.": "Chọn ảnh hoặc video trong dự án có phong cách bạn thích."
 }

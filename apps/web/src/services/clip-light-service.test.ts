@@ -34,6 +34,14 @@ describe("fitting effects to any clip", () => {
     const own = done.timeline.tracks[0].clips[0], behind = project({ ...own, effects: own.effects.map((one) => (one.id === "0" ? { ...one, enabled: true } : one)) });
     expect(params(withFitted(behind, await fitClips(behind, look)), "1").clipLight).toBeUndefined();
   });
+  it("measures the whole look of a clip for Match a Look, only while it is the first effect", async () => {
+    const wanted: boolean[] = [], look = async (_item: unknown, _from: number, _to: number, _people: boolean, whole: boolean) => { wanted.push(whole); return { light: null, person: null, look: "ab12" }; };
+    const start = project(clip("a", [effect("1", "look-match")]), clip("b", [effect("0", "brightness"), effect("2", "look-match")]));
+    const done = withFitted(start, await fitClips(start, look));
+    expect([params(done, "1").clipLook, params(done, "2").clipLook]).toEqual(["ab12", undefined]);
+    expect(wanted[0]).toBe(true);
+    expect((await fitClips(done, look)).size).toBe(0);
+  });
   it("says when nobody is there for an effect that belongs on a person", async () => {
     const start = project(clip("a", [effect("1", "hyper-pull", { onlyOn: "subject" })])), empty = looker(), somebody = looker({ light: null, person: { x: 0.7, y: 0.2 } });
     expect(params(withFitted(start, await fitClips(start, empty.look)), "1").nobody).toBe(true);

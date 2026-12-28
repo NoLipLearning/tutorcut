@@ -29,9 +29,9 @@ export interface QuickMoment {
 
 /** Looks that add light: nothing is left of a page or a white wall under them. */
 export const TOO_BRIGHT = 0.72;
-const LIGHTENS: ReadonlySet<string> = new Set(["hyper-rays", "hyper-light-burst", "hyper-holy-glow"]);
+const LIGHTENS: ReadonlySet<string> = new Set(["hyper-rays", "hyper-light-burst", "hyper-holy-glow", "look-bars"]);
 /** Looks that color by light alone: an empty picture becomes one flat color. */
-const NEEDS_SHAPES: ReadonlySet<string> = new Set(["hyper-melt", "hyper-burn", "hyper-one-color", "hyper-band", "hyper-relief", "hyper-outline"]);
+const NEEDS_SHAPES: ReadonlySet<string> = new Set(["hyper-melt", "hyper-burn", "hyper-one-color", "hyper-band", "hyper-relief", "hyper-outline", "look-heat"]);
 
 /** Whether a look leaves something to see on this moment. */
 export const suitsMoment = (type: string, moment: { readonly brightness: number; readonly plain?: boolean }) =>
@@ -50,22 +50,25 @@ export function hyperRandom(seed: number): () => number {
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** One color for a whole section. */
-export const SECTION_COLORS: readonly { tint: [number, number, number]; dark: [number, number, number]; light: [number, number, number]; palette: string }[] = [
-  { tint: [255, 40, 130], dark: [120, 0, 90], light: [255, 90, 170], palette: "candy" },
-  { tint: [255, 25, 25], dark: [150, 0, 0], light: [255, 120, 0], palette: "fire" },
-  { tint: [40, 255, 90], dark: [0, 70, 20], light: [120, 255, 60], palette: "acid" },
-  { tint: [255, 180, 30], dark: [120, 50, 0], light: [255, 200, 60], palette: "fire" },
-  { tint: [60, 140, 255], dark: [0, 20, 120], light: [90, 200, 255], palette: "ice" },
+export const SECTION_COLORS: readonly { tint: [number, number, number]; dark: [number, number, number]; light: [number, number, number]; palette: string; look: string; heat: string }[] = [
+  { tint: [255, 40, 130], dark: [120, 0, 90], light: [255, 90, 170], palette: "candy", look: "dusk", heat: "violet" },
+  { tint: [255, 25, 25], dark: [150, 0, 0], light: [255, 120, 0], palette: "fire", look: "furnace", heat: "fire" },
+  { tint: [40, 255, 90], dark: [0, 70, 20], light: [120, 255, 60], palette: "acid", look: "toxic", heat: "toxic" },
+  { tint: [255, 180, 30], dark: [120, 50, 0], light: [255, 200, 60], palette: "fire", look: "furnace", heat: "fire" },
+  { tint: [60, 140, 255], dark: [0, 20, 120], light: [90, 200, 255], palette: "ice", look: "signal", heat: "ice" },
 ];
 
 /** Left out of a softer edit. */
-export const FLASHY: ReadonlySet<string> = new Set(["hyper-invert", "hyper-blocks", "hyper-light-burst", "hyper-fractal", "hyper-band", "hyper-relief", "hyper-burn"]);
+export const FLASHY: ReadonlySet<string> = new Set(["hyper-invert", "hyper-blocks", "hyper-light-burst", "hyper-fractal", "hyper-band", "hyper-relief", "hyper-burn", "look-lines", "look-blocks"]);
 
 type Paint = (typeof SECTION_COLORS)[number];
 export const middleOf = (moment: QuickMoment) => ({ centerX: Math.round((moment.person?.x ?? moment.light?.x ?? moment.spot?.x ?? 0.5) * 100), centerY: Math.round((moment.person?.y ?? moment.light?.y ?? moment.spot?.y ?? 0.45) * 100) });
 
-/** One quick look that suits this moment, never the same kind as `last`. */
-export function hyperQuickLook(moment: QuickMoment, random: () => number, paint: Paint, last: string, softer: boolean): HyperLook {
+/**
+ * One quick look that suits this moment, never the same kind as `last`. `more` also draws from the looks that came
+ * later: the Quick Changes effect leaves them out, or it would look different in projects that already have it.
+ */
+export function hyperQuickLook(moment: QuickMoment, random: () => number, paint: Paint, last: string, softer: boolean, more = false): HyperLook {
   const chance = (p: number) => random() < p, seed = () => 1 + Math.floor(random() * 9998), center = middleOf(moment);
   const tint: Params = { tintR: paint.tint[0], tintG: paint.tint[1], tintB: paint.tint[2] };
   const person = moment.person, scope: Params = person?.clean && chance(0.4) ? { onlyOn: chance(0.6) ? "background" : "subject" } : {};
@@ -86,6 +89,12 @@ export function hyperQuickLook(moment: QuickMoment, random: () => number, paint:
     ["hyper-light-burst", moment.light ? 1.6 : 0.8, () => ({ amount: 55 + random() * 30, ...center })],
     ["hyper-outline", 1.4, () => ({ amount: 100, keep: chance(0.5) ? 0 : 35, width: 5 + random() * 8, ...tint })],
     ["hyper-tv", 1, () => ({ amount: 100, split: 24 + random() * 40, seed: seed() })],
+    ["look-heat", more ? 2.2 : 0, () => ({ amount: 100, palette: paint.heat, heat: 40 + random() * 35, glow: 40 + random() * 45, detail: 35, grain: 15, seed: seed(), ...scope })],
+    ["look-match", more ? 1.4 : 0, () => ({ amount: 100, look: chance(0.25) ? "print" : paint.look, light: 90, glow: 60 })],
+    ["look-lines", more ? 1.3 : 0, () => ({ amount: 100, where: chance(0.5) ? "all" : "patches", reach: 60, hue: Math.floor(random() * 360), spread: 30 + random() * 40, wash: chance(0.35) ? 80 : 0, space: 80 + random() * 80, seed: seed(), ...scope })],
+    ["look-line", more ? 1.1 : 0, () => ({ amount: 100, shape: chance(0.7) ? "loops" : "scribble", many: 2 + Math.floor(random() * 3), over: 0.15, size: 110 + random() * 50, tintR: paint.tint[0], tintG: paint.tint[1], tintB: paint.tint[2], farR: paint.tint[0], farG: paint.tint[1], farB: paint.tint[2], seed: seed(), ...center })],
+    ["look-bars", more ? 0.9 : 0, () => ({ amount: 100, many: 3, speed: 2.4, turns: true, twoR: paint.tint[0], twoG: paint.tint[1], twoB: paint.tint[2], seed: seed() })],
+    ["look-blocks", more ? 0.8 : 0, () => ({ amount: 100, many: 16, seed: seed() })],
   ];
   const open = all.filter(([type, weight]) => weight > 0 && type !== last && suitsMoment(type, moment) && (!softer || !FLASHY.has(type)));
   let roll = random() * open.reduce((sum, item) => sum + item[1], 0);

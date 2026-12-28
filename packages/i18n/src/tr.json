@@ -8264,5 +8264,10 @@
   "Beat": "Ritim",
   "{count} s": "{count} sn",
   "Some shots become 3D scenes with your pictures, your words and the people in them.": "Bazı çekimler, resimlerinizi, sözlerinizi ve içlerindeki kişileri gösteren 3B sahnelere dönüşür.",
-  "Cutting people out for the 3D scenes…": "3B sahneler için kişiler kesiliyor…"
+  "Cutting people out for the 3D scenes…": "3B sahneler için kişiler kesiliyor…",
+  "Learn a look from": "Görünümü al:",
+  "Picture or video": "Resim veya video",
+  "Learned from {name}": "{name} dosyasından alındı",
+  "No look could be read from this file": "Bu dosyadan görünüm okunamadı",
+  "Choose a picture or video of your project whose look you like.": "Projenizden görünümünü beğendiğiniz bir resim veya video seçin."
 }

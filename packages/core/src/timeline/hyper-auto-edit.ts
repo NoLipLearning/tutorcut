@@ -44,7 +44,7 @@ export interface HyperMoment {
   /** Exposure settings that make a dark, foggy or washed-out moment watchable. `brightness` is what it has with them. */
   readonly lift?: HyperLift;
 }
-export interface HyperLift { readonly exposure: number; readonly offset: number; readonly gamma: number }
+export interface HyperLift { readonly exposure: number; readonly offset: number; readonly gamma: number; /** Share of its color the clip keeps. */ readonly color?: number }
 
 export interface HyperSource {
   readonly mediaId: string;
@@ -341,7 +341,7 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
     const center = middleOf;
 
     const quick = (moment: HyperMoment): HyperLook => {
-      const look = hyperQuickLook(moment, random, paint, lastLook, options.softer);
+      const look = hyperQuickLook(moment, random, paint, lastLook, options.softer, true);
       lastLook = look.type;
       return look;
     };
@@ -352,6 +352,8 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
       const all: (readonly [string, number, () => Params])[] = [
         ["none", (5 - wild) * 0.9, () => ({})],
         ["hyper-one-color", 2.2, () => ({ amount: 90, glow: 60, contrast: 45, ...tint, ...(behind && chance(0.5) ? { onlyOn: "background" } : {}) })],
+        ["look-match", 2.4, () => ({ amount: 100, look: paint.look, light: 60, glow: 45 })],
+        ["look-heat", wild >= 4 ? 0.8 : 0, () => ({ amount: 100, palette: paint.heat, glow: 55, detail: 40, grain: 12, seed: seed(), ...(behind ? { onlyOn: "background" } : {}) })],
         ["hyper-holy-glow", 2.4, () => ({ amount: 85, level: clamp(moment.brightness * 100 + 12, 35, 75), rays: 80, ...center(moment) })],
         ["hyper-melt", behind ? 2 : 0, () => ({ amount: 100, palette: chance(0.5) ? "rainbow" : paint.palette, bands: 1.6 + random(), warp: 90, holes: chance(0.3) ? 55 : 0, seed: seed(), onlyOn: "background" })],
         ["hyper-stretch", behind ? 1.6 : 0, () => ({ amount: 100, color: 100, shape: "rays", edge: 24, bend: (random() - 0.5) * 50, rate: options.softer ? 0 : 6, seed: seed(), ...center(moment), onlyOn: "background" })],
@@ -608,7 +610,8 @@ export function buildHyperTimeline(plan: HyperPlan, sources: readonly HyperSourc
   const looksOf = (piece: HyperPiece, mediaId: string, duration: number): Effect[] => {
     const fitOf = `${mediaId} ${piece.from.toFixed(2)} ${(piece.from + duration * piece.speed).toFixed(2)}`;
     return [
-      ...(piece.lift ? [effect("exposure", { ...piece.lift })] : []),
+      ...(piece.lift ? [effect("exposure", { exposure: piece.lift.exposure, offset: piece.lift.offset, gamma: piece.lift.gamma })] : []),
+      ...((piece.lift?.color ?? 1) < 1 ? [effect("saturation", { value: piece.lift!.color })] : []),
       ...piece.looks.map((look, i) => effect(look.type, { ...look.params, ...(isLightLed(look.type) && i === 0 && !piece.lift ? { clipLight: "" } : {}), ...(isLightLed(look.type) || look.params.onlyOn ? { fitOf } : {}) })),
     ];
   };

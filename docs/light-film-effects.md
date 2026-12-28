@@ -1,6 +1,6 @@
 # Light, film, camera and repair effects
 
-Twenty-four effects in the Effects list, with 61 ready-made versions beside them. They work on video, pictures, titles, shapes and adjustment layers.
+Twenty-five effects in the Effects list, with 67 ready-made versions beside them. They work on video, pictures, titles, shapes and adjustment layers.
 
 | Group | Effect | What it does |
 | --- | --- | --- |
@@ -24,10 +24,19 @@ Twenty-four effects in the Effects list, with 61 ready-made versions beside them
 | Film and TV | Soft Color Blocks | Blurred red, green and blue blocks that jump about, everywhere or along one side |
 | Film and TV | Special Camera | Night vision, heat camera, X-ray, security camera, and the marks of a viewfinder |
 | Stylize | Heat Map | Dark to bright becomes one run of glowing colors: fire, ice, toxic, violet, gold or steel |
+| Stylize | Match a Look | The shot takes on the light, colors, texture and glow of a look: seven ready-made ones, or one learned from a picture or video of your project |
 | Stylize | Drawn Look | Comic, pencil, painting, ink |
 | Stylize | Photo | With a flash the shot becomes a printed photo on a blurred copy of itself |
 | Repair | Clean Up Video | Takes noise out of dark footage and keeps edges |
 | Repair | Smooth Skin | Softens skin, light or dark, and leaves eyes, hair and clothes sharp |
+
+## Match a Look
+
+Choose a look, or pick a picture or video of the project under "Learn a look from". Only numbers are read from it (how
+light is spread, which color sits at each brightness, how fine the drawing is), never the picture itself, so the learned
+look stays in the project after that file is gone. The clip is looked at too: a dark one and a bright one end up with the
+same light, and a noisy one is stretched less. "Light" sets how far that goes. It works best as the first effect of a
+clip. Auto-Edit uses it on calm shots and in bursts.
 
 ## Bendy Limb
 
@@ -48,8 +57,9 @@ see-through, and an arm can't leave the frame of its clip.
 
 ## For developers
 
-Each effect is one record in `packages/core/src/video/look-light.ts`, `look-camera.ts`, `look-drawn.ts`, `look-weather.ts`, `look-limb.ts`, `look-rush.ts` or `look-signal.ts`: its settings, its processor version (`shade`) and its graphics card version (`body`), side by side. `look-effects.ts` lists them, with their groups and ready-made versions, and `hyper-effects.ts` and `hyper-effect-shaders.ts` run them.
+Each effect is one record in `packages/core/src/video/look-light.ts`, `look-camera.ts`, `look-drawn.ts`, `look-weather.ts`, `look-limb.ts`, `look-rush.ts`, `look-signal.ts` or `look-match.ts`: its settings, its processor version (`shade`) and its graphics card version (`body`), side by side. `look-effects.ts` lists them, with their groups and ready-made versions, and `hyper-effects.ts` and `hyper-effect-shaders.ts` run them.
 
+- Match a Look keeps the look as 94 characters in `lookNumbers` and the measure of its own clip in `clipLook`; `readLook` makes both. `clip-light-service.ts` fills in the second.
 - `LOOK_MOVES` names those that move the picture. They run a second time for the see-through part, where `solid` is set, so that a title or a cut-out moves as a whole. Only add light or tint when `solid` is not set.
 - `e2e/hyperjumper.spec.ts` compares both versions, point by point, for every effect and every ready-made version.
 - Smooth Skin finds skin by its color. A wooden table can look like skin; "What counts as skin" narrows it, and an effect mask limits it to a face.
