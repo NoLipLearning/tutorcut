@@ -9,6 +9,7 @@ import { pruneFontsPlugin } from "./vite-plugins/prune-fonts";
 import { desktopPreloadPlugin } from "./vite-plugins/desktop-preload";
 import { desktopUiChunk } from "./vite-plugins/desktop-ui-chunks";
 import { ortRuntimePlugin } from "./vite-plugins/ort-runtime";
+import { personFinderPlugin } from "./vite-plugins/person-finder";
 
 const isDesktop = process.env.OPENREEL_DESKTOP === "1";
 const workerRevision = createHash("sha256")
@@ -44,7 +45,7 @@ export default defineConfig({
     "import.meta.env.OPENREEL_DESKTOP_BUILD": JSON.stringify(isDesktop),
     "import.meta.env.OPENREEL_SW_REVISION": JSON.stringify(workerRevision),
   },
-  plugins: [react(), !isDesktop && startupRecovery(), desktopHtmlPlugin(), stripFfmpegPlugin(isDesktop), pruneFontsPlugin(isDesktop), desktopPreloadPlugin(isDesktop), ortRuntimePlugin()],
+  plugins: [react(), !isDesktop && startupRecovery(), desktopHtmlPlugin(), stripFfmpegPlugin(isDesktop), pruneFontsPlugin(isDesktop), desktopPreloadPlugin(isDesktop), ortRuntimePlugin(), personFinderPlugin()],
   assetsInclude: ["**/*.wasm"],
   resolve: {
     // onnxruntime-web's own switch for "do not bundle the .wasm": every ONNX user fetches the one runtime under ort/ instead.
@@ -132,15 +133,19 @@ export default defineConfig({
           // The import dialog and watch folders share proxy presets. Keep these and
           // their desktop ingest helpers off the welcome screen until import.
           if (isDesktop && id.endsWith("/packages/core/src/media/ingest-presets.ts")) return "ingest-presets";
-          // Desktop: Vite's dynamic-import helper (__vitePreload) is imported by every chunk that has a dynamic import. Left to Rollup
+          // Vite's dynamic-import helper (__vitePreload) is imported by every chunk that has a dynamic import. Left to Rollup
           // it lands in whichever manual chunk happens to contain a module with a dynamic import (it was the agent text tools chunk,
           // then the three.js renderers), and the whole app, the entry first, then statically imports that chunk for the helper.
           // It is tiny and has no dependencies, so it lives with react, which every page loads first anyway.
-          if (isDesktop && id.includes("vite/preload-helper")) return "react";
+          if (id.includes("vite/preload-helper")) return "react";
           // Desktop: the two three.js renderers are lazy (dynamic imports, used only by a 3D layer or text), but
           // experimentalMinChunkSize folded them into the shared engine chunk, which then statically imported
           // the 960 KB three chunk: ~18 ms of compile on every editor open for code a 2D project never runs.
           if (isDesktop && /\/(?:packages\/core\/src\/(?:motion\/motion|video\/overlay)-three-renderer|apps\/web\/src\/components\/editor\/preview\/threejs-layer-renderer)\.ts$/.test(id)) return "three-renderers";
+          // The built-in effects are drawn only by the lazy engines. A chunk of their own keeps them out of the
+          // timeline helpers, which the start screen loads.
+          if (/\/packages\/core\/src\/video\/(?:pro-effects|pro-effects-extra|hyper-effects)\.ts$/.test(id)) return "effects";
+          if (id.endsWith("/packages/core/src/video/effect-pixel-scale.ts")) return "effect-pixels";
           // Keep shared geometry and mask math together. The 2D engines need
           // these helpers without pulling in the three.js renderers.
           if (isDesktop && /\/packages\/core\/src\/(?:graphics\/shape-path|motion\/motion-object-sampling|motion\/motion-render-quality|video\/clip-iris|video\/object-mask\/raster-ops)\.ts$/.test(id)) return "render-geometry";

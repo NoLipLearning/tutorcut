@@ -224,7 +224,10 @@ export type TextAnimationPreset =
   | "elastic"
   | "swing"
   | "zoom-blur"
-  | "cascade";
+  | "cascade"
+  | "type-streak"
+  | "word-swarm"
+  | "blink-card";
 
 export interface TextAnimationParams {
   // Fade parameters
@@ -271,6 +274,13 @@ export interface TextAnimationParams {
 
   // Word-by-word parameters
   readonly wordDelay?: number;
+
+  // Many copies of the same words (type-streak, word-swarm), and cards that flash (blink-card)
+  readonly copies?: number;
+  /** How long one layout or color stays. */
+  readonly stepSeconds?: number;
+  readonly seed?: number;
+  readonly colors?: readonly string[];
 
   // Easing
   readonly easing?: EasingType;

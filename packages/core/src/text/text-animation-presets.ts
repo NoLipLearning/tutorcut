@@ -623,6 +623,10 @@ const ANIMATION_MAP: Record<TextAnimationPreset, AnimationFn> = {
   swing: swingAnimation,
   "zoom-blur": zoomBlurAnimation,
   cascade: cascadeAnimation,
+  // Drawn by text-copies.ts, not letter by letter.
+  "type-streak": () => DEFAULT_STATE,
+  "word-swarm": () => DEFAULT_STATE,
+  "blink-card": () => DEFAULT_STATE,
 };
 
 export function calculateUnitAnimationState(
@@ -878,6 +882,39 @@ export const TEXT_ANIMATION_PRESETS: TextAnimationPresetInfo[] = [
     defaultStagger: 0.035,
     defaultInDuration: 0.85,
     defaultOutDuration: 0.4,
+  },
+  {
+    id: "type-streak",
+    name: "Type Streak",
+    description: "Each word arrives as a smeared pile of copies and snaps sharp",
+    category: "entrance",
+    defaultParams: { slideDistance: 340, copies: 24, seed: 1 },
+    defaultUnit: "word",
+    defaultStagger: 0.15,
+    defaultInDuration: 0.2,
+    defaultOutDuration: 0,
+  },
+  {
+    id: "word-swarm",
+    name: "Word Swarm",
+    description: "The words repeat around the middle in a new layout every few frames",
+    category: "continuous",
+    defaultParams: { copies: 12, stepSeconds: 0.1, seed: 1 },
+    defaultUnit: "line",
+    defaultStagger: 0,
+    defaultInDuration: 0,
+    defaultOutDuration: 0,
+  },
+  {
+    id: "blink-card",
+    name: "Blink Card",
+    description: "The words on a flat color that changes, cut with black",
+    category: "continuous",
+    defaultParams: { stepSeconds: 0.067, seed: 1 },
+    defaultUnit: "line",
+    defaultStagger: 0,
+    defaultInDuration: 0,
+    defaultOutDuration: 0,
   },
   {
     id: "wave",

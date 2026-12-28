@@ -22,6 +22,7 @@ import {
   type VignetteValues,
 } from "./color-grading-engine";
 import { isNeutralColorGrading } from "./color-grading-defaults";
+import { effectScope } from "./effect-scope";
 import { planColorGrading, prepareFusedGrade, type FusedGradeStages } from "./lumetri-pipeline";
 import { HUE_CURVE_LUT_SIZE, packHueCurveLuts } from "./hue-curves";
 import { buildToneCurve, buildToneCurve8, TONE_CURVE_SIZE } from "./tone-curve";
@@ -294,6 +295,8 @@ export function planGpuGradeChain(
     if (!effect.enabled) continue;
     // Echo / Posterize Time pick source frames upstream; there is nothing to draw per pixel.
     if (isTemporalEffectType(effect.type)) continue;
+    // "Only on the subject" needs the person's shape, which video-effects-engine.ts finds.
+    if (effectScope(effect)) return null;
     const pass = proPass(effect, height);
     if (pass === "unsupported") return null;
     if (pass) passes.push(pass);

@@ -10,6 +10,8 @@ export * from "./effect-pixel-scale";
 export * from "./temporal-effects";
 export * from "./repair-effects";
 export * from "./creative-effects";
+export * from "./hyper-effects";
+export { canScopeEffect, effectScope, type EffectScope } from "./effect-scope";
 export * from "./deflicker";
 export * from "./echo-compositor";
 export * from "./hsl-secondary";

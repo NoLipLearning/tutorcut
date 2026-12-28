@@ -3,6 +3,7 @@ import {
   AdjustmentLayerEngine,
   AdjustmentLayerSchedule,
   planAdjustmentLayers,
+  adjustmentEffectsAt,
   trackHasAdjustableContent,
   type AdjustmentLayer,
 } from "./adjustment-layer-engine";
@@ -140,5 +141,14 @@ describe("trackHasAdjustableContent", () => {
     expect(trackHasAdjustableContent("t2", 1, { ...none, motionInstances: motion })).toBe(true);
     expect(trackHasAdjustableContent("t2", 5, { ...none, motionInstances: motion })).toBe(false);
     expect(trackHasAdjustableContent("t2", 1, { ...none, motionInstances: [{ startTime: 0, duration: 2 }] })).toBe(false);
+  });
+});
+
+describe("adjustmentEffectsAt", () => {
+  it("runs moving effects from the layer's own first frame and leaves out switched-off ones", () => {
+    const moving = { id: "a", type: "hyper-flicker", params: { rate: 8 }, enabled: true } as unknown as Effect;
+    const made = layer({ startTime: 2, effects: [moving, { ...effect, enabled: false }] });
+    expect(adjustmentEffectsAt(made, 3.5).map((e) => [e.id, e.params.time])).toEqual([["a", 1.5]]);
+    expect(adjustmentEffectsAt(made, 2)[0].params.time).toBe(0);
   });
 });

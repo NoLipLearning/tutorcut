@@ -25,7 +25,8 @@ import {
   applyEditorEffectToClip,
   setClipLutEnabled,
 } from "../../../services/editor-effect-application";
-import { CREATIVE_PRESET_PREVIEWS, PRO_EFFECT_PREVIEWS, REPAIR_PRESET_PREVIEWS } from "./proEffectPreviews";
+import { CREATIVE_PRESET_PREVIEWS, HYPER_PRESET_PREVIEWS, PRO_EFFECT_PREVIEWS, REPAIR_PRESET_PREVIEWS } from "./proEffectPreviews";
+import { HyperEditCard } from "./HyperEditCard";
 import { BURN_IN_PREVIEWS } from "./burnInPreviews";
 import { useT } from "@openreel/i18n/react";
 import { translateNow } from "@openreel/i18n/translate";
@@ -46,9 +47,10 @@ export type EffectCategory =
   | "Generate"
   | "Time"
   | "Repair"
-  | "Immersive Video";
+  | "Immersive Video" | "Hyperjumper";
 type EffectCategoryFilter =
   | "All"
+  | "Hyperjumper Style"
   | "Adjust"
   | "Blur"
   | "Stylize"
@@ -62,6 +64,7 @@ type EffectCategoryFilter =
   | "Audio";
 const workspaceEffectCategories: EffectCategoryFilter[] = [
   "All",
+  "Hyperjumper Style",
   "Adjust",
   "Blur",
   "Stylize",
@@ -80,6 +83,7 @@ function matchesEffectCategory(
 ) {
   return (
     category === "All" ||
+    (category === "Hyperjumper Style" && effect.category === "Hyperjumper") ||
     (category === "Plugins" && isPluginEffectType(effect.type)) ||
     (category === "Adjust" && ["Basic", "Color"].includes(effect.category)) ||
     (category === "Blur" && effect.category === "Blur") ||
@@ -320,6 +324,7 @@ const ALL_EFFECT_PREVIEWS: EditorEffectPreviewDef[] = [
   ...PRO_EFFECT_PREVIEWS,
   ...REPAIR_PRESET_PREVIEWS,
   ...CREATIVE_PRESET_PREVIEWS,
+  ...HYPER_PRESET_PREVIEWS,
   ...BURN_IN_PREVIEWS,
   {
     id: "cinematic-punch",
@@ -532,6 +537,7 @@ export const EDITOR_EFFECT_CATEGORIES: EffectCategory[] = [
   "Time",
   "Repair",
   "Immersive Video",
+  "Hyperjumper",
 ];
 
 interface TransitionDef {
@@ -557,10 +563,11 @@ function matchesPresetParams(actual: unknown, expected: unknown): boolean {
   return Object.is(actual, expected);
 }
 
-type TransitionCategory = "Dissolve" | "Wipe" | "Slide" | "Zoom" | "Glitch";
+type TransitionCategory = "Hyperjumper Style" | "Dissolve" | "Wipe" | "Slide" | "Zoom" | "Glitch";
 type TransitionCategoryFilter = "All" | "Presets" | TransitionCategory;
 
 const TRANSITION_CATEGORIES: TransitionCategory[] = [
+  "Hyperjumper Style",
   "Dissolve",
   "Wipe",
   "Slide",
@@ -569,6 +576,7 @@ const TRANSITION_CATEGORIES: TransitionCategory[] = [
 ];
 
 const transitionCategory = (type: TransitionType): TransitionCategory => {
+  if (type === "stripWhip" || type === "lightBurst") return "Hyperjumper Style";
   if (
     type === "crossfade" ||
     type === "dipToBlack" ||
@@ -694,6 +702,37 @@ const TRANSITIONS: TransitionDef[] = [
     type: "blur",
     label: "Blur",
     description: "Blur out and into the next clip",
+  },
+  ...(
+    [
+      { id: "strip-whip", label: "Whip Strip", direction: "left" },
+      { id: "strip-whip-right", label: "Whip Strip Right", direction: "right" },
+      { id: "strip-whip-up", label: "Whip Strip Up", direction: "up" },
+      { id: "strip-whip-down", label: "Whip Strip Down", direction: "down" },
+    ] as const
+  ).map<TransitionDef>(({ id, label, direction }) => ({
+    id,
+    type: "stripWhip",
+    label,
+    description: "Both shots fly past as one smeared strip, with a small overshoot",
+    params: { direction },
+    duration: 0.27,
+  })),
+  {
+    id: "light-burst",
+    type: "lightBurst",
+    label: "Light Burst",
+    description: "Light grows until the screen is white, then opens on the next shot",
+    params: { hold: 0.2 },
+    duration: 0.45,
+  },
+  {
+    id: "long-white",
+    type: "lightBurst",
+    label: "Long White",
+    description: "Light Burst with a long white hold, for the biggest moment",
+    params: { hold: 0.55 },
+    duration: 0.7,
   },
   {
     type: "whipPan",
@@ -1306,6 +1345,7 @@ export const EffectsPanel: React.FC = () => {
       </div>
       <ScrollArea className="flex-1 min-h-0">
         <div className="workspace-effects-content">
+          {categoryFilter === "Hyperjumper Style" && !query.trim() && <HyperEditCard />}
           {categoryFilter === "Plugins" && !query.trim() && (
             <div className="workspace-recipes-note">
               <strong>{t("Effect plugins")}</strong>

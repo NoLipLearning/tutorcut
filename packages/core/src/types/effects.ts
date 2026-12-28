@@ -626,6 +626,8 @@ export const TRANSITION_TYPES = [
   "randomWipe",
   "flipOver",
   "morphCut",
+  "stripWhip",
+  "lightBurst",
 ] as const;
 export type TransitionType = (typeof TRANSITION_TYPES)[number];
 
@@ -758,6 +760,18 @@ export interface TransitionParams {
   blur: {
     duration: number;
     intensity: number;
+  };
+  stripWhip: {
+    duration: number;
+    direction: "left" | "right" | "up" | "down";
+    blur: number;
+    overshoot: number;
+  };
+  lightBurst: {
+    duration: number;
+    center: { x: number; y: number };
+    hold: number;
+    stretch: number;
   };
   whipPan: {
     duration: number;

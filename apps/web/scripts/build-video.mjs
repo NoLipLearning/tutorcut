@@ -1,0 +1,185 @@
+#!/usr/bin/env node
+/**
+ * Builds a video in the real app from a JSON file, without clicking, and exports it through the app's own Export button.
+ *
+ *   node scripts/build-video.mjs video.json out.mp4 [--frames dir]   # starts its own app server when needed
+ *
+ * Environment: TUTORCUT_URL (an app already running with VITE_OPENREEL_E2E=1), TUTORCUT_CHROME (browser to use).
+ * The file format is in docs/build-video.md.
+ */
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "@playwright/test";
+
+const [specPath, outPath, ...flags] = process.argv.slice(2);
+if (!specPath || !outPath) { console.error("Usage: node scripts/build-video.mjs video.json out.mp4 [--frames dir]"); process.exit(2); }
+const framesDir = flags[0] === "--frames" ? flags[1] : null;
+const spec = JSON.parse(readFileSync(specPath, "utf8"));
+const fps = spec.fps ?? 30, width = spec.width ?? 1920, height = spec.height ?? 1080;
+const folder = dirname(resolve(specPath));
+const files = Object.fromEntries(Object.entries(spec.media ?? {}).map(([name, path]) => [name, isAbsolute(path) ? path : join(folder, path)]));
+for (const [name, path] of Object.entries(files)) if (!existsSync(path)) { console.error(`media "${name}" not found: ${path}`); process.exit(2); }
+// A clip with several media steps through them: one clip each, "every" frames long.
+spec.clips = (spec.clips ?? []).flatMap(({ media, every, transition, ...clip }) => {
+  if (!Array.isArray(media)) return [{ media, ...clip, ...(transition ? { transition } : {}) }];
+  const step = every ?? (spec.unit === "seconds" ? 2 / fps : 2), count = Math.ceil(clip.for / step - 1e-6);
+  return Array.from({ length: count }, (_, i) => ({ ...clip, media: media[i % media.length], at: clip.at + i * step, for: Math.min(step, clip.for - i * step), ...(i === 0 && transition ? { transition } : {}) }));
+});
+const names = Object.values(files).map((path) => basename(path));
+if (new Set(names).size !== names.length) { console.error("two media files share a file name; rename one"); process.exit(2); }
+
+let server = null, url = process.env.TUTORCUT_URL;
+if (!url) {
+  const port = 5590, web = join(dirname(fileURLToPath(import.meta.url)), "..");
+  url = `http://localhost:${port}/`;
+  server = spawn(process.execPath, [join(web, "node_modules/vite/bin/vite.js"), "--port", String(port), "--strictPort"], { cwd: web, env: { ...process.env, VITE_OPENREEL_E2E: "1" }, stdio: "ignore" });
+  for (let i = 0; ; i++) {
+    if (await fetch(url).then((r) => r.ok, () => false)) break;
+    if (server.exitCode !== null || i > 240) { console.error(`the app did not start on ${url}`); server.kill(); process.exit(1); }
+    await new Promise((done) => setTimeout(done, 500));
+  }
+}
+
+const sandboxed = existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined;
+const executablePath = process.env.TUTORCUT_CHROME ?? sandboxed;
+const browser = await chromium.launch({
+  ...(executablePath ? { executablePath } : { channel: "chrome" }),
+  args: process.platform === "linux"
+    ? ["--no-sandbox", "--enable-unsafe-webgpu", "--use-angle=swiftshader", "--enable-features=Vulkan", "--use-vulkan=swiftshader", "--enable-unsafe-swiftshader", "--disable-accelerated-2d-canvas"]
+    : ["--enable-unsafe-webgpu"],
+});
+let failed = false;
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 860 } });
+  page.on("pageerror", (error) => console.warn("page error:", error.message.slice(0, 300)));
+  await page.addInitScript(() => {
+    localStorage.setItem("openreel-onboarding-complete", "true");
+    localStorage.setItem("openreel-mograph-tour-complete", "true");
+    localStorage.setItem("tutorcut-screen", "simple");
+  });
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /Horizontal/ }).click({ timeout: 90_000 });
+  await page.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 90_000 });
+  await page.evaluate((settings) => window.__openreelE2E.project.getState().updateSettings(settings), { width, height, frameRate: fps });
+  if (names.length) {
+    await page.locator('[data-tour="assets"] input[type="file"]').setInputFiles(Object.values(files));
+    await page.waitForFunction((count) => window.__openreelE2E.project.getState().project.mediaLibrary.items.filter((i) => i.metadata && !i.isPending).length === count, names.length, { timeout: 300_000 });
+  }
+
+  const made = await page.evaluate(async ({ spec, fps, fileNames }) => {
+    const state = () => window.__openreelE2E.project.getState();
+    const seconds = (value) => (spec.unit === "seconds" ? value : value / fps);
+    const problems = [];
+    const check = (what, result) => { if (!result || result.success === false) problems.push(`${what}: ${result?.error?.message ?? "refused"}`); return result; };
+    const tracks = {};
+    const trackFor = async (name, type) => {
+      if (tracks[name]) return tracks[name];
+      const trackId = crypto.randomUUID();
+      check(`track ${name}`, await state().addTrack(type, undefined, { name, trackId }));
+      return (tracks[name] = trackId);
+    };
+    // The first track named is the bottom one, so tracks are made from the top down.
+    const pictures = [...new Set((spec.clips ?? []).map((c) => c.track ?? "main"))];
+    const texts = [...new Set((spec.texts ?? []).map((t) => t.track ?? "words"))];
+    const overs = [...new Set((spec.over ?? []).map((o) => o.track ?? "over everything"))];
+    const topFirst = [...(spec.tracks ?? [...pictures, ...texts])];
+    for (const name of overs) if (!topFirst.includes(name)) topFirst.push(name);
+    topFirst.reverse();
+    for (const name of topFirst) await trackFor(name, texts.includes(name) ? "text" : "video");
+
+    const effectsFor = async (id, effects = [], label) => {
+      const ids = [];
+      for (const { type, ...params } of effects) {
+        const effect = await state().addVideoEffect(id, type, params);
+        if (!effect) problems.push(`${label}: effect ${type} refused`);
+        ids.push(effect?.id);
+      }
+      return ids;
+    };
+    // "effects[0].amount" is the amount of the clip's first effect.
+    const keysFor = (keys = [], effectIds = []) => keys.map(({ at, property, value, easing = "linear" }) => ({
+      id: crypto.randomUUID(), time: seconds(at), value, easing,
+      property: property.replace(/^effects\[(\d+)\]\./, (_, n) => `fx:${effectIds[n]}:`),
+    }));
+    const last = {};
+    for (const [index, clip] of (spec.clips ?? []).entries()) {
+      const label = `clip ${index + 1} (${clip.media})`, item = state().project.mediaLibrary.items.find((i) => i.name === fileNames[clip.media]);
+      if (!item) { problems.push(`${label}: no such media`); continue; }
+      const track = clip.track ?? "main", clipId = crypto.randomUUID(), start = seconds(clip.at), duration = seconds(clip.for), inPoint = seconds(clip.from ?? 0);
+      const result = check(label, await state().executeAction({ id: crypto.randomUUID(), timestamp: Date.now(), type: "clip/add", params: { trackId: tracks[track], mediaId: item.id, startTime: start, duration, inPoint, outPoint: inPoint + duration, clipId } }));
+      if (result.success === false) continue;
+      if (clip.transform) check(`${label} transform`, await state().updateClipTransform(clipId, clip.transform));
+      if (clip.blend) check(`${label} blend`, await state().updateClipBlendMode(clipId, clip.blend));
+      const effectIds = await effectsFor(clipId, clip.effects, label);
+      if (clip.keys && !state().updateClipKeyframes(clipId, keysFor(clip.keys, effectIds))) problems.push(`${label}: keys refused`);
+      if (clip.transition) {
+        const { type, for: length, ...params } = clip.transition;
+        if (!last[track] || !(await state().addClipTransition({ id: crypto.randomUUID(), clipAId: last[track], clipBId: clipId, type, duration: seconds(length), params }))) problems.push(`${label}: transition ${type} refused`);
+      }
+      last[track] = clipId;
+    }
+    for (const [index, text] of (spec.texts ?? []).entries()) {
+      const label = `text ${index + 1} (${text.text})`, clip = state().createTextClip(tracks[text.track ?? "words"], seconds(text.at), text.text, seconds(text.for), text.style);
+      if (!clip) { problems.push(`${label}: refused`); continue; }
+      if (text.transform) state().updateTextTransform(clip.id, text.transform);
+      if (text.animation) {
+        const { preset, in: inDuration = 0, out: outDuration = 0, unit, stagger, ...params } = text.animation;
+        if (!state().updateTextAnimation(clip.id, { preset, params, inDuration: seconds(inDuration), outDuration: seconds(outDuration), ...(unit ? { unit } : {}), ...(stagger !== undefined ? { stagger: seconds(stagger) } : {}) })) problems.push(`${label}: animation refused`);
+      }
+      const effectIds = await effectsFor(clip.id, text.effects, label);
+      if (text.keys) state().updateTextClipKeyframes(clip.id, keysFor(text.keys, effectIds));
+    }
+    // Effects on everything below: adjustment layers.
+    if (spec.over?.length) {
+      const layers = spec.over.map((over) => ({
+        id: crypto.randomUUID(), trackId: tracks[over.track ?? "over everything"], name: "Over everything", startTime: seconds(over.at), duration: seconds(over.for),
+        effects: (over.effects ?? []).map(({ type, ...params }) => ({ id: crypto.randomUUID(), type, enabled: true, params: { ...window.__openreelE2E.core.proEffects.PRO_EFFECT_DEFAULTS[type], ...params } })),
+        opacity: over.opacity ?? 1, blendMode: over.blend ?? "normal", enabled: true, affectedTracks: "all",
+        transform: { position: { x: 0, y: 0 }, scale: { x: 1, y: 1 }, rotation: 0, anchor: { x: 0.5, y: 0.5 }, opacity: 1 },
+      }));
+      check("over", await state().executeAction({ id: crypto.randomUUID(), timestamp: Date.now(), type: "adjustment/setAll", params: { layers } }));
+    }
+    for (const [index, sound] of (spec.sounds ?? []).entries()) {
+      const item = state().project.mediaLibrary.items.find((i) => i.name === fileNames[sound.media]);
+      if (!item) { problems.push(`sound ${index + 1}: no such media`); continue; }
+      const trackId = await trackFor(sound.track ?? "sound", "audio"), duration = seconds(sound.for), inPoint = seconds(sound.from ?? 0);
+      check(`sound ${index + 1}`, await state().executeAction({ id: crypto.randomUUID(), timestamp: Date.now(), type: "clip/add", params: { trackId, mediaId: item.id, startTime: seconds(sound.at), duration, inPoint, outPoint: inPoint + duration, volume: sound.volume ?? 1, clipId: crypto.randomUUID() } }));
+    }
+    return { problems, duration: state().project.timeline.duration };
+  }, { spec, fps, fileNames: Object.fromEntries(Object.entries(files).map(([name, path]) => [name, basename(path)])) });
+  for (const problem of made.problems) console.error("NOT DONE:", problem);
+  if (made.problems.length) failed = true;
+  console.log(`built ${spec.clips?.length ?? 0} clips, ${spec.texts?.length ?? 0} texts, ${made.duration.toFixed(2)} s`);
+
+  if (framesDir) {
+    mkdirSync(framesDir, { recursive: true });
+    for (const frame of spec.frames ?? []) {
+      await page.evaluate((time) => window.__openreelE2E.timeline.getState().seekTo(time), (frame + 0.01) / fps);
+      await page.waitForTimeout(900);
+      await page.getByText("Updating preview").first().waitFor({ state: "hidden", timeout: 60_000 }).catch(() => undefined);
+      await page.locator('canvas[aria-label^="Program frame"]').screenshot({ path: join(framesDir, `${String(frame).padStart(5, "0")}.png`) });
+    }
+  }
+  await page.evaluate(() => window.__openreelE2E.timeline.getState().seekTo(0));
+  await page.getByRole("button", { name: "Export", exact: true }).first().click();
+  await page.waitForTimeout(1500);
+  const download = page.waitForEvent("download", { timeout: 3_600_000 });
+  download.catch(() => undefined);
+  await page.getByRole("button", { name: "Export Video" }).last().click();
+  const file = await Promise.race([
+    download,
+    page.locator('[role="alert"]').filter({ hasText: /export/i }).first().waitFor({ timeout: 3_600_000 }).then(async () => { throw new Error(`export failed: ${await page.locator('[role="alert"]').first().innerText()}`); }),
+  ]);
+  await file.saveAs(resolve(outPath));
+  if (spec.keepProject) writeFileSync(`${resolve(outPath)}.project.json`, JSON.stringify(await page.evaluate(() => window.__openreelE2E.project.getState().project), null, 1));
+  console.log(`exported ${resolve(outPath)}`);
+} catch (error) {
+  failed = true;
+  console.error(error.message ?? error);
+} finally {
+  await browser.close();
+  server?.kill();
+}
+process.exit(failed ? 1 : 0);

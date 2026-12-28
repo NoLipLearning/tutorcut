@@ -11,6 +11,7 @@ import {
   ArrowUp,
   ChevronDown,
   RotateCcw,
+  Shuffle,
   Eye,
   EyeOff,
   GripVertical,
@@ -46,6 +47,8 @@ import {
   pluginIdFromEffectType,
   resolvePluginParam,
   PRO_EFFECT_SPECS,
+  canScopeEffect,
+  effectScope,
   PRO_EFFECT_TYPES,
   resolveProEffectParams,
   type ProEffectType,
@@ -525,6 +528,38 @@ const PluginEffectControls: React.FC<{
 /**
  * Effect Item Component - displays a single effect with controls
  */
+/** Where the effect shows, and a new random version for effects that have one. */
+const EffectScopeControls: React.FC<{
+  effect: VideoEffect;
+  disabled: boolean;
+  onChange: (params: Record<string, unknown>) => void;
+}> = ({ effect, disabled, onChange }) => {
+  const t = useT();
+  const seeded = isProEffectType(effect.type) && PRO_EFFECT_SPECS[effect.type].params.some((param) => param.key === "seed");
+  return (
+    <>
+      {seeded && (
+        <Button variant="outline" size="sm" type="button" disabled={disabled} className="h-7 w-full text-[11px]" onClick={() => onChange({ seed: Math.floor(Math.random() * 10_000) })}>
+          <Shuffle size={12} aria-hidden /> {t("Shuffle")}
+        </Button>
+      )}
+      {canScopeEffect(effect.type) && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-fg-2 font-normal text-[10px]">{t("Apply to")}</span>
+          <Select value={effectScope(effect) ?? "all"} disabled={disabled} onValueChange={(value) => onChange({ onlyOn: value })}>
+            <SelectTrigger aria-label={t("Apply to")} className="h-6 max-w-[150px] text-[10px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("Everything")}</SelectItem>
+              <SelectItem value="subject">{t("Person only")}</SelectItem>
+              <SelectItem value="background">{t("Background only")}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    </>
+  );
+};
+
 const EffectItem: React.FC<{
   clipId: string;
   effect: VideoEffect;
@@ -1052,7 +1087,7 @@ const EffectItem: React.FC<{
           </Button>
         </div>
         <div inert={!isExpanded} aria-hidden={!isExpanded}>
-          <CollapsibleContent><div className="space-y-3 p-3">{renderParams()}<EffectAnimationControls clipId={clipId} effect={effect} disabled={editingDisabled} /></div></CollapsibleContent>
+          <CollapsibleContent><div className="space-y-3 p-3">{renderParams()}<EffectScopeControls effect={effect} disabled={editingDisabled} onChange={(params) => onUpdate(effect.id, params)} /><EffectAnimationControls clipId={clipId} effect={effect} disabled={editingDisabled} /></div></CollapsibleContent>
         </div>
       </Card>
       </Collapsible>

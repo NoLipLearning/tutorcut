@@ -8,6 +8,7 @@
 import { MASK_RASTER_MAX_WIDTH } from "./transition-extra-render";
 import { additiveWeights } from "./transition-extra-render";
 import { getDefaultTransitionParams } from "./transition-default-params";
+import { lightBurstAt, stripWhipAt } from "./hyper-transitions";
 import { isMaskTransition, rasterizeMaskTransition } from "./transition-masks";
 import type { DrawPlan } from "./transition-plans";
 import type { GpuPixelShader } from "./transition-gpu-shaders";
@@ -125,6 +126,15 @@ export function buildGpuTransitionSpec(
       const intensity = (params.intensity as number) ?? 1;
       const maxBlur = Math.max(w, h) * 0.04 * clamp(intensity, 0, 2);
       return pixel("blur", [Math.sin(p * Math.PI) * maxBlur]);
+    }
+    case "stripWhip": {
+      const { x, y, blur } = stripWhipAt(params, p);
+      return pixel("stripWhip", [x * w, y * h, blur * Math.abs(x) * w, blur * Math.abs(y) * h, x === 0 ? 1 : 0]);
+    }
+    case "lightBurst": {
+      const { amount, incoming } = lightBurstAt(params, p);
+      const center = (params.center as { x: number; y: number }) || { x: 0.5, y: 0.45 };
+      return pixel("lightBurst", [w * center.x, h * center.y, amount, clamp(num(params.stretch, 0.7), 0, 1)], incoming ? 1 : 0);
     }
     case "whipPan": {
       const direction = str("direction", "left");

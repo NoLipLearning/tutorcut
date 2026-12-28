@@ -205,6 +205,53 @@ fn shade(pos: vec2f) -> vec4f {
   return over(blurTap(texB, u.fitB, pos, u.a.x) * p, blurTap(texA, u.fitA, pos, u.a.x) * (1.0 - p));
 }`,
 
+  // Both shots as one strip. a.xy how far the strip has moved (px), a.zw smear length (px), b.x 1 when it moves up or down.
+  // Past the end of the strip (the overshoot) the incoming shot is mirrored.
+  stripWhip: /* wgsl */ `
+fn strip(pos: vec2f) -> vec4f {
+  let v = u.b.x > 0.5;
+  let span = select(u.size.x, u.size.y, v);
+  let side = sign(select(u.a.x, u.a.y, v));
+  var s = select(pos.x, pos.y, v);
+  let along = select(s, span - s, side > 0.0);
+  if (along < span) {
+    // The smear can reach back past the start of the strip: the outgoing shot is mirrored there.
+    let m = select(abs(along), span - abs(along), side > 0.0);
+    return sa(select(vec2f(m, pos.y), vec2f(pos.x, m), v));
+  }
+  var k = along - span;
+  if (k > span) { k = 2.0 * span - k; }
+  s = select(k, span - k, side > 0.0);
+  return sb(select(vec2f(s, pos.y), vec2f(pos.x, s), v));
+}
+fn shade(pos: vec2f) -> vec4f {
+  var acc = vec4f(0.0);
+  for (var i = 0; i < 32; i = i + 1) {
+    acc = acc + strip(pos - u.a.xy + u.a.zw * ((f32(i) + 0.5) / 32.0 - 0.5));
+  }
+  return acc / 32.0;
+}`,
+
+  // The hyper-light-burst effect (hyper-effects.ts) on the outgoing shot, then backwards on the incoming one (flag 1).
+  // a.xy centre px, a.z amount, a.w stretch
+  lightBurst: /* wgsl */ `
+fn shot(pos: vec2f) -> vec4f { return select(sa(pos), sb(pos), u.flag > 0.5); }
+fn shade(pos: vec2f) -> vec4f {
+  let own = shot(pos);
+  let a = u.a.z;
+  if (a <= 0.0) { return own; }
+  let d = pos - u.a.xy;
+  let far = length(d) / u.size.y;
+  var sum = vec3f(0.0);
+  for (var i = 0; i < 24; i = i + 1) {
+    sum = sum + max(shot(u.a.xy + d * (1.0 - u.a.w * a * 0.92 * (f32(i) + 0.5) / 24.0)).rgb, own.rgb * 0.4) / 24.0;
+  }
+  let light = clamp(a * a * a * a * 1.7 - far * (1.6 - 1.6 * a), 0.0, 1.0);
+  let q = clamp(a / 0.25, 0.0, 1.0);
+  let rgb = clamp(mix(own.rgb, sum * (1.0 + a * 1.1), q * q * (3.0 - 2.0 * q)) + vec3f(light), vec3f(0.0), vec3f(1.0));
+  return vec4f(rgb, max(own.a, clamp(light, 0.0, 1.0)));
+}`,
+
   // a.xy outgoing offset, a.zw incoming offset, b.x sigma
   whipPan: /* wgsl */ `
 fn shade(pos: vec2f) -> vec4f {

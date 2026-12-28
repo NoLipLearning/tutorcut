@@ -1,3 +1,4 @@
+import { PRO_EFFECT_TYPES } from "../video/pro-effects";
 import { describe, it, expect } from "vitest";
 import { CAPABILITY_MANIFEST } from "./manifest";
 import type { NumericRange } from "./manifest";
@@ -101,8 +102,8 @@ describe("CAPABILITY_MANIFEST superseded legacy effects", () => {
 });
 
 describe("CAPABILITY_MANIFEST premiere parity", () => {
-  it("lists all sixty-one pro effects with valid numeric ranges and neutral values", () => {
-    expect(CAPABILITY_MANIFEST.proEffects).toHaveLength(61);
+  it("lists every pro effect with valid numeric ranges and neutral values", () => {
+    expect(CAPABILITY_MANIFEST.proEffects).toHaveLength(PRO_EFFECT_TYPES.length);
     for (const effect of CAPABILITY_MANIFEST.proEffects) {
       expect(effect.params.length).toBeGreaterThan(0);
       for (const param of effect.params) {

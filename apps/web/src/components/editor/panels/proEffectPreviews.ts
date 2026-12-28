@@ -1,11 +1,11 @@
 import type { CSSProperties } from "react";
-import { CREATIVE_PRESETS, PRO_EFFECT_SPECS, PRO_EFFECT_TYPES, type ProEffectType } from "@openreel/core";
+import { CREATIVE_PRESETS, HYPER_PRESETS, isHyperEffectType, type HyperEffectType, PRO_EFFECT_SPECS, PRO_EFFECT_TYPES, type ProEffectType } from "@openreel/core";
 import type { EditorEffectPreviewDef } from "./EffectsTransitionsPanel";
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** CSS approximations animated over progress p in [0, 1]; the real pixels come from the core shaders. */
-const PREVIEW_STYLES: Record<ProEffectType, (p: number) => CSSProperties> = {
+const PREVIEW_STYLES: Record<Exclude<ProEffectType, HyperEffectType>, (p: number) => CSSProperties> = {
   mosaic: (p) => ({
     filter: `contrast(${lerp(1, 1.15, p)}) saturate(${lerp(1, 1.2, p)})`,
     imageRendering: "pixelated",
@@ -163,6 +163,11 @@ const LABEL_OVERRIDES: Partial<Record<ProEffectType, string>> = {
 };
 
 /** Keep the search terms of the hidden legacy twins (Fisheye) matching. */
+/** Only seen where no picture can be drawn. */
+const styleOf = (type: ProEffectType) => (isHyperEffectType(type)
+  ? (p: number): CSSProperties => ({ filter: `contrast(${lerp(1, 1.8, p)}) saturate(${lerp(1, 2, p)}) hue-rotate(${lerp(0, 160, p)}deg)` })
+  : PREVIEW_STYLES[type]);
+
 const DESCRIPTION_OVERRIDES: Partial<Record<ProEffectType, string>> = {
   "lens-distortion": "Barrel, pincushion or fisheye warp with zoom compensation",
 };
@@ -176,7 +181,7 @@ export const PRO_EFFECT_PREVIEWS: EditorEffectPreviewDef[] = PRO_EFFECT_TYPES.ma
       label: LABEL_OVERRIDES[type] ?? spec.label,
       description: DESCRIPTION_OVERRIDES[type] ?? spec.description,
       category: spec.category,
-      previewStyle: PREVIEW_STYLES[type],
+      previewStyle: styleOf(type),
     };
   },
 );
@@ -210,7 +215,7 @@ export const REPAIR_PRESET_PREVIEWS: EditorEffectPreviewDef[] = REPAIR_PRESETS.m
   description: preset.description,
   category: PRO_EFFECT_SPECS[preset.type].category,
   params: preset.params,
-  previewStyle: PREVIEW_STYLES[preset.type],
+  previewStyle: styleOf(preset.type),
 }));
 
 /** Presets of the Lumetri Creative and Lens Correction effects: ordinary effects browser entries, one click each. */
@@ -221,5 +226,15 @@ export const CREATIVE_PRESET_PREVIEWS: EditorEffectPreviewDef[] = CREATIVE_PRESE
   description: preset.description,
   category: PRO_EFFECT_SPECS[preset.type].category,
   params: preset.params,
-  previewStyle: PREVIEW_STYLES[preset.type],
+  previewStyle: styleOf(preset.type),
+}));
+
+export const HYPER_PRESET_PREVIEWS: EditorEffectPreviewDef[] = HYPER_PRESETS.map((preset) => ({
+  id: preset.id,
+  type: preset.type,
+  label: preset.label,
+  description: preset.description,
+  category: PRO_EFFECT_SPECS[preset.type].category,
+  params: preset.params,
+  previewStyle: styleOf(preset.type),
 }));

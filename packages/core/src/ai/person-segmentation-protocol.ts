@@ -1,5 +1,7 @@
 export interface SegmentationWorkerInitRequest {
   type: "init";
+  /** Where the app's own files are; a worker started from a bundle cannot tell. */
+  appUrl: string;
 }
 
 export interface SegmentationWorkerFrameRequest {
