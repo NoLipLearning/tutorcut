@@ -124,11 +124,11 @@ export async function attachToShape(page: Page, mode: "Follow motion" | "Pin to 
 /** Seek the playhead to a clip-local frame. */
 export const seekFrame = (page: Page, frame: number) => seek(page, (frame + 0.01) / FPS);
 
-export async function exportTo(page: Page, outPath: string): Promise<void> {
+export async function exportTo(page: Page, outPath: string, timeout = 300_000): Promise<void> {
   await seek(page, 0);
   await page.getByRole("button", { name: "Export", exact: true }).first().click();
   await settle(page, 1500);
-  const download = page.waitForEvent("download", { timeout: 300_000 });
+  const download = page.waitForEvent("download", { timeout });
   await page.getByRole("button", { name: "Export Video" }).last().click();
   await (await download).saveAs(outPath);
 }

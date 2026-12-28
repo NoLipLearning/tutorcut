@@ -41,6 +41,23 @@ interface Lane {
 /** Stabilization crops the frame edges to leave room to steady it: the card shows that crop. */
 const STABILIZE_CROP = 1.08;
 
+/** Several of these effects start from the untouched picture, so a card at rest shows a moment well into them. */
+const labCardTime = (progress: number): number => (progress > 0 ? progress * 3.2 : 1.7);
+
+/** Cards do not load the person finder: a head and shoulders in the middle show what an effect does with one. */
+async function cardPerson({ width, height }: ImageBitmap): Promise<ImageData | null> {
+  const ctx = new OffscreenCanvas(width, height).getContext("2d");
+  if (!ctx) return null;
+  const s = Math.min(width, height), x = width / 2;
+  ctx.beginPath();
+  ctx.ellipse(x, height * 0.3, s * 0.16, s * 0.23, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x, height, s * 0.36, s * 0.55, 0, 0, Math.PI * 2);
+  ctx.fill();
+  return ctx.getImageData(0, 0, width, height);
+}
+
 function drawScaled(frame: ImageBitmap, scale: number, mirror = false): Promise<ImageBitmap> {
   const canvas = new OffscreenCanvas(frame.width, frame.height);
   const ctx = canvas.getContext("2d");
@@ -194,6 +211,14 @@ export class EngineEffectRenderer implements EffectRenderer {
           input.trail.map((entry) => ({ image: entry.frame, weight: entry.weight })),
           input.temporal.echo,
         );
+      }
+
+      if (modules.isLabEffectType(def.type)) {
+        const params = { ...modules.withEffectDefaults(def.type, def.params), time: labCardTime(input.progress), copies: 6, moments: 6 };
+        // Sizes in the settings are for a video 1080 high; a card is far smaller.
+        const effects = modules.scaleEffectPixels([{ id: `card-${def.id ?? def.type}`, type: def.type, enabled: true, params } as Effect], Math.min(frame.width, frame.height) / 1080);
+        const { image } = await lane.effects.applyEffects(frame, effects, { labMoments: input.trail?.map((entry) => entry.frame), person: cardPerson });
+        return image;
       }
 
       const params = previewParams(def, { ...(modules.withEffectDefaults(def.type, def.params) ?? {}) });

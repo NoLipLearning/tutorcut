@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { FIXTURE_DIR, FIXTURE_PATH } from "./global-setup";
 import { expect, type Page } from "@playwright/test";
 import {
@@ -20,8 +21,8 @@ import {
 /** Stabilize opens the inspector's analysis flow instead of adding a pixel effect. */
 export const NON_PIXEL = new Set(["Stabilize"]);
 export const CARD_SUFFIX = ". Drag onto a clip to apply, or double-click to apply to selected clip.";
-/** testsrc2 (detailed, saturated), then smptebars (grey / low-saturation bars). */
-export const FRAMES = [0.5, 5];
+/** testsrc2 (detailed, saturated), then smptebars (grey / low-saturation bars), then a person, for the effects that only touch people. */
+export const FRAMES = [0.5, 5, 7.5];
 /** Wave 7 effects batch: each is an Effects-browser card and must pass every sweep.
  */
 export const W7_LABELS = [
@@ -141,7 +142,13 @@ export async function sweepOne(page: Page, clipId: string, label: string): Promi
     await waitForPresentedPlayhead(page);
     const applied = clipsOf(after, "Main")[0].effects;
     await snapStable(page, "after");
-    const changed = await diffSnaps(page, "before", "after");
+    let changed = await diffSnaps(page, "before", "after");
+    // An effect that reads many moments of the clip can show its first picture well after the monitor said it was done.
+    for (const until = Date.now() + 20_000; changed.changed === 0 && Date.now() < until; ) {
+      await settle(page, 1000);
+      await snapStable(page, "after");
+      changed = await diffSnaps(page, "before", "after");
+    }
     const small = await smallOf(page, "after");
     for (let i = 0; i <= extraSteps; i++) await undo(page);
     await settle(page, 600);
@@ -177,12 +184,14 @@ export async function sweepOne(page: Page, clipId: string, label: string): Promi
 
 export function effectSweepFixture(): string {
   // Temporal repair cards need real flicker. Alternate exposure around the second sample;
-  // the original static bars correctly need no correction.
-  const fixture = join(FIXTURE_DIR, "effect-sweep.mp4");
+  // the original static bars correctly need no correction. A person speaks for the last three seconds.
+  const fixture = join(FIXTURE_DIR, "effect-sweep-person.mp4");
   if (!existsSync(fixture)) {
-    const temporary = join(FIXTURE_DIR, `effect-sweep-${process.pid}.mp4`);
+    const temporary = join(FIXTURE_DIR, `effect-sweep-person-${process.pid}.mp4`);
     execFileSync("ffmpeg", [
-      "-y", "-i", FIXTURE_PATH, "-vf", "eq=brightness='if(mod(n,2),0.04,-0.04)':eval=frame:enable='between(t,4.4,5.6)'",
+      "-y", "-i", FIXTURE_PATH, "-i", fileURLToPath(new URL("./fixtures/real-interview.mp4", import.meta.url)), "-filter_complex",
+      "[0:v]eq=brightness='if(mod(n,2),0.04,-0.04)':eval=frame:enable='between(t,4.4,5.6)',setsar=1[a];[1:v]setsar=1,format=yuv420p[b];[a][b]concat=n=2:v=1:a=0[v]",
+      "-map", "[v]", "-map", "0:a",
       "-c:v", "libx264", "-crf", "12", "-g", "15", "-pix_fmt", "yuv420p",
       "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv",
       "-c:a", "copy", temporary,
