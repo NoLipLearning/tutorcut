@@ -8244,5 +8244,11 @@
   "Hand in the picture": "Bàn tay trong ảnh",
   "Hand goes to": "Bàn tay đi đến",
   "Backing up your projects first…": "Đang sao lưu các dự án của bạn trước…",
-  "Your projects could not be backed up, so the update waits: {problem}": "Không thể sao lưu các dự án của bạn nên bản cập nhật sẽ chờ: {problem}"
+  "Your projects could not be backed up, so the update waits: {problem}": "Không thể sao lưu các dự án của bạn nên bản cập nhật sẽ chờ: {problem}",
+  "Zoom in Fully": "Phóng to tối đa",
+  "Zoom the timeline in as far as it goes": "Phóng to dòng thời gian hết mức",
+  "Taller Tracks": "Tăng chiều cao rãnh",
+  "Make every track taller": "Tăng chiều cao mọi rãnh",
+  "Shorter Tracks": "Giảm chiều cao rãnh",
+  "Make every track shorter": "Giảm chiều cao mọi rãnh"
 }

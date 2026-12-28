@@ -12,7 +12,7 @@ import {
 } from "../services/keyboard-shortcuts";
 import { useProjectStore } from "../stores/project-store";
 import { useUIStore } from "../stores/ui-store";
-import { useTimelineStore } from "../stores/timeline-store";
+import { useTimelineStore, ZOOM_PRESETS } from "../stores/timeline-store";
 import { toast } from "../stores/notification-store";
 import { projectManager } from "../services/project-manager";
 import { insertTimelineOverlay } from "../stores/project/insert-timeline-overlay";
@@ -527,6 +527,9 @@ export function useKeyboardShortcuts() {
       ["timeline.handTool", () => useEditorWorkspaceStore.getState().setTimelineTool("hand")],
       ["timeline.zoomTool", () => useEditorWorkspaceStore.getState().setTimelineTool("zoom")],
       ["timeline.toggleSnap", () => useUIStore.getState().toggleSnap()],
+      ["timeline.zoomMax", () => useTimelineStore.getState().setZoom(ZOOM_PRESETS.MAX)],
+      ["timeline.tracksTaller", () => useTimelineStore.getState().resizeTracks(1.2)],
+      ["timeline.tracksShorter", () => useTimelineStore.getState().resizeTracks(1 / 1.2)],
       ["timeline.zoomIn", () => useTimelineStore.getState().zoomIn()],
       ["timeline.zoomOut", () => useTimelineStore.getState().zoomOut()],
       ["timeline.fitTimeline", () => useTimelineStore.getState().zoomToFit(timelineEnd() || 60)],

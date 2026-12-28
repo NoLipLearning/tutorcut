@@ -8244,5 +8244,11 @@
   "Hand in the picture": "Resimdeki el",
   "Hand goes to": "Elin gideceği yer",
   "Backing up your projects first…": "Önce projeleriniz yedekleniyor…",
-  "Your projects could not be backed up, so the update waits: {problem}": "Projeleriniz yedeklenemedi, bu yüzden güncelleme bekliyor: {problem}"
+  "Your projects could not be backed up, so the update waits: {problem}": "Projeleriniz yedeklenemedi, bu yüzden güncelleme bekliyor: {problem}",
+  "Zoom in Fully": "Tam yakınlaştır",
+  "Zoom the timeline in as far as it goes": "Zaman çizelgesini sonuna kadar yakınlaştır",
+  "Taller Tracks": "Daha yüksek izler",
+  "Make every track taller": "Tüm izleri yükselt",
+  "Shorter Tracks": "Daha alçak izler",
+  "Make every track shorter": "Tüm izleri alçalt"
 }

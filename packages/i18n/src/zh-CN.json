@@ -8244,5 +8244,11 @@
   "Hand in the picture": "图中的手",
   "Hand goes to": "手移到",
   "Backing up your projects first…": "正在先备份您的项目…",
-  "Your projects could not be backed up, so the update waits: {problem}": "无法备份您的项目，因此更新已暂停：{problem}"
+  "Your projects could not be backed up, so the update waits: {problem}": "无法备份您的项目，因此更新已暂停：{problem}",
+  "Zoom in Fully": "放到最大",
+  "Zoom the timeline in as far as it goes": "将时间线放到最大",
+  "Taller Tracks": "增高轨道",
+  "Make every track taller": "增高所有轨道",
+  "Shorter Tracks": "降低轨道",
+  "Make every track shorter": "降低所有轨道"
 }

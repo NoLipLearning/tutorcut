@@ -15,6 +15,8 @@ On the simple screen the timeline follows Camtasia. The full screen keeps the pr
 | Take a group apart | Right-click > Ungroup | Ctrl+U | Cmd+U |
 | Copy the look, size, position and sound of a clip | Right-click > Copy Properties | Ctrl+Shift+C | Cmd+Shift+C |
 | Replace a clip, keeping its place and look | Drop new media on it | | |
+| Zoom in as far as it goes | | Ctrl+Shift+9 | Cmd+Shift+9 |
+| Make every track taller or shorter | | Alt+= / Alt+- | Option+= / Option+- |
 | Mark a chapter | Shift+M; it is written into the exported MP4 or MOV | Shift+M | Shift+M |
 
 Every shortcut can be changed in Settings. One undo takes back one of these steps.

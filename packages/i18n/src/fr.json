@@ -8244,5 +8244,11 @@
   "Hand in the picture": "Main dans l’image",
   "Hand goes to": "La main va vers",
   "Backing up your projects first…": "Sauvegarde de vos projets d’abord…",
-  "Your projects could not be backed up, so the update waits: {problem}": "Vos projets n’ont pas pu être sauvegardés, la mise à jour attend donc : {problem}"
+  "Your projects could not be backed up, so the update waits: {problem}": "Vos projets n’ont pas pu être sauvegardés, la mise à jour attend donc : {problem}",
+  "Zoom in Fully": "Zoom maximal",
+  "Zoom the timeline in as far as it goes": "Agrandir la timeline au maximum",
+  "Taller Tracks": "Pistes plus hautes",
+  "Make every track taller": "Agrandir toutes les pistes en hauteur",
+  "Shorter Tracks": "Pistes moins hautes",
+  "Make every track shorter": "Réduire la hauteur de toutes les pistes"
 }

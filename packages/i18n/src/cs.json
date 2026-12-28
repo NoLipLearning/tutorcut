@@ -8244,5 +8244,11 @@
   "Hand in the picture": "Ruka v obrázku",
   "Hand goes to": "Ruka jde k",
   "Backing up your projects first…": "Nejdřív zálohuji vaše projekty…",
-  "Your projects could not be backed up, so the update waits: {problem}": "Projekty se nepodařilo zálohovat, aktualizace proto počká: {problem}"
+  "Your projects could not be backed up, so the update waits: {problem}": "Projekty se nepodařilo zálohovat, aktualizace proto počká: {problem}",
+  "Zoom in Fully": "Přiblížit naplno",
+  "Zoom the timeline in as far as it goes": "Přiblíží časovou osu na maximum",
+  "Taller Tracks": "Vyšší stopy",
+  "Make every track taller": "Zvýší všechny stopy",
+  "Shorter Tracks": "Nižší stopy",
+  "Make every track shorter": "Sníží všechny stopy"
 }

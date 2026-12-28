@@ -8244,5 +8244,11 @@
   "Hand in the picture": "Hand in the picture",
   "Hand goes to": "Hand goes to",
   "Backing up your projects first…": "Backing up your projects first…",
-  "Your projects could not be backed up, so the update waits: {problem}": "Your projects could not be backed up, so the update waits: {problem}"
+  "Your projects could not be backed up, so the update waits: {problem}": "Your projects could not be backed up, so the update waits: {problem}",
+  "Zoom in Fully": "Zoom in Fully",
+  "Zoom the timeline in as far as it goes": "Zoom the timeline in as far as it goes",
+  "Taller Tracks": "Taller Tracks",
+  "Make every track taller": "Make every track taller",
+  "Shorter Tracks": "Shorter Tracks",
+  "Make every track shorter": "Make every track shorter"
 }

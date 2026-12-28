@@ -100,6 +100,8 @@ interface TimelineState {
   scrollToPlayhead: () => void;
   setViewportDimensions: (width: number, height: number) => void;
   setTrackHeight: (height: number) => void;
+  /** Every track taller (above 1) or shorter (below 1). */
+  resizeTracks: (factor: number) => void;
   setTrackHeightById: (trackId: string, height: number) => void;
   getTrackHeight: (trackId: string, trackType?: string, trackName?: string) => number;
   setLoopEnabled: (enabled: boolean) => void;
@@ -326,6 +328,13 @@ export const useTimelineStore = create<TimelineState>()(
     setTrackHeight: (height: number) => {
       // Update default track height within valid bounds (40px min for usability, 200px max for space)
       set({ trackHeight: Math.max(40, Math.min(200, height)) });
+    },
+
+    resizeTracks: (factor: number) => {
+      const { trackHeight, trackHeights, setTrackHeight, setTrackHeightById } = get();
+      setTrackHeight(trackHeight * factor);
+      // Tracks that were sized by hand keep their proportions.
+      for (const [id, height] of Object.entries(trackHeights)) setTrackHeightById(id, height * factor);
     },
 
     setTrackHeightById: (trackId: string, height: number) => {
