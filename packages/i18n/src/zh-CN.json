@@ -7754,5 +7754,7 @@
   "Type Streak": "文字拖影",
   "Glow Type": "发光打字",
   "Word Swarm": "文字群",
-  "Blink Card": "闪烁卡片"
+  "Blink Card": "闪烁卡片",
+  "Some media was not saved with the project": "部分媒体未随项目保存",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "无法将 {names} 写入项目旁边的 Media 文件夹。请检查磁盘是否有足够空间。"
 }
