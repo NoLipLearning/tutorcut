@@ -35,7 +35,7 @@ describe("fitting effects to any clip", () => {
     expect(params(withFitted(behind, await fitClips(behind, look)), "1").clipLight).toBeUndefined();
   });
   it("measures the whole look of a clip for Match a Look, only while it is the first effect", async () => {
-    const wanted: boolean[] = [], look = async (_item: unknown, _from: number, _to: number, _people: boolean, whole: boolean) => { wanted.push(whole); return { light: null, person: null, look: "ab12" }; };
+    const wanted: boolean[] = [], look = async (_item: unknown, _from: number, _to: number, _people: boolean, whole?: boolean) => { wanted.push(!!whole); return { light: null, person: null, look: "ab12" }; };
     const start = project(clip("a", [effect("1", "look-match")]), clip("b", [effect("0", "brightness"), effect("2", "look-match")]));
     const done = withFitted(start, await fitClips(start, look));
     expect([params(done, "1").clipLook, params(done, "2").clipLook]).toEqual(["ab12", undefined]);
