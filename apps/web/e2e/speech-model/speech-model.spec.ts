@@ -8,7 +8,11 @@ async function talkOnTimeline(page: Page): Promise<string> {
     localStorage.setItem("tutorcut-screen", "simple");
     localStorage.setItem("tutorcut-speech", JSON.stringify({ model: "fast", language: "en" }));
   });
-  page.on("console", (message) => { if (/whisper/i.test(message.text())) console.log(message.text()); });
+  const seconds = () => `${Math.round(performance.now() / 1000)} s`;
+  page.on("console", (message) => { if (message.type() === "error" || message.type() === "warning" || /whisper/i.test(message.text())) console.log(seconds(), message.type(), message.text().slice(0, 600)); });
+  page.on("pageerror", (error) => console.log(seconds(), "page error", error.message));
+  page.on("requestfailed", (request) => console.log(seconds(), "no answer", request.url().slice(0, 200), request.failure()?.errorText));
+  page.on("response", (response) => { if (response.status() >= 400 || /huggingface|\.onnx|ort-wasm/.test(response.url())) console.log(seconds(), response.status(), response.url().slice(0, 200)); });
   await openEditor(page);
   await importInput(page).setInputFiles(TALK);
   await page.getByLabel("Select media talk-with-fillers.mp4").waitFor({ timeout: 60_000 });
@@ -25,7 +29,15 @@ test("the speech model writes down every word with its own time, and finds the h
   const clip = await talkOnTimeline(page);
   await page.locator(`[data-timeline-item-id="${clip}"]`).first().click({ button: "right", position: { x: 40, y: 15 } });
   await page.getByTestId("cut-fillers").click();
-  await page.getByTestId("cut-review-sum").waitFor({ timeout: 12 * 60_000 });
+  // Says what it is doing, and stops at once when the app says that it did not work.
+  const review = page.getByTestId("cut-review-sum"), failure = page.getByText("Couldn't listen to this clip");
+  for (let before = "", i = 0; i < 12 * 30 && !(await review.isVisible()); i++) {
+    const now = await page.locator(".cut-review").innerText({ timeout: 500 }).catch(() => "no bar");
+    if (now !== before) console.log("bar:", (before = now).replace(/\s+/g, " "));
+    if (await failure.isVisible()) throw new Error(`the app gave up: ${await failure.locator("xpath=ancestor::*[2]").innerText()}`);
+    await page.waitForTimeout(2000);
+  }
+  await expect(review).toBeVisible();
   const zones = await page.locator(".cut-zone-body").evaluateAll((all) => all.map((one) => ({ name: one.getAttribute("aria-label")!, on: one.getAttribute("aria-pressed") === "true" })));
   console.log("found", JSON.stringify(zones));
   const cuts = zones.map((zone) => { const [, start, length] = /at ([\d.]+) s, ([\d.]+) s/.exec(zone.name)!; return { ...zone, start: Number(start), end: Number(start) + Number(length) }; });

@@ -82,7 +82,8 @@ for (let part = 0; part < PARTS; part++) {
     for (const frame of frames) {
       await seek(page, frame / 30 + 0.001);
       await settle(page, 1200);
-      await waitForPresentedPlayhead(page);
+      // Without a graphics card the first picture with the person cut out in many moments takes a while.
+      await waitForPresentedPlayhead(page, 180_000);
       shown.push(await page.evaluate(async () => {
         const read = () => { const g = new OffscreenCanvas(160, 90).getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high"; g.drawImage(document.querySelector('canvas[aria-label^="Program frame"]') as HTMLCanvasElement, 0, 0, 160, 90); return Array.from(g.getImageData(0, 0, 160, 90).data).filter((_, i) => i % 4 < 3); };
         // Until the monitor has settled on the finished picture.
