@@ -103,7 +103,8 @@ test("a 3D scene is changed by hand in one undo step per drag, and can start ove
   });
   await expect(layers).toBeVisible({ timeout: 60_000 });
   const first = await stage();
-  await layers.getByRole("button", { name: /^Select / }).first().click();
+  // Without a graphics card the window is busy drawing its first 3D pictures for a while.
+  await layers.getByRole("button", { name: /^Select / }).first().click({ timeout: 120_000 });
   // The picture is there without moving the playhead first.
   await expect.poll(() => page.evaluate(() => {
     const g = new OffscreenCanvas(64, 36).getContext("2d")!;
