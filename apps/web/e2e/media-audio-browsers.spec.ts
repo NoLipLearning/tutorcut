@@ -18,11 +18,11 @@ test("Recordings tab stays active and lists takes in a panel", async ({ page }) 
   await expect(page.getByRole("button", { name: "Record screen or camera" })).toHaveCount(0);
 });
 
-test("Stock offers footage and backgrounds only", async ({ page }) => {
+test("Stock offers footage, backgrounds and your own library, and no music", async ({ page }) => {
   await openEditor(page);
   await page.getByRole("tab", { name: "Stock" }).click();
   const tabs = page.getByRole("tablist", { name: "Stock sources" }).getByRole("tab");
-  await expect(tabs).toHaveText(["Footage", "Backgrounds"]);
+  await expect(tabs).toHaveText(["Footage", "Backgrounds", "Mine"]);
 });
 
 test("sound library chips are never empty and durations are real", async ({ page }) => {

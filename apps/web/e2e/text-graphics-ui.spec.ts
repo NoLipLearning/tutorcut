@@ -110,16 +110,17 @@ test("graphics, text and sticker libraries show real, unclipped content", async 
   });
   expect(programTop, "letterbox bar visible in Program").toBeLessThan(24);
 
-  // Brand has a real empty state, and nothing to apply until a kit exists.
-  await page.getByRole("tab", { name: "Brand", exact: true }).click();
-  await expect(panel.getByRole("status")).toContainText("No brand kit yet");
-  await expect(panel.getByText("Apply your brand")).toHaveCount(0);
-  await expect(panel.getByText(/Fonts \u00b7/)).toHaveCount(0);
-  await panel.getByPlaceholder("Your brand").fill("Northwind");
-  await expect(panel.getByText("Apply your brand")).toBeVisible();
-  // The four swatches appear once (the editable row), not again inside the apply card.
-  await expect(panel.locator(".workspace-brand-colors")).toHaveCount(1);
-  await expect(panel.getByRole("status")).toHaveCount(0);
+  // Themes (the brand kit before) say what they are for, and there is nothing to apply until one exists.
+  await page.getByRole("tab", { name: "Themes", exact: true }).click();
+  await expect(panel.getByText(/A theme is a set of colors/)).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Use on the whole video" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "New theme" }).click();
+  await panel.getByLabel("Name", { exact: true }).fill("Northwind");
+  await expect(panel.getByRole("radio", { name: "Northwind" })).toBeChecked();
+  await expect(panel.getByRole("button", { name: "Use on the whole video" })).toBeVisible();
+  // The four colors can be edited in one place only.
+  await expect(panel.locator(".my-theme-colors small")).toHaveCount(4);
+  await expect(panel.locator(".my-theme-editor")).toHaveCount(1);
 
   // Stickers: a populated pack, icon chips with names, a proper empty-search message.
   await page.getByRole("tab", { name: "Stickers", exact: true }).click();
