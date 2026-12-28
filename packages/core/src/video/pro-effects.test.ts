@@ -133,7 +133,8 @@ describe("pro effects neutral-parameter identity", () => {
     // its threshold, so it leaves this hard-edged noise card alone by design (repair-effects.test.ts).
     // Shadow Rebellion and Perspective Theft have nothing to move without a person, and Chemical Bloom, Sound Fossils and
     // Perspective Theft start from the untouched picture (lab-effects.test.ts).
-    it.skipIf(isTemporalEffectType(type) || ["deflicker", "deband", "lab-shadow-rebellion", "lab-perspective-theft", "lab-chemical-bloom", "lab-sound-fossils"].includes(type))(`${type} changes the image with its default params and is not neutral`, () => {
+    // Star Glints needs a bright spot and the specks of light are larger than this card (look-effects.test.ts).
+    it.skipIf(isTemporalEffectType(type) || ["deflicker", "deband", "lab-shadow-rebellion", "lab-perspective-theft", "lab-chemical-bloom", "lab-sound-fossils", "look-glints", "look-specks"].includes(type))(`${type} changes the image with its default params and is not neutral`, () => {
       const original = makeImage(W, H);
       const data = new Uint8ClampedArray(original);
       // Effects whose defaults are neutral (every VR effect, as in Premiere) are given a non-neutral value first.

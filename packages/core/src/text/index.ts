@@ -1,4 +1,5 @@
 export * from "./types";
+export * from "./title-3d";
 export * from "./title-engine";
 export * from "./rich-text";
 export * from "./rich-text-layout";

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createPortableEdit, parsePortableEdit, materializePortableEdit, createEditPreset, parseEditPreset } from "./portable-project";
 import type { Project } from "../types/project";
+import { PRO_EFFECT_DEFAULTS, PRO_EFFECT_SPECS, PRO_EFFECT_TYPES } from "../video/pro-effects";
 import { FILTER_PRESETS } from "../video/filter-presets";
 import { toRuntimeVideoEffectParams } from "../video/effect-parameter-units";
 
@@ -8,6 +9,16 @@ function project(): Project {
   return { id: "project-1", name: "Shared edit", createdAt: 1, modifiedAt: 1, settings: { width: 640, height: 360, frameRate: 24, sampleRate: 48000, channels: 2 }, mediaLibrary: { items: [{ id: "media-1", name: "sample.mp4", type: "video", blob: new Blob(["sample"]), fileHandle: null, thumbnailUrl: null, waveformData: null, sourceFile: { name: "sample.mp4", size: 6, lastModified: 1 }, metadata: { duration: 4, width: 640, height: 360, frameRate: 24, sampleRate: 48000, channels: 2, fileSize: 6, codec: "avc" } }] }, timeline: { tracks: [{ id: "track-1", type: "video", name: "Video", locked: false, hidden: false, muted: false, solo: false, transitions: [], clips: [{ id: "clip-1", trackId: "track-1", mediaId: "media-1", startTime: 0, duration: 4, inPoint: 0, outPoint: 4, effects: [], audioEffects: [], keyframes: [], volume: 1, transform: { position: { x: 0, y: 0 }, scale: { x: 1, y: 1 }, anchor: { x: 0.5, y: 0.5 }, opacity: 1, rotation: 0 } }] }], subtitles: [], markers: [], duration: 4 } };
 }
 describe("portable edit boundary", () => {
+  it("takes every effect with its normal settings, choices and switches too, and rejects a choice that does not exist", () => {
+    for (const type of PRO_EFFECT_TYPES) {
+      const before = project(), clip = before.timeline.tracks[0].clips[0];
+      const set = (params: Record<string, unknown>) => { before.timeline.tracks[0].clips[0] = { ...clip, effects: [{ id: "fx", type, enabled: true, params }] as never }; };
+      set({ ...PRO_EFFECT_DEFAULTS[type] });
+      expect(() => createPortableEdit(before), type).not.toThrow();
+      const choice = PRO_EFFECT_SPECS[type].params.find((param) => param.kind !== "number" && param.kind !== "toggle");
+      if (choice) { set({ ...PRO_EFFECT_DEFAULTS[type], [choice.key]: "no such choice" }); expect(() => createPortableEdit(before), type).toThrow(); }
+    }
+  });
   it("round-trips Reduce Reverb and the Enhance Speech Speech / Background balance in a clip's audio effects, and rejects out-of-range values", () => {
     const before = project();
     before.timeline.tracks[0].clips[0] = {

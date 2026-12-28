@@ -41,6 +41,7 @@ import {
   isHyperEffectType,
   isHyperNeutral,
 } from "./hyper-effects";
+import { LOOK_MOVES } from "./look-effects";
 import { applyDepthEffect, DEPTH_EFFECT_SPECS, DEPTH_EFFECT_TYPES, DEPTH_EFFECTS_WRITING_ALPHA, DEPTH_TIME_DRIVEN, depthEffectUniforms, isDepthEffectType, isDepthNeutral } from "./depth-effects";
 import {
   applyLabEffect,
@@ -142,6 +143,7 @@ export const PRO_EFFECTS_WRITING_ALPHA: readonly ProEffectType[] = [
   "crop",
   "skew",
   "hyper-cutout",
+  ...LOOK_MOVES,
   ...DEPTH_EFFECTS_WRITING_ALPHA,
   ...LAB_EFFECTS_WRITING_ALPHA,
   ...EXTRA_EFFECTS_WRITING_ALPHA,
@@ -164,6 +166,8 @@ export type ProEffectCategory =
   | "Time"
   | "Repair"
   | "Immersive Video"
+  | "Light"
+  | "Film and TV"
   | "Hyperjumper";
 
 export interface ProEffectParamSpec {

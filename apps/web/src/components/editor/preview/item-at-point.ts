@@ -23,7 +23,8 @@ function local(point: Point, middle: Point, rotation: number): Point {
 type Timed = { readonly startTime: number; readonly duration: number; readonly transform: Transform; readonly keyframes?: ShapeClip["keyframes"] };
 const now = (clip: Timed, time: number): Transform => (clip.keyframes?.length ? getAnimatedTransform(clip.transform, clip.keyframes, time - clip.startTime) : clip.transform);
 
-function graphicSize(clip: ShapeClip | SVGClip | StickerClip, width: number, height: number) {
+/** Size at scale 1, in pixels of the frame. */
+export function graphicSize(clip: ShapeClip | SVGClip | StickerClip, width: number, height: number) {
   if (clip.type !== "svg") return graphicBaseSize(clip, width, height);
   const { viewBox } = clip as SVGClip, ratio = (viewBox?.width || 200) / (viewBox?.height || 200);
   return ratio > 1 ? { width, height: width / ratio } : { width: height * ratio, height };

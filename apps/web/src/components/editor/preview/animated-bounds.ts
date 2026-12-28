@@ -1,8 +1,17 @@
 import { interpretedDisplaySize } from "@openreel/core/media/interpretation";
+import type { Keyframe, Transform } from "@openreel/core/types/timeline";
 import { resolveCanvasFitDimensions } from "@openreel/core/video/canvas-fit";
 import { useProjectStore } from "../../../stores/project-store";
 import { useTimelineStore } from "../../../stores/timeline-store";
 import { getAnimatedTransform } from "./canvas-renderers";
+
+type Placed = { readonly startTime: number; readonly duration: number; readonly transform: Transform; readonly keyframes?: Keyframe[] };
+/** How a title or graphic is turned at the playhead, and how far (in shares of the frame) it is from where it rests. */
+export function placedNow(clip: Placed | null | undefined, playhead: number): { readonly x: number; readonly y: number; readonly rotation: number } {
+  if (!clip?.keyframes?.length) return { x: 0, y: 0, rotation: clip?.transform.rotation ?? 0 };
+  const { position, rotation } = getAnimatedTransform(clip.transform, clip.keyframes, Math.max(0, Math.min(clip.duration, playhead - clip.startTime)));
+  return { x: position.x - clip.transform.position.x, y: position.y - clip.transform.position.y, rotation };
+}
 
 interface Bounds { x: number; y: number; width: number; height: number }
 

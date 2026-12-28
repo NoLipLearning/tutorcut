@@ -711,7 +711,7 @@ const renderTextClipLayer = (
     return getThreeJSRenderer(canvasWidth, canvasHeight).then((renderer) => {
       if (!renderer || renderer !== threeJSRenderer) return;
       renderer.clear();
-      const mesh = renderer.renderTextClip(animatedTextClip, canvasWidth, canvasHeight);
+      const mesh = renderer.renderTextClip(animatedTextClip, canvasWidth, canvasHeight, clipLocalTime);
       if (mesh) {
         renderer.getScene().add(mesh);
         ctx.drawImage(renderer.render(), 0, 0, storedWidth, canvasHeight);

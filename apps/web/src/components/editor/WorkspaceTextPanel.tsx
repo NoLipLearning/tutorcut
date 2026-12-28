@@ -21,6 +21,7 @@ import { useUIStore } from "../../stores/ui-store";
 import { useEditorWorkspaceStore } from "../../stores/editor-workspace-store";
 import { insertTimelineOverlay } from "../../stores/project/insert-timeline-overlay";
 import { WorkspaceTabs, workspaceTabPanel } from "./WorkspacePrimitives";
+import { AddTitle3D } from "./Title3DTiles";
 import {
   CAPTION_STYLE_PRESETS,
   WHISPER_LANGUAGES,
@@ -37,6 +38,7 @@ import {
   LOWER_THIRD_PRESETS,
   type LowerThirdPresetId,
 } from "../../services/lower-third-presets";
+import { CameraViewTiles } from "./CameraViewTiles";
 import { useT } from "@openreel/i18n/react";
 import { translateNow } from "@openreel/i18n/translate";
 
@@ -224,6 +226,14 @@ export function WorkspaceTextPanel({
                   </Button>
                 ))}
               </div>
+              <div className="workspace-library-label">
+                <span>3D TITLES</span>
+              </div>
+              <AddTitle3D />
+              <div className="workspace-library-label">
+                <span>CAMERA VIEWS</span>
+              </div>
+              <CameraViewTiles />
               <div className="workspace-library-label">
                 <span>HYPERJUMPER</span>
               </div>
