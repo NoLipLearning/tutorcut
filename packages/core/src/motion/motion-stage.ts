@@ -98,6 +98,43 @@ export interface StageItem {
   readonly surfaceLook?: StageSurfaceLook;
   /** Makes the item a cut gem in `color`, `height` tall. It turns, bends what is behind it and glints. */
   readonly gem?: StageGem;
+  /** Makes `words` solid letters in `color`, `depth` thick, curved by `bend`. */
+  readonly type?: StageType;
+}
+
+export const STAGE_TYPE_SHAPES = [
+  { id: "crown", label: "Crown" }, { id: "orbit", label: "Orbit" }, { id: "tunnel", label: "Tunnel" }, { id: "ribbon", label: "Ribbon" },
+  { id: "stairs", label: "Staircase" }, { id: "spiral", label: "Spiral" }, { id: "collapse", label: "Collapse" },
+] as const;
+/** Solid letters. Lengths are in letter heights, times in seconds. */
+export interface StageType {
+  readonly shape?: (typeof STAGE_TYPE_SHAPES)[number]["id"];
+  /** How often the words are repeated, 1 to 30. */
+  readonly lines?: number;
+  readonly spacing?: number;
+  /** Size of every next line against the one before it. */
+  readonly shrink?: number;
+  /** Degrees from one end to the other. */
+  readonly twist?: number;
+  readonly wave?: number;
+  readonly waveSpeed?: number;
+  /** How much later every next letter moves. */
+  readonly delay?: number;
+  readonly bevel?: number;
+  readonly side?: string;
+  readonly edge?: string;
+  /** 0 to 1. */
+  readonly metal?: number;
+  /** How strongly the edges shine, 0 to 5. */
+  readonly glow?: number;
+  readonly sparks?: number;
+  readonly sparkLife?: number;
+  readonly sparkFall?: number;
+  /** Turns per second, for shapes that go round. */
+  readonly spin?: number;
+  /** When the words build themselves, and when they go. Left out, they are simply there. */
+  readonly enter?: number;
+  readonly leave?: number;
 }
 
 export interface StageGem {
@@ -299,6 +336,7 @@ export function stageEase(t: number, ease: StageEase = "smooth"): number {
   }
 }
 
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const mixStage = (a: StageVector, b: StageVector, t: number): StageVector => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 const apart = (a: StageVector, b: StageVector) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -359,6 +397,33 @@ export function stageLightAt(stage: MotionStage, index: number, frame: number): 
   return light.strength * mix(1, level, flicker);
 }
 
+export const STAGE_TYPE: Required<Omit<StageType, "enter" | "leave">> & Pick<StageType, "enter" | "leave"> = {
+  shape: "crown", lines: 3, spacing: 1.05, shrink: 0.62, twist: 15, wave: 0.06, waveSpeed: 0.8, delay: 0.025, bevel: 0.018, side: "#a02040", edge: "#ffcb47", metal: 0.35, glow: 0.45, sparks: 35, sparkLife: 0.35, sparkFall: 2.4, spin: 0.06,
+};
+export const STAGE_TYPE_LOOKS: readonly { readonly id: string; readonly label: string; readonly bend: number; readonly depth: number; readonly type: StageType }[] = [
+  { id: "inscription", label: "Classical Inscription", bend: 35, depth: 0.12, type: { lines: 1, side: "#5d5347", edge: "#fff1c9", metal: 0.2, glow: 0.12, sparks: 0, wave: 0, twist: 0 } },
+  { id: "sermon", label: "Golden Sermon", bend: 85, depth: 0.3, type: {} },
+  { id: "scripture", label: "Infinite Scripture", bend: 270, depth: 0.75, type: { shape: "tunnel", lines: 12, shrink: 1, glow: 0.8, sparks: 60 } },
+];
+/** The words at a moment, `depth` in stage units. `now` counts from when they start; `out` is 1 while they break up. */
+export function stageTypeAt(item: StageItem, time: number): { readonly bend: number; readonly depth: number; readonly lines: number; readonly fall: number; readonly now: number; readonly out: number } {
+  const type = { ...STAGE_TYPE, ...item.type }, bend = item.bend ?? 0, depth = item.depth ?? 0.3, lines = clamp(type.lines, 1, 30), now = time - (type.enter ?? 0);
+  // Bend and thickness against where they settle, and how far the lines have spread: below 1 still the first one, above 1 too many.
+  const keys: readonly (readonly [number, number, number, number])[] = [[0, 0, 0, 0], [0.15, 0.41, 0.55, 0], [0.3, 1.3, 1.45, 1], [0.5, 1.88, 2, 2], [0.75, 1, 1, 1]];
+  let [, b, d, l] = keys[keys.length - 1];
+  if (type.enter !== undefined && now < 0.75) {
+    const next = Math.max(1, keys.findIndex(([at]) => at > now)), from = keys[next - 1], to = keys[next], k = stageEase(clamp((now - from[0]) / (to[0] - from[0]), 0, 1), "smooth");
+    [b, d, l] = [1, 2, 3].map((i) => mix(from[i], to[i], k));
+  }
+  let fall = 0, out = 0;
+  if (type.leave !== undefined && time > type.leave) {
+    const k = clamp((time - type.leave) / 0.45, 0, 1), gone = stageEase(k, "in");
+    out = k < 1 ? 1 : 0;
+    if (type.shape === "collapse") fall = gone; else { b = mix(b, 3.06, gone); d = mix(d, 0.33, gone); l = mix(l, 0, gone); fall = clamp((k - 0.6) / 0.4, 0, 1); }
+  }
+  return { bend: clamp(bend * b, -720, 720), depth: depth * d, lines: clamp(l <= 1 ? mix(1, lines, l) : mix(lines, Math.max(lines, lines * 2), l - 1), 1, 30), fall, now, out };
+}
+
 /** How far a point of a bent item, `u` from -0.5 to 0.5 along its width, moves: x in widths, y in item heights, z in widths. */
 export function stageBend(item: StageItem, u: number, time: number): StageVector {
   const a = ((item.bend ?? 0) * Math.PI) / 180;
@@ -368,7 +433,7 @@ export function stageBend(item: StageItem, u: number, time: number): StageVector
     a ? (1 - Math.cos(a * u)) / Math.abs(a) : 0,
   ];
 }
-export const isBent = (item: StageItem) => !!(item.bend || item.arch || item.wave);
+export const isBent = (item: StageItem) => !item.type && !!(item.bend || item.arch || item.wave);
 
 export const STAGE_PRESETS = [
   { id: "projector-stage", label: "Projector Stage", description: "Cut-outs in a dark room with real shadows, and a new picture thrown over them every few frames", pictures: true, words: false },

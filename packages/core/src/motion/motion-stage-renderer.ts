@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { isBent, stageBend, stageCameraAt, stageDetailAt, stageFrame, stageItemAt, stageLightAt, stagePick, stageRandom, type MotionStage, type StageDebris, type StageItem } from "./motion-stage";
+import { isBent, stageBend, stageCameraAt, stageDetailAt, stageFrame, stageItemAt, stageLightAt, stagePick, stageRandom, stageTypeAt, type MotionStage, type StageDebris, type StageItem } from "./motion-stage";
 import { beamOpening, beamWaver, StageBeams } from "./motion-stage-beam";
+import { typePiece, type TypePiece } from "./motion-stage-type";
 import { gemMaterial, gemShape, gemSides, gemSparkles, SPARKLES } from "./motion-stage-gem";
 import { roughen, type RoughWall } from "./motion-stage-surfaces";
 import { LINEAR_GLSL, PROTECT_GLSL } from "../video/hyper-light-effects";
@@ -19,9 +20,9 @@ export interface MotionStageRenderInput {
 
 type Canvas = OffscreenCanvas | HTMLCanvasElement;
 interface Skin { readonly texture: THREE.CanvasTexture; readonly aspect: number; readonly moment?: number }
-interface Piece { readonly front: THREE.Mesh; readonly sides?: THREE.InstancedMesh; readonly mirrored?: THREE.Mesh }
+interface Piece { readonly front: THREE.Mesh; readonly sides?: THREE.Mesh; readonly mirrored?: THREE.Mesh; readonly type?: TypePiece }
 
-const DEG = Math.PI / 180, LONGEST = 1600, KEEP = 60, FONT = '900 400px Inter, "Arial Black", Arial, sans-serif';
+const DEG = Math.PI / 180, LONGEST = 1600, KEEP = 60, fontOf = (size: number) => `900 ${size}px Inter, "Arial Black", Arial, sans-serif`, FONT = fontOf(400);
 const canvasOf = (width: number, height: number): Canvas => {
   if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(width, height);
   const canvas = document.createElement("canvas");
@@ -33,6 +34,7 @@ const sizeOf = (image: CanvasImageSource): [number, number] => {
   const any = image as unknown as { naturalWidth?: number; naturalHeight?: number; videoWidth?: number; videoHeight?: number; width: number; height: number };
   return [any.naturalWidth || any.videoWidth || any.width || 1, any.naturalHeight || any.videoHeight || any.height || 1];
 };
+const stageHash = (text: string) => Array.from(text).reduce((sum, one) => (sum * 31 + one.charCodeAt(0)) % 9973, 7);
 const lampShows = (lamp: THREE.SpotLight) => lamp.intensity > 1e-3;
 const isTint = (color: string | undefined) => color !== undefined && !/^#f{3,8}$/i.test(color);
 
@@ -218,6 +220,18 @@ export class MotionStageRenderer {
     stage.items.forEach((item, i) => {
       const piece = built.pieces.get(item.id), skin = skins[i];
       if (!piece) return;
+      if (piece.type) {
+        const { mesh, mirrored, sparks } = piece.type, at = stageItemAt(stage, item, time), gone = stageTypeAt(item, time);
+        piece.type.set(item, time, skin?.texture ?? null);
+        for (const one of [mesh, mirrored, sparks]) if (one) {
+          const flip = one === mirrored ? -1 : 1;
+          one.visible = gone.now >= 0 && gone.fall < 1;
+          one.position.set(at.position[0], at.position[1] * flip, at.position[2]);
+          one.rotation.set(at.rotation[0] * DEG * flip, at.rotation[1] * DEG, at.rotation[2] * DEG * flip);
+          one.scale.set(item.height, item.height * flip, item.height);
+        }
+        return;
+      }
       const words = item.words !== undefined || (item.assets?.length ?? 0) > 0;
       const shown = !words || skin !== null, at = stageItemAt(stage, item, time);
       const wide = item.height * (skin && (item.words !== undefined || item.aspect === undefined || (item.assets?.length ?? 0) > 1) ? skin.aspect : (item.aspect ?? skin?.aspect ?? 1));
@@ -411,6 +425,11 @@ export class MotionStageRenderer {
       front.castShadow = item.shadow !== false;
       return { front, mirrored: mirrored ? one() : undefined };
     }
+    if (item.type && item.words !== undefined) {
+      const type = typePiece(item, fontOf, stageHash(item.id), mirrored);
+      for (const one of [type.mesh, type.mirrored, type.sparks]) if (one) scene.add(one);
+      return { front: type.mesh, sides: type.sparks, mirrored: type.mirrored, type };
+    }
     const strength = item.strength ?? 1, tint = new THREE.Color(item.color ?? "#ffffff"), pictured = item.words !== undefined || (item.assets?.length ?? 0) > 0;
     // A cut-out edge: hard for the shadow and the depth, smoothed by the extra samples per pixel.
     const cut = { side: THREE.DoubleSide, map: pictured ? BLANK() : null, ...(pictured ? { alphaTest: 0.5, alphaToCoverage: true } : {}) };
@@ -493,6 +512,7 @@ export class MotionStageRenderer {
 
   /** The picture of an item: its cut-out, its words, or a picture showing only inside the words. */
   private async skin(item: StageItem, assetId: string | undefined, input: MotionStageRenderInput): Promise<Skin | null> {
+    if (item.type && item.words !== undefined) item = { ...item, words: undefined, look: "lit", color: undefined };
     if (item.words === undefined && !assetId) return null;
     const flat = item.look === "shape", gray = !flat && item.words === undefined && isTint(item.color), key = JSON.stringify([item.words, assetId, flat, gray]);
     const moment = assetId && input.moving?.(assetId) ? input.time : undefined, kept = this.keep(key, moment);
@@ -578,7 +598,7 @@ export class MotionStageRenderer {
       const mesh = node as THREE.Mesh;
       if (mesh.isMesh) {
         if (mesh.geometry !== this.plane) mesh.geometry.dispose();
-        (mesh.material as THREE.Material).dispose();
+        (mesh.material as THREE.Material).dispose(); mesh.customDepthMaterial?.dispose();
       }
       if ((mesh as unknown as THREE.InstancedMesh).isInstancedMesh) (mesh as unknown as THREE.InstancedMesh).dispose();
       if ((node as THREE.SpotLight).isSpotLight) (node as THREE.SpotLight).dispose();
