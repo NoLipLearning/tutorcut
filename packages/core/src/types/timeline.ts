@@ -338,6 +338,8 @@ export interface LiveDuckingConfig {
 export interface ClipMetadata {
   readonly essentialSound?: EssentialSoundState;
   readonly liveDucking?: LiveDuckingConfig;
+  /** Lower every other track while this clip plays (see audio/live-ducking.ts). */
+  readonly emphasize?: { readonly enabled: boolean; readonly amountDb: number; readonly fadeMs: number };
   readonly templateSource?: EditingTemplateApplicationSource;
   readonly appliedTemplates?: AppliedEditingTemplate[];
   readonly templateManaged?: boolean;

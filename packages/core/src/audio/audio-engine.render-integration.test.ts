@@ -127,6 +127,7 @@ const engineFor = (decoded: AudioBuffer | null, segmentBuffers: AudioBuffer[] = 
     audioContext: { createBuffer: (c: number, l: number) => makeBuffer(c, l, () => 0) },
     getAudioBuffer: vi.fn(async () => decoded),
     getSegmentedAudioDecoder: vi.fn(async () => ({
+      sampleRate: SR,
       async *buffers() {
         let t = 0;
         for (const b of segmentBuffers) { yield { buffer: b, timestamp: t, duration: b.duration }; t += b.duration; }

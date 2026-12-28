@@ -16,6 +16,7 @@ export type StretchRunner = (
   channels: Float32Array[],
   sampleRate: number,
   speed: number,
+  pitch?: number,
 ) => Promise<Float32Array[]>;
 
 /** Longest range (seconds) the main-thread fallback will stretch; longer ranges are rejected so playback keeps resampling. */
@@ -25,7 +26,7 @@ export const INLINE_STRETCH_MAX_SECONDS = 60;
 export const STRETCH_FAILURE_TTL_MS = 30_000;
 
 /** Fallback: yields to the event loop first, then stretches on the calling thread (bounded to avoid long main-thread stalls). */
-export const inlineStretchRunner: StretchRunner = (channels, sampleRate, speed) =>
+export const inlineStretchRunner: StretchRunner = (channels, sampleRate, speed, pitch) =>
   new Promise((resolve, reject) => {
     const seconds = (channels[0]?.length ?? 0) / Math.max(1, sampleRate);
     if (seconds > INLINE_STRETCH_MAX_SECONDS) {
@@ -34,7 +35,7 @@ export const inlineStretchRunner: StretchRunner = (channels, sampleRate, speed) 
     }
     setTimeout(() => {
       try {
-        resolve(timeStretchChannels(channels, sampleRate, speed));
+        resolve(timeStretchChannels(channels, sampleRate, speed, pitch));
       } catch (error) {
         reject(error);
       }
@@ -67,13 +68,13 @@ export function createWorkerStretchRunner(): StretchRunner | null {
     worker = created;
     return created;
   };
-  return (channels, sampleRate, speed) =>
+  return (channels, sampleRate, speed, pitch) =>
     new Promise((resolve, reject) => {
       try {
         const id = nextId++;
         const copies = channels.map((channel) => channel.slice());
         pending.set(id, { resolve, reject });
-        const request: StretchWorkerRequest = { id, channels: copies, sampleRate, speed };
+        const request: StretchWorkerRequest = { id, channels: copies, sampleRate, speed, pitch };
         ensure().postMessage(request, copies.map((channel) => channel.buffer));
       } catch (error) {
         reject(error instanceof Error ? error : new Error(String(error)));
@@ -88,7 +89,7 @@ export function getDefaultStretchRunner(): StretchRunner {
   if (!defaultRunner) {
     const worker = createWorkerStretchRunner();
     defaultRunner = worker
-      ? (channels, sampleRate, speed) => worker(channels, sampleRate, speed).catch(() => inlineStretchRunner(channels, sampleRate, speed))
+      ? (channels, sampleRate, speed, pitch) => worker(channels, sampleRate, speed, pitch).catch(() => inlineStretchRunner(channels, sampleRate, speed, pitch))
       : inlineStretchRunner;
   }
   return defaultRunner;
@@ -99,6 +100,8 @@ export type StretchBufferFactory = (channels: Float32Array[], sampleRate: number
 export interface StretchRequest {
   readonly buffer: AudioBuffer;
   readonly speed: number;
+  /** Frequency ratio; absent = pitch unchanged. */
+  readonly pitch?: number;
   /** Used source range in seconds, [start, end). */
   readonly start: number;
   readonly end: number;
@@ -140,7 +143,7 @@ export class StretchCache {
   }
 
   private static key(request: StretchRequest, start: number, end: number): string {
-    return `${request.speed}:${start.toFixed(4)}:${end.toFixed(4)}`;
+    return `${request.speed}:${request.pitch ?? 1}:${start.toFixed(4)}:${end.toFixed(4)}`;
   }
 
   private clamp(request: StretchRequest): { start: number; end: number; from: number; to: number } | null {
@@ -182,7 +185,7 @@ export class StretchCache {
     for (let c = 0; c < request.buffer.numberOfChannels; c++) {
       channels.push(request.buffer.getChannelData(c).subarray(range.from, range.to));
     }
-    const job = this.runner(channels, request.buffer.sampleRate, request.speed)
+    const job = this.runner(channels, request.buffer.sampleRate, request.speed, request.pitch)
       .then((stretched) => {
         const out = this.makeBuffer(stretched, request.buffer.sampleRate);
         this.store(request.buffer, key, out);

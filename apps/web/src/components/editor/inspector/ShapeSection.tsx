@@ -23,6 +23,7 @@ import type {
   ShapeStyle,
   FillStyle,
   StrokeStyle,
+  VisualizerSettings,
 } from "@openreel/core";
 import {
   getMotionShaderDef,
@@ -129,6 +130,35 @@ const StrokeStyleSelector: React.FC<{
   );
 };
 
+const VISUALIZER_KINDS = [["bars", "Bars"], ["wave", "Wave"], ["circle", "Circle"]] as const;
+
+function VisualizerControls({ clipId, settings }: { clipId: string; settings: VisualizerSettings }) {
+  const t = useT();
+  const tracks = useProjectStore((state) => state.project.timeline.tracks);
+  const update = (changes: Partial<VisualizerSettings>) => useProjectStore.getState().updateShapeVisualizer(clipId, changes);
+  const heard = tracks.filter((track) => track.clips.length > 0 && (track.type === "audio" || track.type === "video"));
+  const value = settings.trackId && heard.some((track) => track.id === settings.trackId) ? settings.trackId : "all";
+  return (
+    <Card className="min-w-0 space-y-3 rounded-[7px] border border-transparent bg-bg-2 p-3 text-fg shadow-none">
+      <ToggleGroup type="single" aria-label={t("Visualizer style")} className="grid grid-cols-3 gap-1" value={settings.kind}
+        onValueChange={(kind) => { if (kind) update({ kind: kind as VisualizerSettings["kind"] }); }}>
+        {VISUALIZER_KINDS.map(([kind, label]) => <ToggleGroupItem key={kind} value={kind} className="h-[30px] text-xs">{t(label)}</ToggleGroupItem>)}
+      </ToggleGroup>
+      <div className="flex items-center justify-between gap-3 text-[12px] text-fg-2">
+        <span>{t("Listens to")}</span>
+        <Select value={value} onValueChange={(trackId) => update({ trackId: trackId === "all" ? undefined : trackId })}>
+          <SelectTrigger aria-label={t("Listens to")} className="h-[30px] w-[150px] text-xs"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("All sound")}</SelectItem>
+            {heard.map((track) => <SelectItem key={track.id} value={track.id}>{track.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <SliderField label={t("Movement")} value={Math.round((settings.sensitivity ?? 1) * 100)} min={25} max={200} step={5} unit="%" onChange={(percent) => update({ sensitivity: percent / 100 })} />
+    </Card>
+  );
+}
+
 const ShapeTypeDisplay: React.FC<{
   shapeType: string;
 }> = ({ shapeType }) => {
@@ -221,14 +251,14 @@ export const ShapeSection: React.FC<ShapeSectionProps> = ({ clipId }) => {
 
   return (
     <fieldset key={`${project.id}:${clipId}`} className="min-w-0 space-y-4 border-0 p-0" disabled={exporting || operationLocked || !project.timeline.tracks.some(track => track.id === shapeClip.trackId && !track.locked)}>
-      <ShapeTypeDisplay shapeType={shapeType} />
+      {shapeClip.visualizer ? <VisualizerControls clipId={clipId} settings={shapeClip.visualizer} /> : <ShapeTypeDisplay shapeType={shapeType} />}
 
       <Card className="min-w-0 rounded-[7px] border shadow-none border-transparent bg-bg-2 text-fg p-3">
         <div className="space-y-2">
           <span className="text-[12px] leading-5 text-fg font-medium">
             {t("Fill")}
           </span>
-          <ToggleGroup type="single"
+          {!shapeClip.visualizer && <ToggleGroup type="single"
             aria-label={t("Fill Type")} className="grid grid-cols-2 gap-1"
             value={style.fill?.type === "shader" ? "shader" : "solid"}
             onValueChange={(fillType) => {
@@ -260,7 +290,7 @@ export const ShapeSection: React.FC<ShapeSectionProps> = ({ clipId }) => {
           >
             <ToggleGroupItem value="solid" className="h-[30px] text-xs">{t("Solid")}</ToggleGroupItem>
             <ToggleGroupItem value="shader" className="h-[30px] text-xs">{t("Shader")}</ToggleGroupItem>
-          </ToggleGroup>
+          </ToggleGroup>}
           {style.fill?.type === "shader" && style.fill.shader ? (
             <ShapeShaderFillControls
               historyKey={`${project.id}:${clipId}`}
@@ -311,7 +341,7 @@ export const ShapeSection: React.FC<ShapeSectionProps> = ({ clipId }) => {
         </div>
       </Card>
 
-      <Card className="min-w-0 rounded-[7px] border shadow-none border-transparent bg-bg-2 text-fg p-3">
+      {!shapeClip.visualizer && <Card className="min-w-0 rounded-[7px] border shadow-none border-transparent bg-bg-2 text-fg p-3">
         <div className="space-y-2">
           <span className="text-[12px] leading-5 text-fg font-medium">
             {t("Stroke")}
@@ -362,9 +392,9 @@ export const ShapeSection: React.FC<ShapeSectionProps> = ({ clipId }) => {
             }
           />
         </div>
-      </Card>
+      </Card>}
 
-      {shapeType === "rectangle" && (
+      {shapeType === "rectangle" && !shapeClip.visualizer && (
         <Card className="min-w-0 rounded-[7px] border shadow-none border-transparent bg-bg-2 text-fg p-3">
           <div className="space-y-2">
             <span className="text-[12px] leading-5 text-fg font-medium">

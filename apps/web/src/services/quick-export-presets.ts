@@ -1,7 +1,7 @@
 import { readBwfPrefs } from "./export-bwf-prefs";
 import type { AudioExportSettings, VideoExportSettings } from "@openreel/core";
 
-export type QuickExportPresetId = "mp4" | "4k" | "1080p-high" | "1080p-60" | "wav" | "bwf" | "ac3" | "eac3";
+export type QuickExportPresetId = "mp4" | "4k" | "1080p-high" | "1080p-60" | "mp3" | "m4a" | "wav" | "bwf" | "ac3" | "eac3";
 export type QuickVideoExportSettings = Pick<VideoExportSettings, "width" | "height" | "frameRate" | "format" | "codec"> & Partial<VideoExportSettings>;
 
 type QuickExportPreset = {
@@ -10,7 +10,7 @@ type QuickExportPreset = {
   description: string;
 } & (
   | { kind: "video"; settings: QuickVideoExportSettings }
-  | { kind: "audio"; settings: Partial<AudioExportSettings>; /** File extension the save dialog offers. */ extension: "wav" | "ac3" | "ec3" }
+  | { kind: "audio"; settings: Partial<AudioExportSettings>; /** File extension the save dialog offers. */ extension: "mp3" | "m4a" | "wav" | "ac3" | "ec3" }
 );
 
 /** The retained quick exports always cover the entire timeline. */
@@ -39,6 +39,18 @@ export function getQuickExportPresets(project: {
       id: "1080p-60", label: "1080p 60fps", kind: "video",
       description: "1920×1080 · 60 fps · 25 Mbps",
       settings: { width: 1920, height: 1080, frameRate: 60, format: "mp4", codec: "h264", bitrate: 25000, quality: 95 },
+    },
+    {
+      id: "mp3", label: "Audio Only (MP3)", kind: "audio",
+      description: "Small file · plays everywhere · 192 kbps",
+      settings: { format: "mp3", sampleRate: 48000, channels: 2, bitrate: 192 },
+      extension: "mp3",
+    },
+    {
+      id: "m4a", label: "Audio Only (M4A)", kind: "audio",
+      description: "Small file · clearer than MP3 · 192 kbps AAC",
+      settings: { format: "aac", sampleRate: 48000, channels: 2, bitrate: 192 },
+      extension: "m4a",
     },
     {
       id: "wav", label: "Audio Only (WAV)", kind: "audio",

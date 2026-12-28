@@ -159,3 +159,25 @@
 /* The part of a clip where its last frame is held. */
 .clip-hold { display: flex; align-items: end; justify-content: end; padding: 2px; color: #fff; border-left: 1px dashed rgb(255 255 255 / .75);
   background: repeating-linear-gradient(135deg, rgb(0 0 0 / .38) 0 5px, rgb(0 0 0 / .2) 5px 10px); }
+
+/* Sound properties */
+.simple-audio { min-width: 0; margin: 0; padding: 4px 0 12px; border: 0; display: grid; gap: 10px; }
+.simple-audio-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 64px; align-items: center; gap: 10px; font-size: 12px; color: var(--fg-2); }
+.simple-audio-link { justify-self: start; height: auto; padding: 0; font-size: 12px; font-weight: 400; color: var(--accent); }
+.simple-audio-main { width: 100%; height: 34px; margin: 4px 0 2px; font-size: 13px; }
+.simple-audio-toggle { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.simple-audio-toggle > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.simple-audio-toggle label { font-size: 13px; color: var(--fg); }
+.simple-audio-toggle p { margin: -4px 0 0; font-size: 12px; line-height: 1.4; color: var(--fg-3); }
+.simple-audio-progress { display: grid; gap: 6px; font-size: 12px; color: var(--fg-2); }
+.simple-audio-buttons { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.simple-audio-buttons button { height: 30px; font-size: 12px; font-weight: 400; }
+
+/* Audio effects to click or drag */
+.audio-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+.audio-tiles button { height: auto; min-width: 0; padding: 0; display: flex; flex-direction: column; align-items: stretch; gap: 5px; font-size: 12px; font-weight: 400; text-align: center; white-space: normal; color: var(--fg-2); cursor: grab; }
+.audio-tiles button:hover { background: none; color: var(--fg); }
+.audio-tiles button > span { height: 58px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-2); color: var(--c-audio-waveform); }
+.audio-tiles button:hover > span { border-color: var(--border-strong); background: var(--hover); }
+.audio-tiles svg { width: 72px; height: 42px; }
+.audio-tiles-title { margin: 18px 0 8px; font-size: 13px; font-weight: 600; }

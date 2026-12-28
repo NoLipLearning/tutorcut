@@ -1,3 +1,4 @@
+import { onVisualizerSoundReady } from "@openreel/core/audio/visualizer";
 import { selectVoiceOverPlaybackMuted, useVoiceOverStore } from "../../services/voiceover/voiceover-recorder";
 import { followWarpFootage } from "../../services/warp-footage";
 import { consumedMaskId } from "@openreel/core/video/content-aware-fill/apply";
@@ -228,6 +229,16 @@ import type {
 } from "@openreel/core";
 
 // Immersive video UI: loaded the first time the VR view is switched on or the VR Properties dialog is opened.
+/** Unscaled size in project pixels, as canvas-renderers draws it, so the selection box fits the shape. */
+const graphicBaseSize = (clip: ShapeClip | SVGClip | StickerClip, canvasWidth: number, canvasHeight: number) => {
+  if (!("shapeType" in clip)) return { width: 200, height: 200 };
+  const base = Math.min(canvasWidth, canvasHeight);
+  const box = clip.extent && ["rectangle", "circle", "ellipse", "line"].includes(clip.shapeType) ? clip.extent : null;
+  return box
+    ? { width: (box.width * base) / 1080, height: (box.height * base) / 1080 }
+    : { width: base * 0.15, height: base * 0.15 };
+};
+
 const VrMonitorOverlay = React.lazy(() => import("./preview/VrMonitorOverlay").then((m) => ({ default: m.VrMonitorOverlay })));
 const VrPropertiesDialog = React.lazy(() => import("./VrPropertiesDialog").then((m) => ({ default: m.VrPropertiesDialog })));
 const SpatialPathOverlay = React.lazy(() => import("./preview/SpatialPathOverlay").then((m) => ({ default: m.SpatialPathOverlay })));
@@ -6909,6 +6920,8 @@ export const Preview: React.FC = () => {
 
   const [previewInvalidateCounter, setPreviewInvalidateCounter] = useState(0);
   const handledPreviewInvalidateRef = useRef(0);
+  // A visualizer draws flat until its sound has been analysed.
+  useEffect(() => onVisualizerSoundReady(() => setPreviewInvalidateCounter((c) => c + 1)), []);
   useEffect(() => {
     const handler = () => {
       processedAudioBufferCacheRef.current.clear();
@@ -7351,8 +7364,7 @@ export const Preview: React.FC = () => {
         baseWidth = canvasHeight * svgAspect;
       }
     } else {
-      baseWidth = 200;
-      baseHeight = 200;
+      ({ width: baseWidth, height: baseHeight } = graphicBaseSize(selectedShapeClip, canvasWidth, canvasHeight));
     }
 
     const shapeWidth = baseWidth * transform.scale.x * displayScale;
@@ -7429,8 +7441,7 @@ export const Preview: React.FC = () => {
           baseWidth = canvasHeight * svgAspect;
         }
       } else {
-        baseWidth = 200;
-        baseHeight = 200;
+        ({ width: baseWidth, height: baseHeight } = graphicBaseSize(clip, canvasWidth, canvasHeight));
       }
 
       const shapeWidth = baseWidth * transform.scale.x * displayScale;

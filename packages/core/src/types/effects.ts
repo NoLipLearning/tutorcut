@@ -567,6 +567,7 @@ export const AUDIO_EFFECT_TYPES = [
   "spectralRepair",
   "enhanceSpeech",
   "reduceReverb",
+  "pitchShift",
   "fadeIn",
   "fadeOut",
   "chorus",

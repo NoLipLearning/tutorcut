@@ -79,6 +79,7 @@ export const useEditorWorkspaceStore = create<{
   /** Marker picked in the Markers panel or on the ruler (highlighted in both). */
   selectedMarkerId: string | null;
   setSelectedMarkerId: (id: string | null) => void;
+  /** "effects" exists on the simple screen only; the full screen shows music for it. */
   audioSource: string;
   setAudioSource: (source: string) => void;
   textSource: string;
@@ -164,7 +165,7 @@ export const useEditorWorkspaceStore = create<{
   setEditingMarkerId: (editingMarkerId) => set({ editingMarkerId }),
   selectedMarkerId: null,
   setSelectedMarkerId: (selectedMarkerId) => set({ selectedMarkerId }),
-  audioSource: "music",
+  audioSource: "effects",
   setAudioSource: (audioSource) => set({ audioSource }),
   graphicsSource: "shapes",
   setGraphicsSource: (graphicsSource) => set({ graphicsSource }),

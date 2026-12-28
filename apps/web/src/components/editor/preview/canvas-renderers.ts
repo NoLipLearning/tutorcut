@@ -36,6 +36,7 @@ import {
 import type { SubtitleStyle } from "@openreel/core";
 import { applyObjectRemovalToBitmap, clipHasObjectRemoval } from "@openreel/core/video/content-aware-fill/apply";
 import { drawOverlayLayerWithBlend, overlayBlendAlpha, clipHasWarp, applyWarpStabilizer, getSpeedEngine, type BlendMode } from "@openreel/core";
+import { drawVisualizer, visualizerLevelsAt } from "@openreel/core/audio/visualizer";
 import { samplePositionPath } from "@openreel/core/animation/spatial-path";
 import { displayLayoutWidth, normalizeSequencePar, withDisplaySpace } from "@openreel/core/video/sequence-par";
 import {
@@ -1272,6 +1273,7 @@ const renderShapeOnly = (
   shapeClip: ShapeClip,
   canvasWidth: number,
   canvasHeight: number,
+  time: number,
 ): void => {
   const { shapeType, style, transform } = shapeClip;
 
@@ -1303,6 +1305,16 @@ const renderShapeOnly = (
       : null;
   const boxX = box ? (0.5 - (transform.anchor?.x ?? 0.5)) * box.w : 0;
   const boxY = box ? (0.5 - (transform.anchor?.y ?? 0.5)) * box.h : 0;
+
+  if (shapeClip.visualizer) {
+    if (box) {
+      ctx.globalAlpha = alpha * (style.fill?.opacity ?? 1);
+      const levels = visualizerLevelsAt(useProjectStore.getState().project, shapeClip.visualizer, time);
+      drawVisualizer(ctx, shapeClip.visualizer.kind, levels, boxX, boxY, box.w, box.h, style.fill?.color ?? "#ffffff");
+    }
+    ctx.restore();
+    return;
+  }
 
   const strokeScale = baseSize / 1080;
   ctx.fillStyle = style.fill?.color || "#3b82f6";
@@ -1522,6 +1534,7 @@ const renderGraphicClipLayer = (
         transformedClip as ShapeClip,
         canvasWidth,
         canvasHeight,
+        time,
       );
     }
   });

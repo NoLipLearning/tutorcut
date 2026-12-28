@@ -479,6 +479,11 @@ export type AudioAction =
       /** Turn live ducking on a clip on (config) or off (null). The dip follows the dialogue clips. */
       type: "audio/setLiveDucking";
       params: { clipId: string; config: LiveDuckingConfig | null };
+    }
+  | {
+      /** Lower every other track while this clip plays (config), or stop (null). */
+      type: "audio/setEmphasis";
+      params: { clipId: string; config: { amountDb: number; fadeMs: number } | null };
     };
 
 // Subtitle actions

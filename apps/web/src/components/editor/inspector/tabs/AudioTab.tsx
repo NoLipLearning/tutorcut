@@ -17,6 +17,8 @@ import {
 import { VoiceOverPanel } from "../VoiceOverPanel";
 import { InspectorSection } from "../shell/InspectorSection";
 import { lazyWithRetry } from "../lazy-retry";
+import { useSimpleScreen } from "../../../../stores/screen-store";
+import { SimpleAudioProperties } from "../SimpleAudioProperties";
 import { useT } from "@openreel/i18n/react";
 
 // The spectral editor (spectrogram, selection tools, worker client) loads when its section is first opened, never with the editor shell.
@@ -24,6 +26,9 @@ const NativePluginsSection = lazyWithRetry(() => import("../NativePluginsSection
 // Reduce Reverb (section, service, job status) loads when the Audio tab renders it, never with the editor shell.
 const ReduceReverbSection = lazyWithRetry(() => import("../ReduceReverbSection"));
 const SpectralEditor = lazyWithRetry(() => import("../../../audio-spectral/SpectralEditor"));
+
+const MORE_TOOL_SECTIONS = ["essential-sound", "enhance-speech", "reduce-reverb", "native-plugins", "clip-audio", "audio-channels", "surround-pan",
+  "audio-repair", "spectral-editing", "advanced-audio", "voice-over", "auto-cut-silence", "beat-sync", "background-noise-removal", "audio-effects", "audio-ducking"];
 
 interface AudioTabProps {
   clipId: string;
@@ -49,7 +54,8 @@ export const AudioTab: React.FC<AudioTabProps> = ({
 
   const surround = useProjectStore((state) => getChannelLayout(state.project.settings) === "5.1");
 
-  return (
+  const simple = useSimpleScreen();
+  const tools = (
     <>
       {showAudioEffects && clip && (
         <InspectorSection title={t("Essential Sound")} sectionId="essential-sound" defaultOpen>
@@ -159,6 +165,15 @@ export const AudioTab: React.FC<AudioTabProps> = ({
             <AudioDuckingSection clipId={clipId} />
           </InspectorSection>
         )}
+      </InspectorSection>
+    </>
+  );
+  if (!simple) return tools;
+  return (
+    <>
+      <SimpleAudioProperties clipId={clipId} />
+      <InspectorSection title={t("More audio tools")} sectionId="more-audio-tools" sectionIds={MORE_TOOL_SECTIONS} defaultOpen={false}>
+        {tools}
       </InspectorSection>
     </>
   );

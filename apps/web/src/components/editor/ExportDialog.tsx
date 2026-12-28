@@ -173,7 +173,7 @@ interface ExportDialogProps {
   hasAudio?: boolean;
   markedRange?: VideoExportSettings["range"] | null;
   /** When set, the Custom tab offers an audio-only Broadcast WAV export (a quick export preset id). */
-  onExportAudio?: (preset: "bwf") => void;
+  onExportAudio?: (preset: "bwf" | "mp3" | "m4a" | "wav") => void;
 }
 
 type AspectRatioType = "vertical" | "square" | "horizontal";
@@ -1368,6 +1368,18 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
                 {t("Images & GIF")}
               </TabsTrigger>
             </TabsList>
+
+            {onExportAudio && hasAudio && activeTab === "presets" && (
+              <div className="flex flex-wrap items-center gap-2 px-1" data-testid="export-audio-only">
+                <span className="text-[13px] font-semibold text-fg">{t("Sound only")}</span>
+                <span className="mr-auto text-[11px] text-fg-muted">{t("MP3 plays everywhere. WAV is full quality.")}</span>
+                {([["mp3", "MP3"], ["m4a", "M4A"], ["wav", "WAV"]] as const).map(([id, name]) => (
+                  <Button key={id} type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={duration <= 0}
+                    aria-label={t("Export sound as {format}", { format: name })}
+                    onClick={() => { onExportAudio(id); onClose(); }}>{name}</Button>
+                ))}
+              </div>
+            )}
 
             {sourceMatch && activeTab === "presets" && (
               <div

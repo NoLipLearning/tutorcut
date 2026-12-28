@@ -30,6 +30,7 @@ import { getMotionShaderDef } from "../motion/shaders";
 import { padSvgForRaster, planSvgRaster } from "./svg-raster";
 import { overlayBlendAlpha } from "./blend-opacity";
 import { drawShapePathCentered } from "./shape-path";
+import { drawVisualizer, type VisualizerLevels } from "../audio/visualizer";
 
 interface AnimatedGraphicState {
   transform: Transform;
@@ -110,6 +111,7 @@ export class GraphicsEngine {
       ...(params.pathData !== undefined ? { pathData: params.pathData } : {}),
       ...(params.closed !== undefined ? { closed: params.closed } : {}),
       ...(params.extent ? { extent: params.extent } : {}),
+      ...(params.visualizer ? { visualizer: params.visualizer } : {}),
       metadata: params.metadata,
     };
 
@@ -284,6 +286,7 @@ export class GraphicsEngine {
       blendMode?: import("../video/types").BlendMode;
       blendOpacity?: number;
       emphasisAnimation?: EmphasisAnimation;
+      visualizer?: ShapeClip["visualizer"];
     },
   ): ShapeClip | undefined {
     const existing = this.shapeClips.get(id);
@@ -291,6 +294,7 @@ export class GraphicsEngine {
 
     const updatedClip: ShapeClip = {
       ...existing,
+      ...(updates.visualizer ? { visualizer: updates.visualizer } : {}),
       startTime: updates.startTime ?? existing.startTime,
       duration: updates.duration ?? existing.duration,
       transform: updates.transform
@@ -429,6 +433,7 @@ export class GraphicsEngine {
    * @param time - Time in seconds to render at (for animations)
    * @param width - Canvas width in pixels
    * @param height - Canvas height in pixels
+   * @param levels - The sound at this moment, for a visualizer
    * @returns Rendered canvas and dimensions
    */
   async renderGraphic(
@@ -436,6 +441,7 @@ export class GraphicsEngine {
     time: number,
     width: number,
     height: number,
+    levels?: VisualizerLevels,
   ): Promise<GraphicRenderResult> {
     const canvas =
       typeof OffscreenCanvas !== "undefined"
@@ -464,7 +470,7 @@ export class GraphicsEngine {
 
     switch (graphic.type) {
       case "shape":
-        this.renderShape(ctx, graphic as ShapeClip, width, height, time, animatedState.transform.anchor);
+        this.renderShape(ctx, graphic as ShapeClip, width, height, time, animatedState.transform.anchor, levels);
         break;
       case "svg":
         await this.renderSVG(
@@ -491,6 +497,7 @@ export class GraphicsEngine {
     height: number,
     time: number,
     anchor?: { x: number; y: number },
+    levels?: VisualizerLevels,
   ): void {
     const { style, shapeType } = shape;
     // applyTransform set the clip's animated opacity (incl. blend opacity); fill and stroke opacity multiply it.
@@ -514,6 +521,16 @@ export class GraphicsEngine {
       ctx.shadowBlur = style.shadow.blur;
       ctx.shadowOffsetX = style.shadow.offsetX;
       ctx.shadowOffsetY = style.shadow.offsetY;
+    }
+
+    if (shape.visualizer) {
+      if (levels && box) {
+        const at = { x: (0.5 - (anchor?.x ?? 0.5)) * box.w, y: (0.5 - (anchor?.y ?? 0.5)) * box.h };
+        ctx.globalAlpha = baseAlpha * (style.fill.opacity ?? 1);
+        drawVisualizer(ctx, shape.visualizer.kind, levels, at.x, at.y, box.w, box.h, style.fill.color ?? "#ffffff");
+      }
+      ctx.restore();
+      return;
     }
 
     ctx.beginPath();

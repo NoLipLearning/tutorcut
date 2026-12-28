@@ -409,6 +409,8 @@ export function createHistorySlice(
                 points: shapeData.points,
                 pathData: shapeData.pathData,
                 closed: shapeData.closed,
+                extent: shapeData.extent,
+                visualizer: shapeData.visualizer,
               },
               targetTrackId,
               shapeData.startTime,

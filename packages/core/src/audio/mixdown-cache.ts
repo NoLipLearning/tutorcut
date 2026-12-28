@@ -140,6 +140,8 @@ export function audioRangeFingerprint(project: Project, start: number, duration:
     parts.push(`r${hashOf(project.timeline, () => routingFingerprintInput(project.timeline).buses)}`);
   }
   if (compound.length > 0) parts.push(`c${hashOf(compound, () => compound)}`);
+  // A lowered clip hears clips just outside the window too: their fades reach into it.
+  const reach = project.timeline.tracks.some((t) => t.clips.some((c) => c.metadata?.liveDucking || c.metadata?.emphasize)) ? 3 : 0;
   const mediaIds = new Set<string>();
   for (const definition of compound) {
     for (const t of definition.content.tracks) for (const c of t.clips) mediaIds.add(c.mediaId);
@@ -150,7 +152,7 @@ export function audioRangeFingerprint(project: Project, start: number, duration:
     const clips: string[] = [];
     for (const clip of track.clips) {
       const clipEnd = clip.startTime + clip.duration;
-      const reaches = clip.startTime < end && (unbounded || clipEnd > start);
+      const reaches = clip.startTime < end + reach && (unbounded || clipEnd > start - reach);
       if (!reaches) continue;
       clips.push(audioClipHash(clip));
       mediaIds.add(clip.mediaId);

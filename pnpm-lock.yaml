@@ -535,6 +535,9 @@ importers:
       '@mediabunny/aac-encoder':
         specifier: 1.35.1
         version: 1.35.1(mediabunny@1.25.3(patch_hash=7492c331d3e24037d629b66149e136598bd4ca0d4b4b77bec1a7c68f438d2a5a))
+      '@mediabunny/mp3-encoder':
+        specifier: 1.35.1
+        version: 1.35.1(mediabunny@1.25.3(patch_hash=7492c331d3e24037d629b66149e136598bd4ca0d4b4b77bec1a7c68f438d2a5a))
       '@mediapipe/tasks-vision':
         specifier: ^0.10.35
         version: 0.10.35
@@ -1968,6 +1971,11 @@ packages:
 
   '@mediabunny/aac-encoder@1.35.1':
     resolution: {integrity: sha512-kZ9teOXLQEL8xyT0eRvM69vRlZaACPHllM1kGn+HTz+7OsWgj1GRVgq88/9QFRFFqP+UoE8vWZytAlTTc5mh2g==}
+    peerDependencies:
+      mediabunny: ^1.0.0
+
+  '@mediabunny/mp3-encoder@1.35.1':
+    resolution: {integrity: sha512-iY6FcPs7GbHMs/ASPmdzwojKcBN4AfMa+zFh4KNZNaLToyR7aEZILj9FsPVJA11bshaoo80dTaBcn69i33JHVA==}
     peerDependencies:
       mediabunny: ^1.0.0
 
@@ -7102,6 +7110,10 @@ snapshots:
       - supports-color
 
   '@mediabunny/aac-encoder@1.35.1(mediabunny@1.25.3(patch_hash=7492c331d3e24037d629b66149e136598bd4ca0d4b4b77bec1a7c68f438d2a5a))':
+    dependencies:
+      mediabunny: 1.25.3(patch_hash=7492c331d3e24037d629b66149e136598bd4ca0d4b4b77bec1a7c68f438d2a5a)
+
+  '@mediabunny/mp3-encoder@1.35.1(mediabunny@1.25.3(patch_hash=7492c331d3e24037d629b66149e136598bd4ca0d4b4b77bec1a7c68f438d2a5a))':
     dependencies:
       mediabunny: 1.25.3(patch_hash=7492c331d3e24037d629b66149e136598bd4ca0d4b4b77bec1a7c68f438d2a5a)
 

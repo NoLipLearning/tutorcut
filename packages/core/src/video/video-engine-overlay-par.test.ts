@@ -213,7 +213,7 @@ describe("VideoEngine overlays in a non-square-PAR sequence", () => {
     });
     const target = { drawImage: vi.fn() };
     await engine.renderShapeClipToCanvasCtx(target, shape, 0, 720, 480);
-    expect(renderGraphic.mock.calls[0].slice(2)).toEqual([720, 480]);
+    expect(renderGraphic.mock.calls[0].slice(2, 4)).toEqual([720, 480]);
     expect(target.drawImage).toHaveBeenCalledWith(layout, 0, 0);
   });
 });

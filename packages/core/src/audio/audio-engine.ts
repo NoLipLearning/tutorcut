@@ -33,7 +33,8 @@ import {
 } from "./clip-audio-resolution";
 import { scheduleVolumeAutomationOnGain } from "./clip-volume-automation";
 import { schedulePanAutomationOnParam } from "./clip-pan-automation";
-import { shouldPreservePitch, timeStretchChannels } from "./time-stretch";
+import { PITCH_SHIFT_EFFECT_TYPE, clipPitchRatio } from "./pitch-shift";
+import { timeStretchChannels } from "./time-stretch";
 import { getSharedStretchCache } from "./stretch-cache";
 import { getSharedSpectralRepairCache } from "./spectral/spectral-repair-cache";
 import { SPECTRAL_REPAIR_EFFECT_TYPE, getSpectralRepairRegions, type SpectralRegion } from "./spectral/spectral-regions";
@@ -84,6 +85,8 @@ const FAILED_AUDIO_DECODE_RETRY_MS = 5000;
 // An extra zero sample would shift every sample when that range is reversed.
 const audioFrameCount = (seconds: number, sampleRate: number) => Math.max(1, Math.ceil(seconds * sampleRate - 1e-7));
 
+const DECODE_LEAD_IN_SECONDS = 0.1;
+
 type MediaBunnyAudioInput = {
   getPrimaryAudioTrack(): Promise<import("mediabunny").InputAudioTrack | null>;
   getAudioTracks(): Promise<import("mediabunny").InputAudioTrack[]>;
@@ -94,6 +97,8 @@ export class SegmentedAudioDecoder {
   private input: MediaBunnyAudioInput | null = null;
   private sink: InstanceType<typeof import("mediabunny").AudioBufferSink> | null = null;
   private initialized = false;
+  /** Sample rate of the track, 0 until initialized. */
+  sampleRate = 0;
 
   constructor(
     private readonly file: File | Blob,
@@ -129,6 +134,7 @@ export class SegmentedAudioDecoder {
         return false;
       }
 
+      this.sampleRate = audioTrack.sampleRate;
       this.sink = new AudioBufferSink(audioTrack);
       this.initialized = true;
       return true;
@@ -146,7 +152,10 @@ export class SegmentedAudioDecoder {
       return;
     }
 
-    for await (const wrapped of this.sink.buffers(startTime, endTime)) {
+    // AAC, MP3 and Opus blocks overlap: the first block after a jump is only half there. Decoding starts a little
+    // earlier and drops that part, so a file read in pieces has no dip where the pieces meet.
+    for await (const wrapped of this.sink.buffers(startTime > 0 ? Math.max(0, startTime - DECODE_LEAD_IN_SECONDS) : startTime, endTime)) {
+      if (startTime > 0 && wrapped.timestamp + wrapped.duration <= startTime) continue;
       yield wrapped;
     }
   }
@@ -794,19 +803,20 @@ export class AudioEngine {
     }
     // Maintain audio pitch: time-stretch the source excerpt to timeline length and play it at 1x,
     // instead of letting playbackRate resample it (which shifts pitch with speed).
-    const stretch = shouldPreservePitch(speed, clipInfo.pitchCorrection);
+    const pitch = clipPitchRatio(speed, clipInfo.pitchCorrection, clipInfo.effects);
+    const stretch = pitch !== null;
     let playSpeed = speed, processDuration = sourceDuration;
     if (stretch) {
       // Shared with the preview: the same clip range at the same speed is stretched once (off the main thread
       // where workers exist) and reused by later exports and passes.
       const cached = await getSharedStretchCache((channels, sampleRate) => this.buildStretchBuffer(channels, sampleRate)).request({
-        buffer: audioBuffer, speed, start: sourceOffset, end: sourceOffset + sourceDuration,
+        buffer: audioBuffer, speed, ...(pitch !== 1 ? { pitch } : {}), start: sourceOffset, end: sourceOffset + sourceDuration,
       });
       if (cached) {
         processingBuffer = reversed ? this.reversedCopy(cached) : cached;
       } else {
         const excerpt = reversed ? processingBuffer : this.extractAudioSegment(audioBuffer, sourceOffset, sourceDuration);
-        processingBuffer = this.stretchAudioBuffer(excerpt, speed);
+        processingBuffer = this.stretchAudioBuffer(excerpt, speed, pitch);
       }
       processingOffset = 0;
       playSpeed = 1;
@@ -874,7 +884,7 @@ export class AudioEngine {
   }> {
     const enabledEffects = clipInfo.effects.filter(
       (effect) =>
-        effect.enabled && effect.type !== "pan" && effect.type !== "fadeIn" && effect.type !== "fadeOut" && effect.type !== SPECTRAL_REPAIR_EFFECT_TYPE && effect.type !== ENHANCE_SPEECH_EFFECT_TYPE && effect.type !== REDUCE_REVERB_EFFECT_TYPE && effect.type !== NATIVE_PLUGIN_EFFECT_TYPE,
+        effect.enabled && effect.type !== "pan" && effect.type !== "fadeIn" && effect.type !== "fadeOut" && effect.type !== PITCH_SHIFT_EFFECT_TYPE && effect.type !== SPECTRAL_REPAIR_EFFECT_TYPE && effect.type !== ENHANCE_SPEECH_EFFECT_TYPE && effect.type !== REDUCE_REVERB_EFFECT_TYPE && effect.type !== NATIVE_PLUGIN_EFFECT_TYPE,
     );
 
     if (
@@ -1073,10 +1083,10 @@ export class AudioEngine {
     return out;
   }
 
-  private stretchAudioBuffer(buffer: AudioBuffer, speed: number): AudioBuffer {
+  private stretchAudioBuffer(buffer: AudioBuffer, speed: number, pitch: number): AudioBuffer {
     const channels: Float32Array[] = [];
     for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(buffer.getChannelData(c));
-    const stretched = timeStretchChannels(channels, buffer.sampleRate, speed);
+    const stretched = timeStretchChannels(channels, buffer.sampleRate, speed, pitch);
     const out = this.audioContext!.createBuffer(buffer.numberOfChannels, Math.max(1, stretched[0]?.length ?? 1), buffer.sampleRate);
     stretched.forEach((data, c) => out.getChannelData(c).set(data));
     return out;
@@ -1112,7 +1122,8 @@ export class AudioEngine {
       return false;
     }
 
-    if ((clipInfo.speed ?? 1) !== 1 || clipInfo.reversed || clipInfo.effects.some((effect) => effect.enabled && effect.type !== "pan")) {
+    // Sound at another rate is joined first and converted as one piece: converting each block alone leaves faint ticks.
+    if (decoder.sampleRate !== context.sampleRate || (clipInfo.speed ?? 1) !== 1 || clipInfo.reversed || clipInfo.effects.some((effect) => effect.enabled && effect.type !== "pan")) {
       let assembled: AudioBuffer | null = null;
       for await (const wrapped of decoder.buffers(rangeStart, rangeEnd)) {
         const overlapStart = Math.max(rangeStart, wrapped.timestamp);

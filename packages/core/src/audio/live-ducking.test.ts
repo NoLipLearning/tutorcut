@@ -180,3 +180,46 @@ describe("audio/setLiveDucking action", () => {
     expect(p.timeline.tracks[1].clips[0].metadata).toBeUndefined();
   });
 });
+
+describe("lower other sound", () => {
+  const emphasize = { enabled: true, amountDb: 12, fadeMs: 200 };
+  const voice = clip("v", "dlg", 5, 4, { metadata: { emphasize } });
+  const music = clip("m", "mus", 0, 20);
+
+  it("lowers clips on other tracks while the clip plays, and only then", () => {
+    const lane = resolveClipVolumeAutomation(music, project([voice], music).timeline);
+    expect(gainAt(lane, 2)).toBeCloseTo(1, 5);
+    expect(gainAt(lane, 7)).toBeCloseTo(DB12, 5);
+    expect(gainAt(lane, 12)).toBeCloseTo(1, 5);
+  });
+
+  it("does not lower the clip itself, its own track, or another clip that lowers others", () => {
+    const next = clip("n", "dlg", 6, 1);
+    const loud = clip("m", "mus", 0, 20, { metadata: { emphasize } });
+    expect(resolveClipVolumeAutomation(voice, project([voice], music).timeline)).toEqual([]);
+    expect(resolveClipVolumeAutomation(next, project([voice, next], music).timeline)).toEqual([]);
+    expect(resolveClipVolumeAutomation(loud, project([voice], loud).timeline)).toEqual([]);
+  });
+
+  it("stops when the track that speaks is muted", () => {
+    const p = project([voice], music);
+    const tracks = p.timeline.tracks.map((t) => (t.id === "dlg" ? { ...t, muted: true } : t));
+    expect(resolveClipVolumeAutomation(music, { ...p.timeline, tracks })).toEqual([]);
+  });
+
+  it("takes the lowest dip where two overlap instead of adding them", () => {
+    const deeper = clip("v2", "dlg", 6, 1, { metadata: { emphasize: { ...emphasize, amountDb: 20 } } });
+    const lane = resolveClipVolumeAutomation(music, project([voice, deeper], music).timeline);
+    expect(gainAt(lane, 6.5)).toBeCloseTo(Math.pow(10, -1), 5);
+  });
+
+  it("turns on and off as one undoable step", async () => {
+    const p = project([clip("v", "dlg", 5, 4)], music);
+    const run = (config: unknown, on: Project) => new ActionExecutor().execute(
+      { type: "audio/setEmphasis", id: "a", timestamp: 0, params: { clipId: "v", config } } as Action, on);
+    expect((await run({ amountDb: 12, fadeMs: 200 }, p)).success).toBe(true);
+    expect(p.timeline.tracks[0].clips[0].metadata?.emphasize).toMatchObject({ enabled: true, amountDb: 12 });
+    await run(null, p);
+    expect(p.timeline.tracks[0].clips[0].metadata?.emphasize).toBeUndefined();
+  });
+});

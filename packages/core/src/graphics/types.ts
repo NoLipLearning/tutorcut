@@ -37,6 +37,8 @@ export interface ShapeClip extends GraphicClip {
    * `transform.anchor` is the point of the box that sits on `transform.position`.
    */
   readonly extent?: { readonly width: number; readonly height: number };
+  /** Draws the sound on the timeline inside the shape's box (`extent`) instead of the shape. See audio/visualizer.ts. */
+  readonly visualizer?: import("../audio/visualizer").VisualizerSettings;
 }
 
 export interface SVGClip extends GraphicClip {
@@ -315,6 +317,7 @@ export interface CreateShapeParams {
   readonly closed?: boolean;
   /** Stored on the clip as `extent`; omit to keep the default tile (the width and height above are not drawn). */
   readonly extent?: { readonly width: number; readonly height: number };
+  readonly visualizer?: import("../audio/visualizer").VisualizerSettings;
   readonly metadata?: ClipMetadata;
 }
 

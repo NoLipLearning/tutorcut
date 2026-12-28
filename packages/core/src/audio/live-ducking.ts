@@ -77,7 +77,16 @@ export function dialogueActivityFor(
   timeline: TimelineTracks,
   config: LiveDuckingConfig,
 ): DuckingInterval[] {
-  const raw = findDialogueSources(clip, timeline)
+  return activityOf(findDialogueSources(clip, timeline), clip, config);
+}
+
+/** When `sources` play, seen from the start of `clip`, with short gaps closed. */
+function activityOf(
+  sources: readonly Clip[],
+  clip: Pick<Clip, "startTime" | "duration">,
+  config: LiveDuckingConfig,
+): DuckingInterval[] {
+  const raw = sources
     .map((source) => ({ start: source.startTime - clip.startTime, end: source.startTime + source.duration - clip.startTime }))
     .filter((range) => range.end > -config.releaseMs / 1000 && range.start < clip.duration + config.attackMs / 1000)
     .sort((a, b) => a.start - b.start);
@@ -122,35 +131,73 @@ const valueAt = (points: readonly AutomationPoint[], time: number, initial: numb
 };
 
 /**
+ * "Lower other sound": set on the clip that should be heard (metadata.emphasize), it dips every clip on the other
+ * tracks for as long as it plays. Like live ducking it is worked out from where the clips are, never stored on the
+ * clips it lowers.
+ */
+export const getEmphasis = (clip: Pick<Clip, "metadata">): LiveDuckingConfig | null => {
+  const raw = clip.metadata?.emphasize;
+  if (!raw || typeof raw !== "object" || raw.enabled === false) return null;
+  return normalizeLiveDucking({ amountDb: raw.amountDb, attackMs: raw.fadeMs, releaseMs: raw.fadeMs });
+};
+
+type DuckedClip = Pick<Clip, "id" | "trackId" | "startTime" | "duration" | "metadata">;
+
+const inside = (clip: DuckedClip) => (range: DuckingInterval) => range.end > 0 && range.start < clip.duration;
+
+/** Every dip that applies to `clip`: its own ducking under dialogue, and each clip elsewhere that lowers the rest. */
+function duckingEnvelopesFor(clip: DuckedClip, timeline: TimelineTracks): AutomationPoint[][] {
+  const envelopes: AutomationPoint[][] = [];
+  const add = (config: LiveDuckingConfig, ranges: DuckingInterval[]) => {
+    const heard = ranges.filter(inside(clip));
+    if (heard.length > 0) envelopes.push(duckingEnvelope(heard, config));
+  };
+  const own = getLiveDucking(clip);
+  if (own) add(own, dialogueActivityFor(clip, timeline, own));
+  if (getEmphasis(clip)) return envelopes;
+  // Clips that lower by the same amount share one envelope, so the sound stays down between them.
+  const groups = new Map<string, { config: LiveDuckingConfig; sources: Clip[] }>();
+  for (const track of timeline.tracks) {
+    if (track.id === clip.trackId || track.muted || track.hidden || !DUCKABLE_TRACK_TYPES.includes(track.type)) continue;
+    for (const other of track.clips) {
+      const config = getEmphasis(other);
+      if (!config || !(other.volume > 0) || !(other.duration > 0)) continue;
+      const key = JSON.stringify(config);
+      const group = groups.get(key);
+      if (group) group.sources.push(other);
+      else groups.set(key, { config, sources: [other] });
+    }
+  }
+  for (const { config, sources } of groups.values()) add(config, activityOf(sources, clip, config));
+  return envelopes;
+}
+
+/**
  * The clip's volume lane with live ducking applied: the base lane (or the flat
  * clip volume when it has none) multiplied by the dip under the dialogue
- * clips. Returns `base` untouched when the clip is not ducked or no dialogue
- * overlaps it. Times are seconds from the clip start, values absolute volume.
+ * and emphasised clips. Returns `base` untouched when nothing lowers it. Times are seconds from the clip start, values absolute volume.
  */
 export function applyLiveDuckingToLane(
   clip: Pick<Clip, "id" | "trackId" | "startTime" | "duration" | "volume" | "metadata">,
   timeline: TimelineTracks,
   base: readonly AutomationPoint[],
 ): AutomationPoint[] {
-  const config = getLiveDucking(clip);
-  if (!config) return base as AutomationPoint[];
-  const intervals = dialogueActivityFor(clip, timeline, config).filter(
-    (range) => range.end > 0 && range.start < clip.duration,
-  );
-  if (intervals.length === 0) return base as AutomationPoint[];
-  const envelope = duckingEnvelope(intervals, config);
+  const envelopes = duckingEnvelopesFor(clip, timeline);
+  if (envelopes.length === 0) return base as AutomationPoint[];
+  // Several dips at once do not add up: the lowest one is heard.
+  const dip = (time: number) => Math.min(...envelopes.map((points) => valueAt(points, time, 1)));
   const baseVolume = clampVolume(clip.volume);
   // A lane implicitly starts at the clip volume at t = 0.
   const baseLane = base.length > 0 ? [{ time: 0, value: baseVolume }, ...base.filter((p) => p.time > 0)] : [];
   const times = new Set<number>([0, clip.duration]);
   for (const point of baseLane) times.add(point.time);
-  for (const point of envelope) if (point.time > 0 && point.time < clip.duration) times.add(point.time);
+  for (const envelope of envelopes) for (const point of envelope) if (point.time > 0 && point.time < clip.duration) times.add(point.time);
   return [...times]
     .filter((time) => time >= 0 && time <= clip.duration)
     .sort((a, b) => a - b)
     .map((time) => ({
       time,
-      value: clampVolume(valueAt(baseLane, time, baseVolume) * valueAt(envelope, time, 1)),
+      value: clampVolume(valueAt(baseLane, time, baseVolume) * dip(time)),
     }));
 }
 
@@ -193,7 +240,6 @@ export function planLiveDucking(
 
 /** Stable string of everything that decides a clip's live duck; changes when a dialogue clip moves, trims, appears or goes. */
 export function liveDuckingSignature(clip: Clip, timeline: TimelineTracks): string {
-  const config = getLiveDucking(clip);
-  if (!config) return "";
-  return JSON.stringify([config, applyLiveDuckingToLane(clip, timeline, [])]);
+  const dips = duckingEnvelopesFor(clip, timeline);
+  return dips.length > 0 ? JSON.stringify(dips) : getLiveDucking(clip) ? "ready" : "";
 }

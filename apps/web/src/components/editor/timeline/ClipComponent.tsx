@@ -39,9 +39,10 @@ import { editableTimelineIds, editTimelineSelection, timelineDragRepresentatives
 import { getVisibleRepeatRange } from "./visible-repeat-range";
 import { AudioClipFade } from "./AudioClipFade";
 import { ClipGainLine } from "./ClipGainLine";
+import { AUDIO_TILE_DRAG_MIME } from "../audio-tile-drag";
 import { GAIN_LINE_MIN_TRACK_HEIGHT } from "./clip-gain-geometry";
 import { settleMagneticDrop } from "../../../services/magnetic-tracks";
-import { useScreenStore } from "../../../stores/screen-store";
+import { useScreenStore, useSimpleScreen } from "../../../stores/screen-store";
 import { askReplaceOrAdd } from "./ReplaceDropMenu";
 import { openNestClip } from "../../../services/sequence-commands";
 import { SplitEditBadge } from "./SplitEditBadge";
@@ -400,6 +401,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
   // outgoing transition.
   const readDragKind = (e: React.DragEvent): "effect" | "transition" | null => {
     const types = e.dataTransfer.types;
+    if (types.includes(AUDIO_TILE_DRAG_MIME)) return "effect";
     if (types.includes(EFFECT_DRAG_MIME)) return "effect";
     if (types.includes(TRANSITION_DRAG_MIME)) return "transition";
     // text/plain fallback (some browsers don't preserve custom types)
@@ -534,6 +536,14 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
           return null;
         }
       };
+
+      const audioTile = e.dataTransfer.getData(AUDIO_TILE_DRAG_MIME);
+      if (audioTile) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!track.locked) await (await import("../AudioEffectTiles")).applyAudioTile(audioTile, clip.id);
+        return;
+      }
 
       const text = e.dataTransfer.getData("text/plain");
       const effectPayload = parseEditorEffectDropPayload(
@@ -1039,7 +1049,8 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
     return pinTimelineClip(clip.id);
   }, [keepMounted, clip.id]);
   const isApplyingEffect = effectApplicationClipId === clip.id;
-  const showGainLine = useTimelineStore((state) => state.gainLineTracks[track.id] === true);
+  const simpleScreen = useSimpleScreen();
+  const showGainLine = useTimelineStore((state) => state.gainLineTracks[track.id]) ?? simpleScreen;
   const gainLineTrackHeight = trackHeights.get(track.id) ?? 62;
   const trackBadge = info.trackBadge;
   const hasConfiguredVideoEffects = clip.effects.length > 0 || !!(clip.colorGrading && Object.keys(clip.colorGrading).length);

@@ -247,7 +247,9 @@ const ShapeClipComponentImpl: React.FC<ShapeClipComponentProps> = ({
   const isShape = shapeClip.type === "shape";
   const isSticker = shapeClip.type === "sticker" || shapeClip.type === "emoji";
   const shapeLabel =
-    isShape && "shapeType" in shapeClip
+    isShape && "visualizer" in shapeClip && shapeClip.visualizer
+      ? t("Sound visualizer")
+      : isShape && "shapeType" in shapeClip
       ? shapeClip.shapeType.charAt(0).toUpperCase() +
         shapeClip.shapeType.slice(1)
       : isSticker

@@ -75,6 +75,7 @@ const ACTION_DESCRIPTIONS: Record<
   "audio/setSurroundPan": (params) => (params.pan ? "Set surround position" : "Reset surround position"),
   "audio/setChannelMap": (params) => (params.map ? "Modify audio channels" : "Reset audio channels"),
   "audio/restoreChannelMaps": () => "Modify audio channels",
+  "audio/setEmphasis": (params) => (params.config ? "Lower other sound" : "Stop lowering other sound"),
   "audio/setLiveDucking": (params) => (params.config ? "Duck under dialogue" : "Remove ducking"),
   "subtitle/add": () => "Add subtitle",
   "subtitle/remove": () => "Remove subtitle",
