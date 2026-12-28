@@ -7466,5 +7466,7 @@
   "Person Cut-Out": "Vyříznutá osoba",
   "Sound": "Zvuk",
   "Length": "Délka",
-  "Fast": "Rychlé"
+  "Fast": "Rychlé",
+  "Some media was not saved with the project": "Některá média se s projektem neuložila",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Do složky Media vedle projektu se nepodařilo zapsat: {names}. Zkontrolujte, zda je na disku místo."
 }

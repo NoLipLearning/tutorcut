@@ -7466,5 +7466,7 @@
   "Person Cut-Out": "Person Cut-Out",
   "Sound": "Sound",
   "Length": "Length",
-  "Fast": "Fast"
+  "Fast": "Fast",
+  "Some media was not saved with the project": "Some media was not saved with the project",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Could not write {names} into the Media folder beside the project. Check that the drive has space."
 }

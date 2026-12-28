@@ -7466,5 +7466,7 @@
   "Person Cut-Out": "Kişi Kesme",
   "Sound": "Ses",
   "Length": "Uzunluk",
-  "Fast": "Hızlı"
+  "Fast": "Hızlı",
+  "Some media was not saved with the project": "Bazı medyalar projeyle birlikte kaydedilmedi",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "{names}, projenin yanındaki Media klasörüne yazılamadı. Diskte yer olduğunu kontrol edin."
 }
