@@ -7334,5 +7334,7 @@
   "Show the whole video": "Zobrazit celé video",
   "Scale slider": "Posuvník měřítka",
   "Rotation slider": "Posuvník otočení",
-  "Animated": "Animované"
+  "Animated": "Animované",
+  "Some media was not saved with the project": "Některá média se s projektem neuložila",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Do složky Media vedle projektu se nepodařilo zapsat: {names}. Zkontrolujte, zda je na disku místo."
 }

@@ -7334,5 +7334,7 @@
   "Show the whole video": "Hiện toàn bộ video",
   "Scale slider": "Thanh trượt tỷ lệ",
   "Rotation slider": "Thanh trượt xoay",
-  "Animated": "Có chuyển động"
+  "Animated": "Có chuyển động",
+  "Some media was not saved with the project": "Một số nội dung chưa được lưu cùng dự án",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Không thể ghi {names} vào thư mục Media bên cạnh dự án. Hãy kiểm tra xem ổ đĩa còn chỗ trống không."
 }

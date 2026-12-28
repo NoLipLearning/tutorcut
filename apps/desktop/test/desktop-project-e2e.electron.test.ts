@@ -8,6 +8,9 @@
  *  3. Moved files: the ProRes file moved on disk turns into an offline placeholder on reopen, and the
  *     "Search folder & relink" flow brings it (and its frames) back at the new path.
  *
+ *  4. Media made in the app: a picture that never was a file is written beside the project on save, and is back
+ *     after the folder moved and the app's own storage is gone; without that file, the storage brings it back.
+ *
  * Native file dialogs cannot be driven, so the main process `dialog` functions are stubbed with the paths
  * the test wants to choose; everything else (the shared Open flow, Cmd+S, IPC, lock files, ffmpeg) is real.
  *
@@ -211,6 +214,75 @@ d("project file locking across app instances", () => {
     await vi.waitFor(() => expect(JSON.parse(fs.readFileSync(file, "utf8")).timeline.tracks.length).toBe(editable + 1), { timeout: 15_000, interval: 200 });
     await quit(b);
     expect(fs.existsSync(lockFile)).toBe(false);
+  }, 360_000);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+d("media made in the app", () => {
+  const NAME = "photo1 cut-out.png";
+  const itemOf = (page: any): Promise<any> => E(page, `h.project.getState().project.mediaLibrary.items.find((m) => m.name === "${NAME}")`);
+  const online = (page: any): Promise<unknown> => page.waitForFunction((name: string) => {
+    const item = (window as any).__openreelE2E.project.getState().project.mediaLibrary.items.find((m: any) => m.name === name);
+    return item && !item.isPlaceholder && item.blob instanceof Blob && item.blob.size > 0;
+  }, NAME, { timeout: 60_000 });
+
+  it("is saved with the project and is back after the folder moved and the app's storage is gone", async () => {
+    const dir = path.join(work, "made-here"), file = path.join(dir, "scene.oreel");
+    fs.mkdirSync(dir);
+    const a = await launch(path.join(work, "profile-made"));
+    await createProject(a.page);
+    await stubDialogs(a, { save: file });
+    // The way a scene adds the person it cut out of a photo: a File made in the page, with no path.
+    expect(await a.page.evaluate(async (name: string) => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 48 });
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "red";
+      ctx.fillRect(8, 8, 32, 32);
+      const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), "image/png"));
+      return (await (window as any).__openreelE2E.project.getState().importMedia(new File([blob], name, { type: "image/png" }))).success;
+    }, NAME)).toBe(true);
+    const size = await E(a.page, `h.project.getState().project.mediaLibrary.items.find((m) => m.name === "${NAME}").blob.size`);
+    expect((await itemOf(a.page)).sourceFile.path ?? null).toBeNull();
+    await saveWithShortcut(a.page);
+    await vi.waitFor(() => expect(fs.existsSync(file)).toBe(true), { timeout: 20_000, interval: 200 });
+    const kept = JSON.parse(fs.readFileSync(file, "utf8")).mediaLibrary.items.find((m: any) => m.name === NAME).sourceFile.path;
+    expect(path.dirname(kept)).toBe(path.join(dir, "Media"));
+    expect(fs.statSync(kept).size).toBe(size);
+    // Saving again writes no second copy.
+    await E(a.page, 'h.project.getState().addTrack("audio")');
+    const before = fs.statSync(file).mtimeMs;
+    await saveWithShortcut(a.page);
+    await vi.waitFor(() => expect(fs.statSync(file).mtimeMs).toBeGreaterThan(before), { timeout: 20_000, interval: 200 });
+    expect(fs.readdirSync(path.join(dir, "Media"))).toHaveLength(1);
+    await quit(a);
+
+    const moved = path.join(work, "moved-project");
+    fs.renameSync(dir, moved);
+    const b = await launch(path.join(work, "profile-elsewhere"));
+    await createProject(b.page);
+    await stubDialogs(b, { open: path.join(moved, "scene.oreel") });
+    expect(await E(b.page, "h.projectFile.openEditorProject()")).toBe(true);
+    await online(b.page);
+    expect((await itemOf(b.page)).sourceFile.path).toBe(path.join(moved, "Media", path.basename(kept)));
+    expect(await E(b.page, `h.project.getState().project.mediaLibrary.items.find((m) => m.name === "${NAME}").blob.size`)).toBe(size);
+    // Opening the project that is already open must not lose it either.
+    expect(await E(b.page, "h.projectFile.openEditorProject()")).toBe(true);
+    await online(b.page);
+    await quit(b);
+
+    // The Media folder is gone, but this computer still has the app's own copy.
+    fs.rmSync(path.join(moved, "Media"), { recursive: true });
+    const c = await launch(path.join(work, "profile-made"));
+    await createProject(c.page);
+    await stubDialogs(c, { open: path.join(moved, "scene.oreel"), save: path.join(moved, "scene.oreel") });
+    expect(await E(c.page, "h.projectFile.openEditorProject()")).toBe(true);
+    await online(c.page);
+    // The next save puts the file back beside the project.
+    await E(c.page, 'h.project.getState().addTrack("audio")');
+    await saveWithShortcut(c.page);
+    await vi.waitFor(() => expect(fs.readdirSync(path.join(moved, "Media"))).toHaveLength(1), { timeout: 20_000, interval: 200 });
+    await quit(c);
   }, 360_000);
 });
 

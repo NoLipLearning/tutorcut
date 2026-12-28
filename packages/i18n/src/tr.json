@@ -7334,5 +7334,7 @@
   "Show the whole video": "Tüm videoyu göster",
   "Scale slider": "Ölçek kaydırıcısı",
   "Rotation slider": "Döndürme kaydırıcısı",
-  "Animated": "Hareketli"
+  "Animated": "Hareketli",
+  "Some media was not saved with the project": "Bazı medyalar projeyle birlikte kaydedilmedi",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "{names}, projenin yanındaki Media klasörüne yazılamadı. Diskte yer olduğunu kontrol edin."
 }

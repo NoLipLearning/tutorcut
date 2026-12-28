@@ -7334,5 +7334,7 @@
   "Show the whole video": "Show the whole video",
   "Scale slider": "Scale slider",
   "Rotation slider": "Rotation slider",
-  "Animated": "Animated"
+  "Animated": "Animated",
+  "Some media was not saved with the project": "Some media was not saved with the project",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Could not write {names} into the Media folder beside the project. Check that the drive has space."
 }

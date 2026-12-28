@@ -7334,5 +7334,7 @@
   "Show the whole video": "显示整个视频",
   "Scale slider": "缩放滑块",
   "Rotation slider": "旋转滑块",
-  "Animated": "动态"
+  "Animated": "动态",
+  "Some media was not saved with the project": "部分媒体未随项目保存",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "无法将 {names} 写入项目旁边的 Media 文件夹。请检查磁盘是否有足够空间。"
 }
