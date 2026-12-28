@@ -105,6 +105,10 @@ import {
   drawImageWithBlend,
   needsPerson,
   overlayBlendAlpha,
+  drawLens,
+  lensOf,
+  lensParts,
+  shapeHasBox,
   type MediaItem,
   getTrackTransitionAudioFades,
   resolveCanvasFitDimensions,
@@ -137,6 +141,7 @@ import {
   getActiveTextClips,
   getActiveShapeClips,
   renderShapeClipToCanvas,
+  graphicPlaceAt,
   getActiveSubtitles,
   renderSubtitleToCanvas,
   setPreviewSequencePar,
@@ -239,7 +244,7 @@ import type {
 const graphicBaseSize = (clip: ShapeClip | SVGClip | StickerClip, canvasWidth: number, canvasHeight: number) => {
   if (!("shapeType" in clip)) return { width: 200, height: 200 };
   const base = Math.min(canvasWidth, canvasHeight);
-  const box = clip.extent && ["rectangle", "circle", "ellipse", "line"].includes(clip.shapeType) ? clip.extent : null;
+  const box = shapeHasBox(clip) ? clip.extent : null;
   return box
     ? { width: (box.width * base) / 1080, height: (box.height * base) / 1080 }
     : { width: base * 0.15, height: base * 0.15 };
@@ -732,6 +737,18 @@ const renderShapeClipWithEffects = async (
   canvasHeight: number,
   time: number,
 ): Promise<void> => {
+  const lens = lensOf(shapeClip);
+  if (lens) {
+    const { mask, outline } = lensParts(shapeClip as ShapeClip), layer = document.createElement("canvas"), place = graphicPlaceAt(mask, time);
+    layer.width = canvasWidth;
+    layer.height = canvasHeight;
+    const layerCtx = layer.getContext("2d");
+    if (!layerCtx) return;
+    await renderShapeClipWithEffects(layerCtx, mask, canvasWidth, canvasHeight, time);
+    drawLens(ctx, layer, lens, { ...place, color: (shapeClip as ShapeClip).style.fill.color });
+    if (outline) await renderShapeClipWithEffects(ctx, outline, canvasWidth, canvasHeight, time);
+    return;
+  }
   await renderOverlayLayerWithEffects(
     ctx,
     shapeClip.id,

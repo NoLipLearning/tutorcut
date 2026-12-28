@@ -146,6 +146,7 @@ import { samplePositionPath } from "../animation/spatial-path";
 import { framePixelScale, scaleEffectPixels } from "./effect-pixel-scale";
 import { getAnimatedVideoEffects, isRenderableVideoEffect } from "./animated-video-effects";
 import { labMoments } from "./lab-effects";
+import { drawLens, lensOf, lensParts } from "../graphics/lens";
 import { findLabMomentEffect } from "./lab-types";
 import { createBurnInSource, drawBurnIn, timecodeBurnInOverlay, withBurnInText, type BurnInSource, type TimecodeBurnInSettings } from "./burn-in";
 import { getAnimatedColorGrading } from "./animated-color-grading";
@@ -2780,6 +2781,15 @@ export class VideoEngine {
   ): Promise<void> {
     const clipLocalTime = time - shapeClip.startTime;
     const par = this.sequencePixelAspect;
+    const lens = lensOf(shapeClip);
+    if (lens) {
+      const { mask, outline } = lensParts(shapeClip), layer = new OffscreenCanvas(width, height), layerCtx = layer.getContext("2d");
+      if (!layerCtx) return;
+      await this.renderShapeClipToCanvasCtx(layerCtx, mask, time, width, height);
+      drawLens(ctx, layer, lens, { ...graphicsEngine.placeAt(mask, clipLocalTime), color: shapeClip.style.fill.color });
+      if (outline) await this.renderShapeClipToCanvasCtx(ctx, outline, time, width, height);
+      return;
+    }
     const result = await graphicsEngine.renderGraphic(
       shapeClip,
       clipLocalTime,

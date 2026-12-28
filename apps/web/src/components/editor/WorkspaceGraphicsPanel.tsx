@@ -23,6 +23,7 @@ import { useTimelineStore } from "../../stores/timeline-store";
 import { insertTimelineOverlay } from "../../stores/project/insert-timeline-overlay";
 import { toast } from "../../stores/notification-store";
 const StickerPickerPanel = lazy(() => import("./inspector/StickerPickerPanel").then((m) => ({ default: m.StickerPickerPanel })));
+import { PointAtTiles } from "./graphics/PointAtTiles";
 import { EssentialGraphicsPanel } from "./graphics/EssentialGraphicsPanel";
 
 // The overlay catalog (and its preview compositor) is only fetched when the Overlays tab is first opened.
@@ -323,6 +324,7 @@ export function WorkspaceGraphicsPanel({
             <>
               {tab === "shapes" && (
                 <>
+                  <PointAtTiles />
                   <h3>SHAPES</h3>
                   <div className="workspace-shape-grid workspace-primary-shape-grid">
                     {shapes.map(

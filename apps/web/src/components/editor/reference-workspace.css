@@ -2443,6 +2443,38 @@ button.workspace-track-badge:hover {
   padding: 0 9px;
   font: 400 12px Inter, sans-serif;
 }
+.point-at-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
+  margin-bottom: 18px;
+}
+.point-at-tiles button {
+  display: flex;
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 0;
+  color: var(--fg-2);
+  font-size: 11px;
+  font-weight: 400;
+}
+.point-at-tiles button:hover {
+  background: none;
+  color: var(--fg);
+}
+.point-at-tiles button svg {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+  isolation: isolate;
+}
+.point-at-tiles button:hover svg {
+  outline: 2px solid var(--accent);
+}
 .workspace-shape-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
