@@ -7797,5 +7797,7 @@
   "Left / right": "Vlevo / vpravo",
   "Up / down": "Nahoru / dolů",
   "Darken the rest": "Ztmavit okolí",
-  "Pixels": "Pixely"
+  "Pixels": "Pixely",
+  "Some media was not saved with the project": "Některá média se s projektem neuložila",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Do složky Media vedle projektu se nepodařilo zapsat: {names}. Zkontrolujte, zda je na disku místo."
 }
