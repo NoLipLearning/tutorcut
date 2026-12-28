@@ -26,7 +26,7 @@ import { getMotionParticleEmitterBounds } from "./motion-particles";
 
 const MASK_PATH_SNAP_TOLERANCE = 1 / 1000;
 
-type MotionMaskPresetShape = Exclude<MotionMaskShape, "path">;
+export type MotionMaskPresetShape = Exclude<MotionMaskShape, "path">;
 
 interface MotionMaskPreset {
   readonly shape: MotionMaskPresetShape;
@@ -42,10 +42,10 @@ interface MotionLayerVisualBounds {
   readonly height: number;
 }
 
-const createMaskId = (): string =>
+export const createMaskId = (): string =>
   `motion-mask-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-const MOTION_MASK_PRESETS: readonly MotionMaskPreset[] = [
+export const MOTION_MASK_PRESETS: readonly MotionMaskPreset[] = [
   {
     shape: "rectangle",
     name: "Rectangle Mask",
@@ -647,6 +647,12 @@ export function getMotionLayerVisualBounds(
     width,
     height,
   };
+}
+
+/** How far the anchor is from the middle of the layer. An anchor is a share of the layer's box: 0.5, 0.5 is its middle. */
+export function getMotionAnchorOffset(layer: MotionLayer, anchor: { readonly x: number; readonly y: number }): { x: number; y: number } {
+  const { width, height } = getMotionLayerVisualBounds(layer);
+  return { x: (anchor.x - 0.5) * width, y: (anchor.y - 0.5) * height };
 }
 
 export function buildMotionCssClipPath(

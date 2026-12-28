@@ -9,13 +9,10 @@ import type {
 } from "../stage-preview-mode";
 import { normalizeMotionStagePreviewSettings } from "../stage-preview-mode";
 
-type MotionLeftTab =
-  | "start"
+export type MotionLeftTab =
   | "layers"
-  | "assets"
-  | "templates"
-  | "creation";
-type MotionRightTab =
+  | "assets";
+export type MotionRightTab =
   | "properties"
   | "deform"
   | "presets"
@@ -27,7 +24,7 @@ type MotionRightTab =
   | "variables"
   | "queue";
 
-type MotionToolId =
+export type MotionToolId =
   | "select"
   | "hand"
   | "zoom"
@@ -41,9 +38,9 @@ type MotionToolId =
   | "character"
   | "add";
 
-type MotionPreviewCameraView = "active" | "default";
+export type MotionPreviewCameraView = "active" | "default";
 
-type MotionTimelineColumnMode = "switches" | "modes";
+export type MotionTimelineColumnMode = "switches" | "modes";
 
 export type MotionRenderQueueStatus =
   | "queued"
@@ -58,7 +55,7 @@ export type MotionRenderQueueFormat =
   | "mov-prores4444"
   | "png-sequence";
 
-type MotionRenderQueueMoveDirection = "up" | "down";
+export type MotionRenderQueueMoveDirection = "up" | "down";
 
 export interface MotionRenderQueueItem {
   readonly id: string;
@@ -80,7 +77,7 @@ export interface MotionRenderQueueItem {
   readonly cancelRequested?: boolean;
 }
 
-interface AddMotionRenderQueueItemInput {
+export interface AddMotionRenderQueueItemInput {
   readonly compositionId: string;
   readonly name: string;
   readonly width: number;
@@ -92,15 +89,15 @@ interface AddMotionRenderQueueItemInput {
   readonly resolutionScale?: MotionExportResolutionScale;
 }
 
-interface MotionLayerSelectionOptions {
+export interface MotionLayerSelectionOptions {
   readonly additive?: boolean;
 }
 
-interface MotionKeyframeSelectionOptions {
+export interface MotionKeyframeSelectionOptions {
   readonly additive?: boolean;
 }
 
-interface MotionRevealedProperties {
+export interface MotionRevealedProperties {
   readonly layerId: string;
   readonly properties: readonly string[];
 }
@@ -245,7 +242,7 @@ export const useMotionStore = create<MotionSurfaceState>((set) => ({
   showTransparencyGrid: false,
   previewCameraView: "active",
   timelineColumnMode: "switches",
-  leftTab: "start",
+  leftTab: "layers",
   rightTab: "properties",
   rightTabRevealNonce: 0,
   renderQueue: [],

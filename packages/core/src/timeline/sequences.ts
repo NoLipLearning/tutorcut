@@ -35,6 +35,7 @@ import type {
   CompoundClipInstance,
 } from "./nested-sequence-engine";
 import type { MotionComposition } from "../motion/types";
+import { createMotionImageAssetFromMediaItem, createMotionImageLayerFromAsset, createMotionVideoAssetFromMediaItem, createMotionVideoLayerFromAsset } from "../motion/motion-assets";
 import { getCompoundClipId } from "./timeline-items";
 import { findLinkedPartners } from "../editing/split-edit";
 import { splitAt } from "../editing/premiere-edits";
@@ -755,13 +756,17 @@ function nextNestName(project: Project): string {
   return `Nested Sequence ${n}`;
 }
 
-/** Puts a motion composition on the timeline as a clip that takes effects, transitions, keys and trims like any other. */
-export function insertScene(input: Project, composition: MotionComposition, request: { trackId?: string; startTime: number }): SequenceEditResult {
-  const project = syncActiveSequence(ensureSequences(input)), now = Date.now();
-  const sequence: Sequence = {
+function sceneSequence(project: Project, composition: MotionComposition): Sequence {
+  const now = Date.now();
+  return {
     id: newId("scene"), name: uniqueName(project, composition.name), compositionId: composition.id, color: "#06b6d4", createdAt: now, modifiedAt: now,
     settings: { ...project.settings, width: composition.width, height: composition.height, frameRate: composition.frameRate }, timeline: { tracks: [], subtitles: [], duration: 0, markers: [] },
   };
+}
+
+/** Puts a motion composition on the timeline as a clip that takes effects, transitions, keys and trims like any other. */
+export function insertScene(input: Project, composition: MotionComposition, request: { trackId?: string; startTime: number }): SequenceEditResult {
+  const project = syncActiveSequence(ensureSequences(input)), sequence = sceneSequence(project, composition);
   const added = replaceSequences(project, [...(project.sequences ?? []), sequence], { motionCompositions: [...(project.motionCompositions ?? []), composition] });
   return insertSequenceAsNest(added, sequence.id, { ...request, duration: composition.duration });
 }
@@ -800,6 +805,50 @@ export function editSceneOfClip(input: Project, clipId: string, edit: (compositi
   const timeline = { ...project.timeline, tracks: project.timeline.tracks.map((track) => (track.id !== clip.trackId ? track : { ...track, clips: track.clips.map((one) => (one.id !== clipId ? one
     : { ...one, mediaId: `compound:${sequence.id}`, metadata: { ...one.metadata, compoundClipId: sequence.id, compoundClipName: sequence.name } })) })) };
   return { ok: true, sequenceId: sequence.id, clipId, project: replaceSequences({ ...project, timeline }, [...project.sequences!, sequence], { motionCompositions: [...all, composition] }) };
+}
+
+/** Turns a picture or video clip into a clip made of layers, in place: it looks the same and keeps its effects,
+ * keys and trims. Layers are silent, so a video's sound becomes a linked clip of its own on an audio track. */
+export function openClipAsLayers(input: Project, clipId: string): SequenceEditResult {
+  const project = syncActiveSequence(ensureSequences(input)), now = Date.now();
+  const clip = project.timeline.tracks.flatMap((track) => track.clips).find((one) => one.id === clipId), media = clip && project.mediaLibrary.items.find((one) => one.id === clip.mediaId);
+  if (!clip || (media?.type !== "video" && media?.type !== "image")) return fail("Only video and picture clips can be opened as layers.");
+  if (project.timeline.tracks.find((track) => track.id === clip.trackId)?.locked) return fail("Unlock the track first.");
+  if (clip.stabilization?.enabled) return fail("Turn off Stabilize for this clip first, then open its layers.");
+  if (clip.objectRemoval?.enabled) return fail("Turn off Remove Object for this clip first, then open its layers.");
+  if (!(media.metadata.width > 0 && media.metadata.height > 0)) return fail("This clip's file has not finished loading.");
+  const { settings } = project, source = media.metadata, fit = clip.transform.fitMode ?? "contain";
+  // Layers get the whole frame to move in when the clip simply sits in it; otherwise the frame is the footage.
+  const grow = Math.min(4096 / Math.max(settings.width, settings.height), Math.max(1, Math.min(source.width / settings.width, source.height / settings.height))), whole = fit === "contain";
+  const width = Math.round(whole ? settings.width * grow : source.width), height = Math.round(whole ? settings.height * grow : source.height);
+  const video = media.type === "video", timed = !!(clip.speedKeyframes?.length || clip.freezeFrames?.length), from = video && !timed ? clip.inPoint : 0;
+  const length = video ? (timed ? source.duration : clip.outPoint - clip.inPoint) : clip.duration, inside = Math.min(width / source.width, height / source.height);
+  const asset = video ? createMotionVideoAssetFromMediaItem(media, media.id) : createMotionImageAssetFromMediaItem(media, media.id);
+  const options = { duration: length, compositionWidth: width, compositionHeight: height, transform: { scale: { x: inside, y: inside } } };
+  const layer = video ? { ...createMotionVideoLayerFromAsset(asset, options), trimStart: from } : createMotionImageLayerFromAsset(asset, options);
+  const composition: MotionComposition = {
+    id: newId("motion"), name: media.name.replace(/\.[^.]+$/, ""), width, height, frameRate: settings.frameRate, duration: length,
+    backgroundColor: "transparent", layers: [layer], assets: [asset], variables: [], markers: [], guides: [], createdAt: now, modifiedAt: now,
+  };
+  const sequence = sceneSequence(project, composition), { inPoint, outPoint } = video ? clip : { inPoint: 0, outPoint: clip.duration };
+  const { audioTrackIndex: _track, colorInterpretation: _color, channelMap: _channels, automation: _automation, fade: _fade, ...kept } = clip;
+  const heard = video && clip.volume !== 0 && source.hasAudio !== false && !(source.hasAudio === undefined && !source.channels);
+  const end = clip.startTime + clip.duration, home = heard ? project.timeline.tracks.find((track) => track.type === "audio" && !track.locked && !track.muted && !track.hidden && track.clips.every((one) => one.startTime >= end - RANGE_EPS || one.startTime + one.duration <= clip.startTime + RANGE_EPS)) : undefined;
+  const soundTrack = home?.id ?? newId("track");
+  const sound: Clip = {
+    ...clip, id: newId("sound"), trackId: soundTrack, effects: [], keyframes: clip.keyframes.filter((key) => key.property === "volume"), transform: { ...clip.transform, opacity: 0 },
+    metadata: { ...clip.metadata, sourceMonitorComponent: "audio", separatedFromClipId: clip.id },
+  };
+  const added: Track[] = heard && !home ? [{ id: soundTrack, type: "audio", name: `Audio ${project.timeline.tracks.filter((track) => track.type === "audio").length + 1}`, role: "general", mode: "standard", clips: [sound], transitions: [], locked: false, hidden: false, muted: false, solo: false }] : [];
+  const timeline = { ...project.timeline, tracks: [...project.timeline.tracks.map((track) => (heard && track === home ? { ...track, clips: [...track.clips, sound] } : track.id !== clip.trackId ? track : { ...track, clips: track.clips.map((one) => (one !== clip ? one : {
+    ...kept, mediaId: `compound:${sequence.id}`, inPoint: inPoint - from, outPoint: outPoint - from, volume: 1, audioEffects: [], keyframes: clip.keyframes.filter((key) => key.property !== "volume"),
+    ...(clip.markers ? { markers: clip.markers.map((marker) => ({ ...marker, time: marker.time - from })) } : {}),
+    metadata: { ...clip.metadata, compoundClipId: sequence.id, compoundClipName: sequence.name, compoundClipColor: sequence.color },
+  })) })), ...added] };
+  return { ok: true, sequenceId: sequence.id, clipId, project: replaceSequences({ ...project, timeline }, [...project.sequences!, sequence], {
+    motionCompositions: [...(project.motionCompositions ?? []), composition],
+    nestedInstances: [...(project.nestedInstances ?? []), { id: clip.id, compoundClipId: sequence.id, trackId: clip.trackId, startTime: clip.startTime, duration: clip.duration, inPoint: inPoint - from, outPoint: outPoint - from, transform: clip.transform, volume: 0 }],
+  }) };
 }
 
 /** Drop a sequence onto the active timeline as a nest (project panel drag). Blocks cycles. */

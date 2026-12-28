@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState } from "react";
-import { getAudioOutputRouter, type AudioOutputDevice } from "@openreel/core";
+import { getAudioOutputRouter, type AudioOutputDevice } from "@openreel/core/audio/audio-output-device";
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, cn } from "@openreel/ui";
 import { useSettingsStore } from "../../../stores/settings-store";
 import { useT } from "@openreel/i18n/react";

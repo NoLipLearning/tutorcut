@@ -63,7 +63,7 @@ export interface ParticlePreviewPayload {
   readonly preset: ParticlePreset;
 }
 
-export type ShaderPreviewSample = "text" | "effect";
+export type ShaderPreviewSample = "text" | "effect" | "shape";
 
 export interface ShaderPreviewPayload {
   readonly def: MotionShaderDef;

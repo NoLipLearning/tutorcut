@@ -66,19 +66,23 @@ interface PanelErrorBoundaryProps {
   children: React.ReactNode;
   /** For overlays mounted outside a panel slot, where the message would disturb layout. */
   silent?: boolean;
+  /** For a window over the editor: the message covers the same place and has a way back. */
+  onClose?: () => void;
 }
 
 export const PanelErrorBoundary: React.FC<PanelErrorBoundaryProps> = ({
   name,
   children,
   silent,
+  onClose,
 }) => (
   <ErrorBoundary
     fallback={
-      silent ? <></> : <div className="flex-1 flex items-center justify-center p-4 text-center">
+      silent ? <></> : <div role={onClose && "alert"} className={onClose ? "absolute inset-0 z-[150] flex flex-col items-center justify-center gap-3 bg-bg p-4 text-center" : "flex-1 flex items-center justify-center p-4 text-center"}>
         <span className="font-normal text-text-muted text-xs">
           {translateNow("{name} failed to load. Please refresh the page.", { name })}
         </span>
+        {onClose && <button type="button" className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg" onClick={onClose}>{translateNow("Back to timeline")}</button>}
       </div>
     }
   >

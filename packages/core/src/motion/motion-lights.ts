@@ -75,7 +75,7 @@ const createLightId = (): string =>
 const createKeyframeId = (): string =>
   `motion-light-kf-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-const MOTION_LIGHT_PROPERTY_DESCRIPTORS: readonly MotionLightPropertyDescriptor[] =
+export const MOTION_LIGHT_PROPERTY_DESCRIPTORS: readonly MotionLightPropertyDescriptor[] =
   [
     { property: "light.intensity", label: "Intensity", min: 0, max: 10, step: 0.05 },
     {
@@ -357,7 +357,7 @@ export function getMotionLightPropertyDescriptor(
   );
 }
 
-function getMotionLightPropertyValue(
+export function getMotionLightPropertyValue(
   light: MotionLight,
   property: MotionLightProperty,
 ): number {
@@ -692,4 +692,25 @@ function round(value: number): number {
 function clamp(value: number, min: number, max: number): number {
   const safe = Number.isFinite(value) ? value : min;
   return Math.min(max, Math.max(min, safe));
+}
+
+export function getMotionLightPropertyKeyframes(
+  light: MotionLight,
+  property: MotionLightProperty,
+): Keyframe[] {
+  return sanitizeLightKeyframes(light.keyframes ?? []).filter(
+    (keyframe) => keyframe.property === property,
+  );
+}
+
+export function removeMotionLightKeyframe(
+  light: MotionLight,
+  keyframeId: string,
+): MotionLight {
+  return {
+    ...light,
+    keyframes: sanitizeLightKeyframes(light.keyframes ?? []).filter(
+      (keyframe) => keyframe.id !== keyframeId,
+    ),
+  };
 }

@@ -38,7 +38,7 @@ const DEFAULT_SNAP_TOLERANCE = 1 / 1000;
 const createKeyframeId = (): string =>
   `motion-camera-kf-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-const MOTION_CAMERA_PROPERTY_DESCRIPTORS: readonly MotionCameraPropertyDescriptor[] =
+export const MOTION_CAMERA_PROPERTY_DESCRIPTORS: readonly MotionCameraPropertyDescriptor[] =
   [
     {
       property: "camera.position.x",
@@ -266,7 +266,7 @@ export function getMotionCameraPropertyDescriptor(
   );
 }
 
-function getMotionCameraPropertyValue(
+export function getMotionCameraPropertyValue(
   camera: MotionCamera,
   property: MotionCameraProperty,
 ): number {
@@ -570,4 +570,13 @@ function clamp(value: number, min: number, max: number): number {
 
 function roundFilterValue(value: number): number {
   return Math.round(value * 1000) / 1000;
+}
+
+export function getMotionCameraPropertyKeyframes(
+  camera: MotionCamera,
+  property: MotionCameraProperty,
+): Keyframe[] {
+  return sanitizeCameraKeyframes(camera.keyframes ?? []).filter(
+    (keyframe) => keyframe.property === property,
+  );
 }

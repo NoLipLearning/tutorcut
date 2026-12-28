@@ -2,6 +2,7 @@ import { useT } from "@openreel/i18n/react";
 import { ScrollArea } from "@openreel/ui";
 import { useProjectStore } from "../../stores/project-store";
 import { useUIStore } from "../../stores/ui-store";
+import { OpenLayers } from "./OpenLayers";
 import { MotionPresetsPanel, TextAnimationSection } from "./inspector";
 
 /** One-click movements for the selected clip. Finer control stays in the properties on the right. */
@@ -27,6 +28,7 @@ export function AnimationsPanel() {
           )}
         </div>
       </ScrollArea>
+      <OpenLayers clipId={media?.id} add />
     </div>
   );
 }

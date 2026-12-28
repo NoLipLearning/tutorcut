@@ -97,7 +97,7 @@ const MOTION_VARIABLE_BINDING_TARGETS: readonly MotionVariableBindingTargetDefin
 const uid = (prefix: string): string =>
   `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-function getMotionVariableBindingTargetDefinition(
+export function getMotionVariableBindingTargetDefinition(
   target: MotionVariableBindingTarget,
 ): MotionVariableBindingTargetDefinition | undefined {
   return MOTION_VARIABLE_BINDING_TARGETS.find(

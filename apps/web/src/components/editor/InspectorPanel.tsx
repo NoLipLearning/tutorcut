@@ -64,6 +64,7 @@ import { getTrackBadge } from "./timeline/track-badge";
 import { resetClipTransform } from "../../services/reset-clip-transform";
 import { selectedGraphicInstance } from "../../services/graphic-commands";
 import { linkedInstanceOfBakedClip, sceneOfClip } from "@openreel/core";
+import { OpenLayers } from "./OpenLayers";
 import { lazyWithRetry } from "./inspector/lazy-retry";
 import { useT } from "@openreel/i18n/react";
 import { translateNow } from "@openreel/i18n/translate";
@@ -1022,7 +1023,7 @@ const InspectorPanelBody = React.memo(function InspectorPanelBody({ selectedItem
           ) : selectedClip ? (
             <InspectorTabErrorBoundary key={`${project.id}:${clipId}`}>
               {visibleInspectorTab === "transform" && selectedTimelineClip && sceneOfClip(project, selectedTimelineClip) && (
-                <React.Suspense fallback={null}><SceneSection key={clipId} clipId={clipId} /></React.Suspense>
+                <React.Suspense fallback={null}><SceneSection key={clipId} clipId={clipId} /><OpenLayers clipId={clipId} /></React.Suspense>
               )}
               <div className="workspace-inspector-tab-stack" data-clip-type={clipType}>
                 {tabIds.includes("transform") && (

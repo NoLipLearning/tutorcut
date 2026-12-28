@@ -146,7 +146,7 @@ export type MotionParticleProperty =
 export type MotionMaskPropertyName = (typeof MOTION_MASK_PROPERTY_NAMES)[number];
 export type MotionMaskProperty = `mask.${string}.${MotionMaskPropertyName}`;
 export type MotionMaskPathProperty = `mask.${string}.path`;
-type MotionPuppetPropertyName =
+export type MotionPuppetPropertyName =
   (typeof MOTION_PUPPET_PROPERTY_NAMES)[number];
 export type MotionPuppetProperty =
   `puppet.${string}.${MotionPuppetPropertyName}`;
@@ -200,7 +200,7 @@ export type MotionAnimatableProperty =
   | MotionSceneObjectProperty
   | MotionContentsProperty;
 
-interface MotionAnimatablePropertyDescriptor
+export interface MotionAnimatablePropertyDescriptor
   extends Omit<KeyframePropertyDescriptor, "property" | "family"> {
   readonly property: MotionAnimatableProperty;
   readonly family: "motion";
@@ -242,7 +242,7 @@ interface MotionKeyframeClipboardEntry {
   readonly easing: EasingType;
 }
 
-interface MotionKeyframeClipboard {
+export interface MotionKeyframeClipboard {
   readonly sourceProperty: string;
   readonly sourceStartTime: number;
   readonly span: number;
@@ -2330,7 +2330,7 @@ export function getMotionLayerPropertyKeyframes(
     .sort((a, b) => a.time - b.time);
 }
 
-function findMotionLayerKeyframeAtTime(
+export function findMotionLayerKeyframeAtTime(
   layer: MotionLayer,
   property: string,
   time: number,
@@ -2478,7 +2478,7 @@ export function copyMotionPropertyKeyframes(
   };
 }
 
-function pasteMotionPropertyKeyframes(
+export function pasteMotionPropertyKeyframes(
   keyframes: readonly Keyframe[],
   property: string,
   clipboard: MotionKeyframeClipboard,
@@ -2523,7 +2523,7 @@ export function pasteMotionLayerPropertyKeyframes<T extends MotionLayer>(
   } as T;
 }
 
-function duplicateMotionPropertyKeyframes(
+export function duplicateMotionPropertyKeyframes(
   keyframes: readonly Keyframe[],
   property: string,
   offset: number,
@@ -2568,7 +2568,7 @@ export function duplicateMotionLayerPropertyKeyframes<T extends MotionLayer>(
   } as T;
 }
 
-function reverseMotionPropertyKeyframes(
+export function reverseMotionPropertyKeyframes(
   keyframes: readonly Keyframe[],
   property: string,
 ): Keyframe[] {
@@ -2598,7 +2598,7 @@ export function reverseMotionLayerPropertyKeyframes<T extends MotionLayer>(
   } as T;
 }
 
-function scaleMotionPropertyKeyframeTimes(
+export function scaleMotionPropertyKeyframeTimes(
   keyframes: readonly Keyframe[],
   property: string,
   scale: number,

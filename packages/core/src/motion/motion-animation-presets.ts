@@ -6,7 +6,7 @@ import {
   type MotionAnimatableProperty,
 } from "./motion-keyframes";
 
-type MotionAnimationPresetCategory =
+export type MotionAnimationPresetCategory =
   | "entrance"
   | "exit"
   | "emphasis"
@@ -43,7 +43,7 @@ interface ApplyMotionAnimationPresetOptions {
   ) => string;
 }
 
-interface MotionAnimationPreset {
+export interface MotionAnimationPreset {
   readonly id: MotionAnimationPresetId;
   readonly name: string;
   readonly category: MotionAnimationPresetCategory;

@@ -22,6 +22,7 @@ import { PanelErrorBoundary } from "../ErrorBoundary";
 import { useTourHostRequested } from "./tour/tour-launch";
 import { useProjectStore, registerSmoothKeyframeRefresh } from "../../stores/project-store";
 import { watchMagneticTracks } from "../../services/magnetic-tracks";
+import { useLayersWindowStore } from "../../stores/layers-window-store";
 import { useUIStore } from "../../stores/ui-store";
 import { useAudioChannelsStore } from "../../stores/audio-channels-store";
 import {
@@ -91,6 +92,7 @@ const KeyframeEditorPanel = React.lazy(() =>
 const AudioMixer = React.lazy(() =>
   loadAudioMixer().then((module) => ({ default: module.AudioMixer })),
 );
+const LayersWindow = React.lazy(() => import("../../motion/LayersWindow").then(module => ({ default: module.LayersWindow })));
 const AudioChannelsDialog = React.lazy(() => import("./AudioChannelsDialog").then(module => ({ default: module.AudioChannelsDialog })));
 const SourceChannelsDialog = React.lazy(() => import("./SourceChannelsDialog").then(module => ({ default: module.SourceChannelsDialog })));
 const MultiCameraDialog = React.lazy(() =>
@@ -200,6 +202,7 @@ export const EditorInterface: React.FC = () => {
   useIdlePanelPrefetch(initialized && window.openreel?.platform !== "desktop");
 
   const sourceTab = useSourceMonitorStore((state) => state.tab);
+  const layersClipId = useLayersWindowStore((state) => state.clipId), closeLayers = useLayersWindowStore((state) => state.close);
   const audioChannelsOpen = useAudioChannelsStore((state) => state.open);
   const sourceChannelsOpen = useAudioChannelsStore((state) => state.sourceOpen);
   const keyframeEditorOpen = useUIStore((state) => state.keyframeEditorOpen);
@@ -776,6 +779,13 @@ export const EditorInterface: React.FC = () => {
             onClose={() => setShowShortcutsOverlay(false)}
           />
         </React.Suspense>
+      )}
+      {layersClipId && (
+        <PanelErrorBoundary name="Layers" onClose={closeLayers}>
+          <React.Suspense fallback={<div role="status" className="absolute inset-0 z-[150] grid place-items-center bg-bg text-xs text-fg-3">{t("Opening layers…")}</div>}>
+            <LayersWindow key={layersClipId} clipId={layersClipId} />
+          </React.Suspense>
+        </PanelErrorBoundary>
       )}
       {audioChannelsOpen && (
         <PanelErrorBoundary name="Audio channels" silent>

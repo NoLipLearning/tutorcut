@@ -101,6 +101,8 @@ export interface StageRecipe {
 export interface MotionStage {
   readonly preset?: StagePresetId;
   readonly recipe?: StageRecipe;
+  /** Changed by hand: building it again from the recipe would lose that. */
+  readonly edited?: boolean;
   readonly seed: number;
   readonly background: string;
   /** 0 to 1. */
@@ -443,11 +445,24 @@ export function createStageComposition(preset: StagePresetId, given: StageIngred
     id: `motion-${crypto.randomUUID()}`, name: label, width: given.width, height: given.height, frameRate: given.frameRate, duration: given.duration,
     backgroundColor: "#000000", layers: [], assets: [], variables: [], markers: [], guides: [], createdAt: now, modifiedAt: now,
   };
-  const layer = createMotionScene3DLayer({ id: `${composition.id}-stage`, name: label, duration: given.duration, compositionWidth: given.width, compositionHeight: given.height, object: { kind: "plane" } });
+  const layer = createMotionScene3DLayer({ id: `${composition.id}-stage`, name: label, duration: given.duration, compositionWidth: given.width, compositionHeight: given.height, width: given.width, height: given.height, object: { kind: "plane" } });
   return {
     ...composition,
     assets: [...new Map([...given.cast, ...given.pictures].map((asset) => [asset.id, asset])).values()],
     layers: [{ ...layer, duration: STAGE_LENGTH, stage: buildStage(preset, given) }],
+  };
+}
+
+/** A small scene to build on by hand: words on a floor, a warm and a cool light, and a camera that comes a little closer. */
+export function starterStage(words: string): MotionStage {
+  return {
+    seed: 1, edited: true, background: "#0b0d14", ambient: 0.35, floor: { kind: "mirror", color: "#14161f" }, glow: 0.4, vignette: 0.3,
+    items: [{ id: "words", words, position: [0, 0, 0], height: 1.1, depth: 0.25, look: "lit", color: "#ffffff", shadow: true }],
+    lights: [
+      { color: "#ffd9a8", strength: 90, position: [-4, 5, 5], target: [0, 0.6, 0], angle: 32, shadow: true },
+      { color: "#7fb4ff", strength: 70, position: [5, 4, 2], target: [0, 0.6, 0], angle: 38 },
+    ],
+    camera: [{ time: 0, position: [0, 1.4, 8], target: [0, 0.7, 0], fov: 38 }, { time: 4, position: [0.8, 1.3, 6.5], target: [0, 0.7, 0], fov: 38, ease: "smooth" }],
   };
 }
 
@@ -473,7 +488,7 @@ export function rebuildStage(composition: MotionComposition, change: StageChange
   const next = buildStage(preset, { ...recipe, ...change, color: (change.color ?? recipe.color) || undefined, cast, pictures, duration, seed: change.seed ?? stage.seed, width: composition.width, height: composition.height });
   return {
     ...composition, duration,
-    assets: [...new Map([...cast, ...pictures].map((asset) => [asset.id, asset])).values()],
+    assets: [...new Map([...composition.assets.filter((asset) => composition.layers.some((layer) => "assetId" in layer && layer.assetId === asset.id)), ...cast, ...pictures].map((asset) => [asset.id, asset])).values()],
     layers: composition.layers.map((layer) => (layer.type === "scene3d" && layer.stage ? { ...layer, stage: next } : layer)),
   };
 }

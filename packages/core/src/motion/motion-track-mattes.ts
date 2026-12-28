@@ -15,7 +15,7 @@ interface MotionTrackMattePreset {
   readonly description: string;
 }
 
-const MOTION_TRACK_MATTE_PRESETS: readonly MotionTrackMattePreset[] = [
+export const MOTION_TRACK_MATTE_PRESETS: readonly MotionTrackMattePreset[] = [
   {
     type: "alpha",
     name: "Alpha",
@@ -67,7 +67,7 @@ export function setMotionLayerTrackMatte<T extends MotionLayer>(
   } as T;
 }
 
-function updateMotionLayerTrackMatte<T extends MotionLayer>(
+export function updateMotionLayerTrackMatte<T extends MotionLayer>(
   layer: T,
   updater: (matte: MotionTrackMatte) => MotionTrackMatte,
 ): T {

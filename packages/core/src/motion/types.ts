@@ -18,7 +18,7 @@ import type {
 } from "../graphics/types";
 import type { MotionShapePathPoint } from "./motion-shape-path";
 
-type MotionLayerType =
+export type MotionLayerType =
   | "text"
   | "shape"
   | "image"
@@ -97,8 +97,8 @@ export type MotionShapeMergeMode =
   | "subtract"
   | "intersect"
   | "exclude";
-type MotionTextAnimatorBasedOn = "characters" | "words";
-type MotionTextAnimatorDirection = "forward" | "reverse" | "center";
+export type MotionTextAnimatorBasedOn = "characters" | "words";
+export type MotionTextAnimatorDirection = "forward" | "reverse" | "center";
 export type MotionTextAnimatorEasing = "linear" | "ease" | "ease-in" | "ease-out";
 export type MotionLightType = "ambient" | "point" | "directional";
 export type MotionParticleShape = "circle" | "square";

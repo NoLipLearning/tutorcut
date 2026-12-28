@@ -6,7 +6,7 @@ import {
   upsertMotionLayerKeyframe,
 } from "./motion-keyframes";
 
-interface MotionPositionPathPoint {
+export interface MotionPositionPathPoint {
   readonly time: number;
   readonly x: number;
   readonly y: number;

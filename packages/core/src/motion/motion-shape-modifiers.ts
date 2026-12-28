@@ -365,7 +365,7 @@ export function getMotionWigglePathsModifier(
   );
 }
 
-function getMotionOffsetPathsModifier(
+export function getMotionOffsetPathsModifier(
   layer: MotionShapeLayer,
 ): MotionOffsetPathsModifier | undefined {
   return (layer.modifiers ?? []).find(
@@ -374,7 +374,7 @@ function getMotionOffsetPathsModifier(
   );
 }
 
-function getMotionPuckerBloatModifier(
+export function getMotionPuckerBloatModifier(
   layer: MotionShapeLayer,
 ): MotionPuckerBloatModifier | undefined {
   return (layer.modifiers ?? []).find(
@@ -383,7 +383,7 @@ function getMotionPuckerBloatModifier(
   );
 }
 
-function getMotionTwistModifier(
+export function getMotionTwistModifier(
   layer: MotionShapeLayer,
 ): MotionTwistModifier | undefined {
   return (layer.modifiers ?? []).find(

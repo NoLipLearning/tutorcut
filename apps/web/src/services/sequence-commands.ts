@@ -220,9 +220,9 @@ export async function openNestClip(clipId: string): Promise<SequenceCommandResul
   const id = clip ? getCompoundClipId(clip) : null;
   if (!id || !getSequence(project, id)) return { ok: false, message: "That nested sequence no longer exists." };
   if (getSequence(project, id)?.compositionId) {
-    // A scene has no timeline to open: its controls are in Properties.
+    // A scene has no timeline to open: it has layers.
     useUIStore.getState().select({ type: "clip", id: clipId, trackId: clip!.trackId });
-    return { ok: true, project, sequenceId: id, clipId };
+    return (await import("./layers/layers")).openLayers(clipId);
   }
   return openSequence(id);
 }

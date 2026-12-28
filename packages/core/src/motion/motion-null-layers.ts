@@ -33,7 +33,6 @@ export function createMotionNullLayer(
         y: composition.height / 2,
         z: 0,
       },
-      anchor: { x: 0, y: 0 },
     },
     keyframes: [],
     guideColor: options.guideColor ?? "#14b8a6",

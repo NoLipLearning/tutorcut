@@ -45,6 +45,7 @@ import {
 import { cn } from "@openreel/ui";
 import { useT } from "@openreel/i18n/react";
 import { SequenceColorSpaceMenu } from "./preview/SequenceColorSpaceMenu";
+import { useLayersWindowStore } from "../../stores/layers-window-store";
 import { useProjectStore } from "../../stores/project-store";
 import { currentBurnInSource } from "../../utils/burn-in-source";
 import { useEditPointStore } from "../../stores/edit-point-store";
@@ -1320,7 +1321,11 @@ export const Preview: React.FC = () => {
   // Same identity while only waveforms/thumbnails change (they finish in the background mid-playback and would
   // otherwise restart the playback effect: see playback-project.ts).
   // While a dynamic (JKL) trim runs, the monitor renders the trimmed result (never saved): see services/dynamic-trim.ts.
-  const storedProject = useProjectStore((state) => state.project);
+  // Behind the layers window nothing of this can be seen, so its changes wait until it closes.
+  const layersOpen = useLayersWindowStore((state) => state.clipId !== null), liveProject = useProjectStore((state) => (layersOpen ? null : state.project));
+  const shownProject = useRef(liveProject);
+  if (liveProject) shownProject.current = liveProject;
+  const storedProject = liveProject ?? shownProject.current ?? useProjectStore.getState().project;
   const trimPreviewProject = useEditPointStore((state) => state.dynamicTrim?.previewProject ?? null);
   const project = useStablePlaybackProject(trimPreviewProject ?? storedProject);
   // A project that already holds a VR effect loads the VR effects runtime (a lazy chunk) before its first frame; the

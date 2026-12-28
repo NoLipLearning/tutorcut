@@ -58,6 +58,7 @@ export {
   moveSequencesToBin,
   nestClips,
   unnestClip,
+  openClipAsLayers,
   nestedSequenceIds,
   projectForSequence,
   renameSequence,
