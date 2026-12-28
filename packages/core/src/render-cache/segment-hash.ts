@@ -6,8 +6,9 @@ import type { TimeRange } from "./time-ranges";
  * by an older build are never trusted after an update.
  * 5: export decodes both sides of a transition one after the other (a same-file jump cut could get the wrong side).
  * 6: a transition keeps each clip's zoom, position and crop, and works on groups and 3D scenes.
+ * 7: an effect that opens the picture inside a person shows the track below there, not the old picture.
  */
-export const RENDER_PIXEL_VERSION = 6;
+export const RENDER_PIXEL_VERSION = 7;
 
 /** Two independent 53-bit cyrb53 passes: 106 bits, 27 hex chars. Not cryptographic; collisions are accidental-only. */
 export function hashString(input: string): string {

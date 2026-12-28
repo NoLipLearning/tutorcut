@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MotionAsset } from "./types";
-import { buildStage, createStageComposition, rebuildStage, STAGE_PRESETS, stageBend, stageCameraAt, stageItemAt, stageLightAt, stageOf, stagePick, type StageIngredients } from "./motion-stage";
+import { stageFoldAngles, stageFoldPage, stageLetters, stagePulled, stageSwarmAt, stageVisitAt } from "./motion-stage-acts";
+import { buildStage, createStageComposition, rebuildStage, STAGE_PRESETS, stageBend, stageCameraAt, stageItemAt, stageLightAt, stageOf, stagePick, stageRandom, type StageIngredients, type StagePresetId } from "./motion-stage";
 
 const asset = (id: string, width = 600, height = 900): MotionAsset => ({ id, type: "image", name: id, mediaId: id, width, height });
 const given = (extra: Partial<StageIngredients> = {}): StageIngredients => ({ cast: [asset("a"), asset("b")], pictures: [asset("p", 1600, 900), asset("q", 1600, 900)], words: "late night show", seed: 7, duration: 4, width: 1920, height: 1080, ...extra });
@@ -88,5 +89,78 @@ describe("ready-made 3D scenes", () => {
     expect(next.lights[0].assets).toEqual(["z"]);
     expect(next.lights[0].strength).toBe(buildStage("projector-stage", given()).lights[0].strength / 2);
     expect([moved.duration, next.camera.at(-1)!.time]).toEqual([9, 9]);
+  });
+});
+
+describe("scenes where the picture comes apart", () => {
+  const still = (preset: StagePresetId, extra: Partial<StageIngredients> = {}) => ({ ...buildStage(preset, given(extra)), shake: 0 });
+
+  it("folds paper from one page to the next, and changes a page only while it is hidden", () => {
+    expect(stageFoldAngles(6, 0)).toEqual([0, 0, 0, 0, 0, 0]);
+    stageFoldAngles(6, 1).forEach((angle) => expect(angle).toBeCloseTo(180));
+    stageFoldAngles(6, 3).forEach((angle) => expect(angle).toBeCloseTo(540));
+    const half = stageFoldAngles(6, 0.5);
+    expect(half[0]).toBeGreaterThan(half[5]);
+    for (const angle of stageFoldAngles(6, 0.12)) expect(angle).toBeGreaterThan(8);
+    // Whole pages: an even one is seen from the front, an odd one from behind.
+    for (const page of [0, 1, 2, 3, 4]) expect(stageFoldPage(page, (page % 2) as 0 | 1)).toBe(page);
+    for (const page of [0.9, 1.1]) expect(stageFoldPage(page, 1)).toBe(1);
+  });
+
+  it("falls into the chosen point, near things first, and leaves nothing behind", () => {
+    const { pull } = still("gravity-collapse", { pointX: 0.2, pointY: 0.8 });
+    expect(pull!.to[0]).toBeLessThan(-1);
+    const near = [pull!.to[0] + 1, pull!.to[1], pull!.to[2]] as const, far = [pull!.to[0] + 9, pull!.to[1], pull!.to[2]] as const, half = (pull!.start + pull!.end) / 2;
+    expect(stagePulled(pull!, near, pull!.start)).toEqual({ at: near, fall: 0 });
+    expect(stagePulled(pull!, near, half).fall).toBeGreaterThan(stagePulled(pull!, far, half).fall);
+    for (const one of [near, far]) stagePulled(pull!, one, pull!.end).at.forEach((value, k) => expect(value).toBeCloseTo(pull!.to[k]));
+  });
+
+  it("sets letters as large as they fit, in the order they are read", () => {
+    const rows = stageLetters("one two three", 6, 3, 1.7);
+    expect(rows.map((one) => one.letter).join("")).toBe("ONETWOTHREE");
+    for (const one of rows) expect(Math.abs(one.x)).toBeLessThan(3);
+    expect(stageLetters("  ", 6, 3, 1.7)).toEqual([]);
+  });
+
+  it("turns one phrase into the other: same letters move over, and every letter arrives exactly", () => {
+    const stage = still("magnetic-alphabet", { words: "listen / silent" }), letters = stage.items.filter((item) => item.id.startsWith("letter-")), roll = (a: number, b: number) => stageRandom(stage.seed, a, b);
+    expect(letters.map((item) => item.words).join("")).toBe("SILENT");
+    expect(stage.items.some((item) => item.id.startsWith("spare-"))).toBe(false);
+    expect([...letters].sort((a, b) => a.position[0] - b.position[0]).map((item) => item.words).join("")).toBe("LISTEN");
+    for (const item of letters) {
+      expect(stageSwarmAt(stage, item, 0, roll).position).toEqual(item.position);
+      expect(stageSwarmAt(stage, item, 4, roll).position).toEqual(item.swarm!.to);
+      const before = stageSwarmAt(stage, item, item.swarm!.arrive - 0.001, roll).position;
+      before.forEach((value, k) => expect(value).toBeCloseTo(item.swarm!.to[k], 1));
+      // The same moment twice, also after another one, is the same place.
+      const middle = stageSwarmAt(stage, item, 1.9, roll);
+      stageSwarmAt(stage, item, 3, roll);
+      expect(stageSwarmAt({ ...stage, items: [...stage.items] }, item, 1.9, roll)).toEqual(middle);
+    }
+  });
+
+  it("ends the carousel on a photo that fills the frame and stays", () => {
+    const stage = still("memory-carousel"), end = stage.items.map((item) => stageVisitAt(item, 4));
+    expect(end.filter((value) => value === 1)).toHaveLength(1);
+    expect(stage.items.map((item) => stageVisitAt(item, 0)).every((value) => value === 0)).toBe(true);
+  });
+
+  it("opens every wall before the camera gets there", () => {
+    for (const duration of [1.5, 4, 12]) {
+      const stage = still("impossible-room", { duration, cast: [] });
+      for (const item of stage.items) {
+        if (!item.keys) continue;
+        const open = item.keys.at(-1)!.time;
+        expect(stageCameraAt(stage, open).position[2]).toBeGreaterThan(item.position[2] - 0.6);
+      }
+    }
+  });
+
+  it("has fewer or more pieces when asked", () => {
+    for (const preset of ["reality-accordion", "frame-anatomy", "gravity-collapse"] as const) {
+      const parts = (pieces?: number) => still(preset, { pieces }).items.find((item) => item.sheet)!.sheet!.parts;
+      expect(parts(0.5)).toBeLessThan(parts()); expect(parts(2)).toBeGreaterThan(parts());
+    }
   });
 });

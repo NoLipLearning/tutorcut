@@ -11,6 +11,7 @@ export * from "./temporal-effects";
 export * from "./repair-effects";
 export * from "./creative-effects";
 export * from "./hyper-effects";
+export * from "./depth-effects";
 export { LAB_EFFECT_SPECS, LAB_LOOKS, labMoments, type LabSheet } from "./lab-effects";
 export { isLabEffectType, LAB_EFFECT_TYPES, labNeedsMoments, labNeedsPerson, labPersonMissing, watchLabPerson, type LabEffectType } from "./lab-types";
 export { MOST_PEAKS, readSoundPeaks, writeSoundPeaks, type SoundPeak } from "./lab-sound";

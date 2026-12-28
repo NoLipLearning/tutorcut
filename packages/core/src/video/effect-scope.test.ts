@@ -13,6 +13,12 @@ describe("effects on the person or the background only", () => {
     expect(effectScope(effect("echo", { onlyOn: "subject" }))).toBeNull();
     expect(canScopeEffect("vr-projection")).toBe(false);
   });
+  it("puts Portal Skin and Flesh of Marble on the person unless told otherwise", () => {
+    expect(effectScope(effect("depth-portal"))).toBe("subject");
+    expect(effectScope(effect("depth-marble"))).toBe("subject");
+    expect(effectScope(effect("depth-portal", { onlyOn: "all" }))).toBeNull();
+    expect(effectScope(effect("depth-zipper"))).toBeNull();
+  });
   it("keeps those effects off the graphics-card shortcut, which cannot find a person", () => {
     const melt = (onlyOn?: string) => effect("exposure", { exposure: 1, onlyOn });
     expect(planGpuGradeChain([melt("subject")], undefined, 64, 64)).toBeNull();

@@ -1,4 +1,6 @@
 import { createMotionScene3DLayer } from "./motion-scene3d";
+import type { StageItemKey, StageOrbit, StagePull, StageSheet, StageSwarm, StageVisit } from "./motion-stage-acts";
+import { PIECE_SCENES, type PieceSceneId } from "./motion-stage-scenes";
 import type { MotionAsset, MotionComposition } from "./types";
 
 /**
@@ -66,6 +68,21 @@ export interface StageItem {
   readonly relief?: number;
   /** Makes the item a cut gem in `color`, `height` tall. It turns, bends what is behind it and glints. */
   readonly gem?: StageGem;
+  /** Cuts its picture to `aspect` instead of stretching it. */
+  readonly cover?: boolean;
+  /** Color of a paper edge around the picture, like a printed photo. */
+  readonly border?: string;
+  /** `words` is one letter that keeps its own size next to others: a comma stays small. */
+  readonly letter?: boolean;
+  /** Turns about its bottom edge first and is then rolled into place, like the flap of a box. */
+  readonly hinged?: boolean;
+  readonly keys?: readonly StageItemKey[];
+  readonly orbit?: StageOrbit;
+  readonly visits?: readonly StageVisit[];
+  readonly swarm?: StageSwarm;
+  readonly sheet?: StageSheet;
+  /** Stays where it is when the stage falls into a point. */
+  readonly fixed?: boolean;
 }
 
 export interface StageGem {
@@ -120,6 +137,11 @@ export interface StageRecipe {
   readonly letters?: string;
   /** How many lines the words are split into. 0: as many as fit. */
   readonly lines?: number;
+  /** For scenes made of pieces: times how many there are; when it happens, 0 to 1 through the scene; and where, in shares of the frame. */
+  readonly pieces?: number;
+  readonly moment?: number;
+  readonly pointX?: number;
+  readonly pointY?: number;
 }
 
 export interface MotionStage {
@@ -154,6 +176,7 @@ export interface MotionStage {
   readonly vignette?: number;
   /** Turns of the color wheel per second for every light. */
   readonly rainbow?: number;
+  readonly pull?: StagePull;
 }
 
 /** 0 to 1, the same for the same numbers on every computer. */
@@ -255,6 +278,12 @@ export const STAGE_PRESETS = [
   { id: "deep-collage", label: "Deep Collage", description: "A cut-out, props and a painting at different depths, with a slow push and focus blur", pictures: true, words: false },
   { id: "glass-gem", label: "Glass Gem", description: "A big cut gem turns and glints, and the picture behind it bends inside", pictures: true, words: false },
   { id: "light-tunnel", label: "Light Tunnel", description: "Thin lines and debris rush past from one bright point", pictures: false, words: false },
+  { id: "reality-accordion", label: "Reality Accordion", description: "The whole picture folds into paper panels and opens again as the next one on their backs", pictures: true, words: false },
+  { id: "frame-anatomy", label: "Anatomy of a Frame", description: "A picture comes apart into hundreds of floating layers, and the camera flies between them before they close again", pictures: true, words: false },
+  { id: "gravity-collapse", label: "Gravity Collapse", description: "Pictures, words and dust suddenly fall into a point you choose", pictures: true, words: true },
+  { id: "impossible-room", label: "Impossible Room", description: "Walls, floors and ceilings fold open into the next room while the camera keeps moving", pictures: true, words: false },
+  { id: "memory-carousel", label: "Memory Carousel", description: "Photos circle a person, and one after another comes forward and fills the screen", pictures: true, words: false },
+  { id: "magnetic-alphabet", label: "Magnetic Alphabet", description: "Letters swarm, collide and snap together. Write FIRST / SECOND to turn one phrase into another", pictures: true, words: true },
 ] as const;
 export type StagePresetId = (typeof STAGE_PRESETS)[number]["id"];
 
@@ -277,6 +306,10 @@ export interface StageIngredients {
   readonly shake?: number;
   readonly letters?: string;
   readonly lines?: number;
+  readonly pieces?: number;
+  readonly moment?: number;
+  readonly pointX?: number;
+  readonly pointY?: number;
 }
 
 const shape = (asset: MotionAsset | undefined) => (asset?.width && asset.height ? asset.width / asset.height : undefined);
@@ -292,6 +325,7 @@ export function buildStage(preset: StagePresetId, given: StageIngredients): Moti
       cast: given.cast.map((asset) => asset.id), pictures: given.pictures.map((asset) => asset.id), words: given.words ?? "", color: given.color ?? "",
       every: Math.max(1, Math.round(given.every ?? 2)), duration: given.duration, light, blur, shake,
       letters: given.letters ?? "", lines: Math.max(0, Math.round(given.lines ?? 0)),
+      ...(given.pieces !== undefined ? { pieces: given.pieces } : {}), ...(given.moment !== undefined ? { moment: given.moment } : {}), ...(given.pointX !== undefined ? { pointX: given.pointX } : {}), ...(given.pointY !== undefined ? { pointY: given.pointY } : {}),
     },
   };
 }
@@ -308,6 +342,7 @@ function plainStage(preset: StagePresetId, given: StageIngredients): MotionStage
     ({ id: `cast-${index}`, name: asset.name, assets: [asset.id], position: at, height, aspect: shape(asset), depth: 0.05, shadow: true, look: "lit", ...extra });
   const base = { preset, seed, grain: 0.35, vignette: 0.45, shake: 0.5 };
 
+  if (preset in PIECE_SCENES) return PIECE_SCENES[preset as PieceSceneId](given, { base, words, every, side, wide, back, roll, stand });
   switch (preset) {
     case "projector-stage": {
       const spots: readonly StageVector[] = [[0, 0, 0], [-1.9, 0, -1.2], [2, 0, -1.5], [-3.7, 0, -2.8], [3.9, 0, -3], [0.6, 0, -3.6]];

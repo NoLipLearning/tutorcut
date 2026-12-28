@@ -2,6 +2,9 @@ import * as THREE from "three";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { isBent, stageBend, stageCameraAt, stageFrame, stageItemAt, stageLightAt, stagePick, stageRandom, type MotionStage, type StageDebris, type StageItem } from "./motion-stage";
 import { gemMaterial, gemShape, gemSparkles, SPARKLES } from "./motion-stage-gem";
+import { LETTER_BOX, LETTER_FOOT, stageAmountAt, stageFoldPage, stagePulled } from "./motion-stage-acts";
+import { isActing, PHOTO_EDGE, poseItem } from "./motion-stage-poses";
+import { sheetMesh, type StageSheetMesh } from "./motion-stage-sheets";
 import { surfaceMaps, SURFACE_SIZE } from "./motion-stage-surfaces";
 
 export interface MotionStageRenderInput {
@@ -17,7 +20,7 @@ export interface MotionStageRenderInput {
 
 type Canvas = OffscreenCanvas | HTMLCanvasElement;
 interface Skin { readonly texture: THREE.CanvasTexture; readonly aspect: number; readonly moment?: number }
-interface Piece { readonly front: THREE.Mesh; readonly sides?: THREE.InstancedMesh; readonly mirrored?: THREE.Mesh }
+interface Piece { readonly front: THREE.Mesh; readonly sides?: THREE.InstancedMesh; readonly mirrored?: THREE.Mesh; readonly sheet?: StageSheetMesh }
 
 const DEG = Math.PI / 180, LONGEST = 1600, KEEP = 60, FONT = '900 400px Inter, "Arial Black", Arial, sans-serif';
 const canvasOf = (width: number, height: number): Canvas => {
@@ -31,6 +34,7 @@ const sizeOf = (image: CanvasImageSource): [number, number] => {
   const any = image as unknown as { naturalWidth?: number; naturalHeight?: number; videoWidth?: number; videoHeight?: number; width: number; height: number };
   return [any.naturalWidth || any.videoWidth || any.width || 1, any.naturalHeight || any.videoHeight || any.height || 1];
 };
+const MIRROR = new THREE.Matrix4().makeScale(1, -1, 1);
 const isTint = (color: string | undefined) => color !== undefined && !/^#f{3,8}$/i.test(color);
 
 const SCREEN = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -111,6 +115,7 @@ export class MotionStageRenderer {
   private bloom: UnrealBloomPass | null = null;
   private readonly plane = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   private readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+  private readonly pose = new THREE.Matrix4();
   private readonly flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly screen = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private focusPass: THREE.ShaderMaterial | null = null;
@@ -165,6 +170,10 @@ export class MotionStageRenderer {
     await this.font;
     const stepOf = (every: number | undefined) => Math.floor(frame / Math.max(1, every ?? 1));
     const skins = await Promise.all(stage.items.map((item, i) => this.skin(item, item.assets?.[stagePick(item.assets.length, stepOf(item.every), stage.seed + i * 17)], input)));
+    const pages = await Promise.all(stage.items.map((item, i) => {
+      const ids = item.sheet?.kind === "fold" ? (item.sheet.pages ?? []) : [], page = Math.max(0, stageAmountAt(item.sheet?.keys, time));
+      return Promise.all(ids.length ? ([0, 1] as const).map((side) => this.skin(item, ids[stageFoldPage(page, side) % ids.length], input)) : [skins[i]]);
+    }));
     const thrown = await Promise.all(stage.lights.map((light, i) => {
       const id = light.assets?.[stagePick(light.assets.length, stepOf(light.every), stage.seed + 500 + i)];
       return id ? this.slide(id, input, Math.max(0, Math.min(1, light.softness ?? 0))) : null;
@@ -172,6 +181,10 @@ export class MotionStageRenderer {
     const renderer = this.ensure(input.width, input.height);
     if (!renderer || !this.canvas) return false;
     const built = this.scene(stage), turn = (stage.rainbow ?? 0) * time;
+    const view = stageCameraAt(stage, time), camera = this.camera;
+    camera.fov = view.fov; camera.aspect = input.width / input.height;
+    camera.position.set(...view.position); camera.up.set(0, 1, 0); camera.lookAt(...view.target); camera.rotateZ(view.roll * DEG);
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
 
     stage.items.forEach((item, i) => {
       const piece = built.pieces.get(item.id), skin = skins[i];
@@ -179,11 +192,17 @@ export class MotionStageRenderer {
       const words = item.words !== undefined || (item.assets?.length ?? 0) > 0;
       const shown = !words || skin !== null, at = stageItemAt(stage, item, time);
       const wide = item.height * (skin && (item.words !== undefined || item.aspect === undefined || (item.assets?.length ?? 0) > 1) ? skin.aspect : (item.aspect ?? skin?.aspect ?? 1));
+      if (piece.sheet) {
+        for (const mesh of [piece.sheet.front, piece.sheet.back]) if (mesh) mesh.visible = !words || skin !== null;
+        piece.sheet.update(stage, time, item.height * (item.aspect ?? 1), pages[i].map((one) => one?.texture ?? null));
+        return;
+      }
+      const acting = !item.gem && isActing(stage, item), standing = !acting || poseItem(stage, item, time, wide, camera, this.pose);
       if (isBent(item)) this.bend(piece.front.geometry, item, wide, time);
       for (const mesh of [piece.front, piece.sides, piece.mirrored]) {
         if (!mesh) continue;
         const flip = mesh === piece.mirrored ? -1 : 1;
-        mesh.visible = shown;
+        mesh.visible = shown && standing;
         if (item.gem) {
           mesh.position.set(at.position[0], at.position[1] * flip, at.position[2]);
           mesh.rotation.set(at.rotation[0] * DEG, at.rotation[1] * DEG, at.rotation[2] * DEG);
@@ -192,6 +211,7 @@ export class MotionStageRenderer {
           if (flip < 0) { mesh.updateMatrix(); mesh.matrix.premultiply(new THREE.Matrix4().makeScale(1, -1, 1)); mesh.matrix.setPosition(at.position[0], -at.position[1], at.position[2]); mesh.matrixAutoUpdate = false; }
           continue;
         }
+        if (acting) { mesh.matrixAutoUpdate = false; mesh.matrix.copy(this.pose); if (flip < 0) mesh.matrix.premultiply(MIRROR); mesh.matrixWorldNeedsUpdate = true; }
         mesh.position.set(at.position[0], at.position[1] * flip, at.position[2]);
         mesh.rotation.set(at.rotation[0] * DEG * flip, at.rotation[1] * DEG, at.rotation[2] * DEG * flip);
         mesh.scale.set(wide, item.height * flip, 1);
@@ -211,12 +231,7 @@ export class MotionStageRenderer {
     built.ambient.color.set(stage.ambientColor ?? "#ffffff");
     if (stage.rainbow) built.ambient.color.setHSL((turn + 0.15) % 1, 0.7, 0.6);
     if (built.floor && stage.floor?.kind === "tiles") this.tiles(built.floor, stage, frame, turn);
-    (stage.debris ?? []).forEach((debris, i) => this.scatter(built.debris[i], debris, stage.seed + i * 101, time));
-
-    const view = stageCameraAt(stage, time), camera = this.camera;
-    camera.fov = view.fov; camera.aspect = input.width / input.height;
-    camera.position.set(...view.position); camera.up.set(0, 1, 0); camera.lookAt(...view.target); camera.rotateZ(view.roll * DEG);
-    camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+    (stage.debris ?? []).forEach((debris, i) => this.scatter(built.debris[i], debris, stage, stage.seed + i * 101, time));
 
     const gems = stage.items.flatMap((item) => { const piece = item.gem && built.pieces.get(item.id); return piece ? [{ item, piece }] : []; });
     if (gems.length) {
@@ -288,7 +303,7 @@ export class MotionStageRenderer {
     const ambient = new THREE.AmbientLight(0xffffff, (stage.ambient ?? 0.3) * 3);
     scene.add(ambient);
     const mirrored = stage.floor?.kind === "mirror" || stage.floor?.kind === "tiles", pieces = new Map<string, Piece>(), maps: THREE.Texture[] = [];
-    for (const item of stage.items) pieces.set(item.id, this.piece(scene, item, mirrored, maps));
+    for (const item of stage.items) pieces.set(item.id, this.piece(scene, item, mirrored, maps, stage.seed));
     const lights = stage.lights.map((light) => {
       const lamp = new THREE.SpotLight(light.color, light.strength, 0, (light.angle ?? 35) * DEG, light.assets?.length ? 0.25 + 0.6 * Math.max(0, Math.min(1, light.softness ?? 0)) : 0.7, 2);
       lamp.position.set(...light.position); lamp.target.position.set(...light.target);
@@ -343,7 +358,12 @@ export class MotionStageRenderer {
     for (const map of [shade, bumps]) map.userData.item = item;
   }
 
-  private piece(scene: THREE.Scene, item: StageItem, mirrored: boolean, maps: THREE.Texture[]): Piece {
+  private piece(scene: THREE.Scene, item: StageItem, mirrored: boolean, maps: THREE.Texture[], seed: number): Piece {
+    if (item.sheet) {
+      const sheet = sheetMesh(item, BLANK(), seed, maps);
+      scene.add(sheet.front); if (sheet.back) scene.add(sheet.back);
+      return { front: sheet.front, sheet };
+    }
     if (item.gem) {
       const shape = gemShape(), one = () => { const mesh = new THREE.Mesh(shape, gemMaterial(item)); mesh.frustumCulled = false; scene.add(mesh); return mesh; };
       const front = one();
@@ -364,7 +384,7 @@ export class MotionStageRenderer {
     scene.add(front);
     let sides: THREE.InstancedMesh | undefined;
     if (item.depth && pictured) {
-      const layers = Math.max(2, Math.min(28, Math.ceil(item.depth / 0.028)));
+      const layers = Math.max(2, Math.min(28, Math.ceil(item.depth / (item.letter ? 0.012 : 0.028))));
       sides = new THREE.InstancedMesh(sheet, item.look === "shape" ? skin() : new THREE.MeshBasicMaterial({ ...cut, color: item.edge?.length ? new THREE.Color("#ffffff") : tint.clone().multiplyScalar(item.look === "glow" ? 0.16 : 0.05) }), layers);
       if (item.edge?.length) for (let i = 0; i < layers; i++) {
         const along = (i / Math.max(1, layers - 1)) * (item.edge.length - 1), k = Math.min(item.edge.length - 2, Math.floor(along));
@@ -381,7 +401,7 @@ export class MotionStageRenderer {
     return { front, sides, mirrored: twin };
   }
 
-  private scatter(mesh: THREE.InstancedMesh, debris: StageDebris, seed: number, time: number): void {
+  private scatter(mesh: THREE.InstancedMesh, debris: StageDebris, stage: MotionStage, seed: number, time: number): void {
     const put = new THREE.Object3D(), long = debris.kind === "lines" ? 70 : debris.kind === "shards" ? 40 : 18, near = debris.kind === "dust" ? 1.5 : 5;
     for (let i = 0; i < mesh.count; i++) {
       const r = (n: number) => stageRandom(seed, i, n), wrap = (value: number, size: number) => ((value % size) + size) % size;
@@ -406,6 +426,10 @@ export class MotionStageRenderer {
         put.position.set(Math.cos(angle) * away, Math.sin(angle) * away, near - wrap(long * r(3) - time * debris.speed * (0.7 + r(4) * 0.6), long));
         if (debris.kind === "lines") put.scale.set(0.012 + r(5) * 0.02, 0.012 + r(5) * 0.02, 1.5 + r(6) * 6);
         else { put.scale.setScalar(0.06 + r(5) ** 2 * 0.32); put.rotation.set(r(6) * 6.283 + time * (1 + r(7) * 4), r(8) * 6.283 + time * (r(9) - 0.5) * 6, 0); }
+      }
+      if (stage.pull) {
+        const { at, fall } = stagePulled(stage.pull, [put.position.x, put.position.y, put.position.z], time);
+        put.position.set(...at); put.scale.multiplyScalar(Math.max(1e-4, 1 - fall));
       }
       put.updateMatrix(); mesh.setMatrixAt(i, put.matrix);
     }
@@ -433,7 +457,7 @@ export class MotionStageRenderer {
   /** The picture of an item: its cut-out, its words, or a picture showing only inside the words. */
   private async skin(item: StageItem, assetId: string | undefined, input: MotionStageRenderInput): Promise<Skin | null> {
     if (item.words === undefined && !assetId) return null;
-    const flat = item.look === "shape", gray = !flat && item.words === undefined && isTint(item.color), key = JSON.stringify([item.words, assetId, flat, gray]);
+    const flat = item.look === "shape", gray = !flat && item.words === undefined && isTint(item.color), cover = item.cover && item.words === undefined ? [item.aspect ?? 1, item.border] : undefined, key = JSON.stringify([item.words, assetId, flat, gray, item.letter, cover]);
     const moment = assetId && input.moving?.(assetId) ? input.time : undefined, kept = this.keep(key, moment);
     if (kept) return kept;
     const image = assetId ? await input.picture(assetId) : null;
@@ -443,6 +467,11 @@ export class MotionStageRenderer {
       const ruler = context(canvasOf(4, 4));
       ruler.font = FONT;
       const box = ruler.measureText(item.words), pad = 6;
+      if (item.letter) {
+        const size = 400, letter = canvasOf(Math.ceil(box.width) + pad * 2, Math.round(size * LETTER_BOX)), ink = context(letter);
+        ink.font = FONT; ink.fillStyle = "#fff"; ink.fillText(item.words, pad, letter.height * (1 - LETTER_FOOT));
+        return this.store(key, letter, moment);
+      }
       const width = Math.max(8, Math.ceil(box.actualBoundingBoxLeft + box.actualBoundingBoxRight)) + pad * 2, height = Math.max(8, Math.ceil(box.actualBoundingBoxAscent + box.actualBoundingBoxDescent)) + pad * 2;
       const scale = Math.min(1, 4096 / width);
       canvas = canvasOf(Math.ceil(width * scale), Math.ceil(height * scale));
@@ -454,6 +483,13 @@ export class MotionStageRenderer {
         ctx.globalCompositeOperation = "source-in";
         ctx.drawImage(image, (width - w * cover) / 2, (height - h * cover) / 2, w * cover, h * cover);
       }
+    } else if (cover) {
+      const [w, h] = sizeOf(image!), aspect = item.aspect ?? 1, long = Math.min(LONGEST, Math.max(480, w, h));
+      canvas = canvasOf(Math.round(aspect > 1 ? long : long * aspect), Math.round(aspect > 1 ? long / aspect : long));
+      const ctx = context(canvas), edge = item.border ? canvas.height * PHOTO_EDGE : 0, wide = canvas.width - edge * 2, high = canvas.height - edge * 2, fit = Math.max(wide / w, high / h);
+      if (item.border) { ctx.fillStyle = item.border; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+      if (gray) ctx.filter = "grayscale(1) contrast(1.35)";
+      ctx.drawImage(image!, (w - wide / fit) / 2, (h - high / fit) / 2, wide / fit, high / fit, edge, edge, wide, high);
     } else {
       const [w, h] = sizeOf(image!), scale = Math.min(1, LONGEST / Math.max(w, h));
       canvas = canvasOf(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));

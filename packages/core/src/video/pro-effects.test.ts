@@ -1,3 +1,4 @@
+import { DEPTH_EFFECT_TYPES } from "./depth-effects";
 import { HYPER_EFFECT_TYPES } from "./hyper-effects";
 import { LAB_EFFECT_TYPES } from "./lab-types";
 import { VR_PRO_EFFECT_TYPES } from "./vr-effects";
@@ -98,6 +99,7 @@ describe("pro effects registration", () => {
         ...VR_PRO_EFFECT_TYPES,
         ...VR_IMAGE_EFFECT_TYPES,
         ...HYPER_EFFECT_TYPES,
+        ...DEPTH_EFFECT_TYPES,
         ...LAB_EFFECT_TYPES,
       ].sort(),
     );
