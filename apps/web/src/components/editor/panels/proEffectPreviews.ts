@@ -1,11 +1,11 @@
 import type { CSSProperties } from "react";
-import { CREATIVE_PRESETS, HYPER_PRESETS, isHyperEffectType, type HyperEffectType, PRO_EFFECT_SPECS, PRO_EFFECT_TYPES, type ProEffectType } from "@openreel/core";
+import { CREATIVE_PRESETS, DEPTH_PRESETS, type DepthEffectType, HYPER_PRESETS, isDepthEffectType, isHyperEffectType, type HyperEffectType, PRO_EFFECT_SPECS, PRO_EFFECT_TYPES, type ProEffectType } from "@openreel/core";
 import type { EditorEffectPreviewDef } from "./EffectsTransitionsPanel";
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** CSS approximations animated over progress p in [0, 1]; the real pixels come from the core shaders. */
-const PREVIEW_STYLES: Record<Exclude<ProEffectType, HyperEffectType>, (p: number) => CSSProperties> = {
+const PREVIEW_STYLES: Record<Exclude<ProEffectType, HyperEffectType | DepthEffectType>, (p: number) => CSSProperties> = {
   mosaic: (p) => ({
     filter: `contrast(${lerp(1, 1.15, p)}) saturate(${lerp(1, 1.2, p)})`,
     imageRendering: "pixelated",
@@ -164,7 +164,7 @@ const LABEL_OVERRIDES: Partial<Record<ProEffectType, string>> = {
 
 /** Keep the search terms of the hidden legacy twins (Fisheye) matching. */
 /** Only seen where no picture can be drawn. */
-const styleOf = (type: ProEffectType) => (isHyperEffectType(type)
+const styleOf = (type: ProEffectType) => (isHyperEffectType(type) || isDepthEffectType(type)
   ? (p: number): CSSProperties => ({ filter: `contrast(${lerp(1, 1.8, p)}) saturate(${lerp(1, 2, p)}) hue-rotate(${lerp(0, 160, p)}deg)` })
   : PREVIEW_STYLES[type]);
 
@@ -229,7 +229,7 @@ export const CREATIVE_PRESET_PREVIEWS: EditorEffectPreviewDef[] = CREATIVE_PRESE
   previewStyle: styleOf(preset.type),
 }));
 
-export const HYPER_PRESET_PREVIEWS: EditorEffectPreviewDef[] = HYPER_PRESETS.map((preset) => ({
+export const HYPER_PRESET_PREVIEWS: EditorEffectPreviewDef[] = [...HYPER_PRESETS, ...DEPTH_PRESETS].map((preset) => ({
   id: preset.id,
   type: preset.type,
   label: preset.label,

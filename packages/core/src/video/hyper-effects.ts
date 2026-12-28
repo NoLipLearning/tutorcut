@@ -696,3 +696,6 @@ export function applyHyperEffect(type: HyperEffectType, p: ResolvedProParams, da
     if (type === "hyper-cutout") data[o + 3] = Math.round(src[o + 3] * (1 - u.amount));
   }
 }
+
+/** The settings and sums other effect files build with. One name, so the package does not export a dozen little ones. */
+export const effectKit = { num, strength, seeded, rgb, toggle, choice, seedOf, timeOf, colorOf, hash, clamp, mix, fract, smooth, luma, TAU, noise } as const;

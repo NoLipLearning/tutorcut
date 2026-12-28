@@ -20,11 +20,13 @@ test("every Hyperjumper effect draws the same picture on the graphics card and o
     g.fillStyle = "#0a5"; g.fillRect(W * 0.1, H * 0.3, W * 0.2, H * 0.6);
     const src = g.getImageData(0, 0, W, H), renderer = new core.motionShaderRenderer.MotionShaderRenderer();
     const cases: [string, Record<string, unknown>][] = [
-      ...(fx.PRO_EFFECT_TYPES as string[]).filter((type) => /^(hyper|spot)-/.test(type) && type !== "hyper-quick").map((type) => [type, {}] as [string, Record<string, unknown>]),
+      ...(fx.PRO_EFFECT_TYPES as string[]).filter((type) => /^(hyper|spot|depth)-/.test(type) && type !== "hyper-quick").map((type) => [type, {}] as [string, Record<string, unknown>]),
       ["hyper-melt", { ink: 25 }], ["hyper-melt", { ink: 100, holes: 50, palette: "candy", shade: 60 }], ["hyper-stretch", { color: 100 }],
       ["hyper-stretch", { color: 100, shape: "rays", bend: 40 }], ["hyper-rays", { mode: "lines" }], ["hyper-blocks", { strips: 6, lines: 100, seed: 4 }],
       ["hyper-flicker", { pattern: "blink" }], ["hyper-light-burst", { amount: 90 }],
       ["hyper-stretch", { soft: 70 }], ["hyper-relief", { smooth: 30 }], ["hyper-rays", { mode: "lines", near: 100, length: 15 }], ["hyper-outline", { rings: 90 }], ["hyper-projector", { flicker: 100, rate: 0, warmth: 80 }],
+      ["depth-portal", { world: "sea" }], ["depth-portal", { world: "space" }], ["depth-portal", { world: "below" }], ["depth-marble", { stone: "black", takes: 1 }], ["depth-zipper", { wave: 60, startX: 0, startY: 40, endX: 100, endY: 60, takes: 1.5 }],
+      ["depth-sculptor", { style: "blocks", height: 40 }], ["depth-sculptor", { style: "rods", height: 60 }], ["depth-eclipse", { takes: 1.5 }], ["depth-eclipse", { reveal: true, takes: 1.2 }],
       ["spot-hide", { style: "pixels" }], ["spot-hide", { style: "solid" }], ["spot-hide", { shape: "box" }], ["spot-light", { shape: "box" }],
     ];
     return cases.map(([type, extra]) => {

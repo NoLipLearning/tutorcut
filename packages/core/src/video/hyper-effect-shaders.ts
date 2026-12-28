@@ -5,7 +5,7 @@
 import { HYPER_EFFECT_SPECS, HYPER_EFFECT_TYPES, hyperEffectUniforms, type HyperEffectType } from "./hyper-effects";
 import { PRELUDE } from "./pro-effect-prelude";
 
-const HELPERS = `
+export const HELPERS = `
 #define TAU 6.283185307179586
 float hashU(int a, int b, int c) {
   uint h = uint(a) * 374761393u + uint(b) * 668265263u;
