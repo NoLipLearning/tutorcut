@@ -31,6 +31,8 @@ export function ortRuntimePlugin(): Plugin {
         const name = (req.url ?? "").split("?")[0].replace(/^\/ort\//, "");
         if (!req.url?.startsWith("/ort/") || !(ORT_RUNTIME_FILES as readonly string[]).includes(name)) return next();
         res.setHeader("Content-Type", MIME[name.slice(name.lastIndexOf("."))] ?? "application/octet-stream");
+        // The loader is also the script of its own helper threads, and an isolated page only starts those with this header.
+        res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
         res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
         res.end(readFileSync(join(dir, name)));
       });
