@@ -1,7 +1,6 @@
 appId: com.noliplearning.tutorcut
 productName: TutorCut
-# Predictable, space-free, arch-suffixed names → clean R2 URLs + a simple
-# manifest (e.g. OpenReel-1.2.3-arm64.dmg, OpenReel-1.2.3-x64.exe).
+# Names without spaces, with the processor: TutorCut-1.2.3-arm64.dmg, TutorCut-1.2.3-x64.exe.
 artifactName: ${productName}-${version}-${arch}.${ext}
 asar: true
 # The MCP stdio shim must be a real on-disk file so external clients (Claude
@@ -12,6 +11,7 @@ asarUnpack:
   - dist/aurora-host/**
 directories:
   output: release
+afterPack: scripts/after-pack.cjs
 # The generic updater reads the manifests and installers attached to the latest GitHub release.
 publish:
   provider: generic
@@ -125,8 +125,8 @@ mac:
       arch: [arm64, x64]
     - target: zip
       arch: [arm64, x64]
-  hardenedRuntime: true
-  # Without these the hardened runtime blocks the microphone silently (voice-over).
+  hardenedRuntime: false
+  # Voice-over: macOS refuses the microphone to an app that does not say why it wants it.
   extendInfo:
     NSMicrophoneUsageDescription: TutorCut uses the microphone to record voice-overs and narration into your project.
     UTExportedTypeDeclarations:
@@ -145,16 +145,11 @@ mac:
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
-  # Sign downloadable (non-App-Store) builds with the Developer ID Application
-  # cert present in this team's keychain. `pnpm pack` (--dir) skips signing.
-  # electron-builder adds the "Developer ID Application:" prefix itself — supply
-  # only the common name (name + Team ID) or it errors on the duplicate prefix.
-  identity: "Augustus Otu (864H636QW4)"
-  # Notarization runs on `pnpm dist`. teamId is set here; credentials come from
-  # env at build time: APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD (or APPLE_API_KEY +
-  # APPLE_API_KEY_ID + APPLE_API_ISSUER). See apps/desktop/DISTRIBUTION.md.
-  notarize:
-    teamId: "864H636QW4"
+  # No paid Apple certificate: the finished app is signed without one in scripts/after-pack.cjs, so that a Mac opens it
+  # after "Open Anyway" instead of calling it damaged. With a Developer ID certificate, remove these two lines and
+  # that script, and switch hardenedRuntime on (see DISTRIBUTION.md).
+  identity: null
+  notarize: false
 win:
   icon: build/icon.png
   target:

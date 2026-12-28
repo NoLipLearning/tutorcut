@@ -8242,5 +8242,7 @@
   "Bounciness": "Pružnost",
   "Shoulder": "Rameno",
   "Hand in the picture": "Ruka v obrázku",
-  "Hand goes to": "Ruka jde k"
+  "Hand goes to": "Ruka jde k",
+  "Backing up your projects first…": "Nejdřív zálohuji vaše projekty…",
+  "Your projects could not be backed up, so the update waits: {problem}": "Projekty se nepodařilo zálohovat, aktualizace proto počká: {problem}"
 }

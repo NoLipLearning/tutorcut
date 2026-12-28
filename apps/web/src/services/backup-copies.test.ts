@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BACKUP_INTERVAL_MS, BackupCopies, backupsBeyond, readBackupProject } from "./backup-copies";
+import { backupBeforeUpdate, BACKUP_INTERVAL_MS, BackupCopies, backupsBeyond, readBackupProject } from "./backup-copies";
 import type { AutoSaveManager, AutoSaveMetadata } from "./auto-save";
 
 // jsdom's Blob cannot be read directly.
@@ -115,5 +115,20 @@ describe("recovering from the folder", () => {
     expect((await readBackupProject("backup:/good"))?.id).toBe("a");
     expect(await readBackupProject("backup:/bad")).toBeNull();
     expect(await readBackupProject("backup:/missing")).toBeNull();
+  });
+});
+
+describe("backupBeforeUpdate", () => {
+  const project = (id: string) => ({ projectId: id, projectName: id.toUpperCase(), timestamp: 5, data: JSON.stringify({ id, name: id, mediaLibrary: { items: [] } }) });
+  it("copies every project and says for which version", async () => {
+    expect(await backupBeforeUpdate("2.1.0", { newestOfEach: async () => [project("a"), project("b")] })).toBe(2);
+    expect(save.mock.calls.map(([copy]) => [copy.projectId, (copy as { beforeUpdateTo?: string }).beforeUpdateTo])).toEqual([["a", "2.1.0"], ["b", "2.1.0"]]);
+  });
+  it("fails when a project can't be written or storage can't be read, so the update waits", async () => {
+    save.mockRejectedValueOnce(new Error("disk full"));
+    await expect(backupBeforeUpdate("2.1.0", { newestOfEach: async () => [project("a")] })).rejects.toThrow("disk full");
+    save.mockResolvedValueOnce(null as never);
+    await expect(backupBeforeUpdate("2.1.0", { newestOfEach: async () => [project("a")] })).rejects.toThrow("A");
+    await expect(backupBeforeUpdate("2.1.0", { newestOfEach: async () => { throw new Error("no storage"); } })).rejects.toThrow("no storage");
   });
 });

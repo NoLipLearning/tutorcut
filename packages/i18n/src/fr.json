@@ -8242,5 +8242,7 @@
   "Bounciness": "Rebond",
   "Shoulder": "Épaule",
   "Hand in the picture": "Main dans l’image",
-  "Hand goes to": "La main va vers"
+  "Hand goes to": "La main va vers",
+  "Backing up your projects first…": "Sauvegarde de vos projets d’abord…",
+  "Your projects could not be backed up, so the update waits: {problem}": "Vos projets n’ont pas pu être sauvegardés, la mise à jour attend donc : {problem}"
 }

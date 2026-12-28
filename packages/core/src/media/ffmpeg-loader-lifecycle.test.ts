@@ -42,6 +42,13 @@ describe("FFmpeg loader resources", () => {
     }
   });
 
+  it("reads the core from beside the page in the installed app, without the internet", async () => {
+    vi.stubGlobal("window", { openreel: { platform: "desktop" } });
+    vi.stubGlobal("document", { baseURI: "app://openreel/index.html" });
+    await new FFmpegFallback().load();
+    expect(fetchMock.mock.calls.map(([url]) => url).sort()).toEqual(["app://openreel/ffmpeg/ffmpeg-core.js", "app://openreel/ffmpeg/ffmpeg-core.wasm"]);
+  });
+
   it("preserves errors returned as strings by the worker", async () => {
     worker.load.mockRejectedValueOnce("Invalid WebAssembly module");
     await expect(new FFmpegFallback().load()).rejects.toThrow("Invalid WebAssembly module");

@@ -3,6 +3,12 @@ import type { ExportProgress } from "../export/types";
 const FFMPEG_CORE_BASE_URL = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm";
 const FFMPEG_DOWNLOAD_ATTEMPTS = 3;
 
+/** The installed app carries the same two files beside its page, so it needs no internet for them. */
+function coreBaseUrl(): string {
+  const installed = typeof window !== "undefined" && (window as { openreel?: { platform?: string } }).openreel?.platform === "desktop";
+  return installed ? new URL("ffmpeg", document.baseURI).href : FFMPEG_CORE_BASE_URL;
+}
+
 // Check the decoded bytes of the pinned @ffmpeg/core ESM files. A proxy can
 // serve a partial module with status 200 and a valid compressed length.
 // Fetch rejects it before compilation, so only the failed file is retried.
@@ -15,7 +21,7 @@ async function fetchCoreFile(filename: keyof typeof CORE_INTEGRITY, signal: Abor
   let lastError: unknown;
   for (let attempt = 1; attempt <= FFMPEG_DOWNLOAD_ATTEMPTS; attempt++) {
     try {
-      const response = await fetch(`${FFMPEG_CORE_BASE_URL}/${filename}`, {
+      const response = await fetch(`${coreBaseUrl()}/${filename}`, {
         signal,
         integrity: CORE_INTEGRITY[filename],
         cache: attempt > 1 ? "reload" : "default",

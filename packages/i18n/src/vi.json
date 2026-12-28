@@ -8242,5 +8242,7 @@
   "Bounciness": "Độ nảy",
   "Shoulder": "Vai",
   "Hand in the picture": "Bàn tay trong ảnh",
-  "Hand goes to": "Bàn tay đi đến"
+  "Hand goes to": "Bàn tay đi đến",
+  "Backing up your projects first…": "Đang sao lưu các dự án của bạn trước…",
+  "Your projects could not be backed up, so the update waits: {problem}": "Không thể sao lưu các dự án của bạn nên bản cập nhật sẽ chờ: {problem}"
 }

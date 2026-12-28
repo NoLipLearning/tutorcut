@@ -8242,5 +8242,7 @@
   "Bounciness": "Bounciness",
   "Shoulder": "Shoulder",
   "Hand in the picture": "Hand in the picture",
-  "Hand goes to": "Hand goes to"
+  "Hand goes to": "Hand goes to",
+  "Backing up your projects first…": "Backing up your projects first…",
+  "Your projects could not be backed up, so the update waits: {problem}": "Your projects could not be backed up, so the update waits: {problem}"
 }

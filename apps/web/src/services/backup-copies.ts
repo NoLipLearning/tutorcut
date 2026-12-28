@@ -42,6 +42,22 @@ async function keepMediaOf(copy: Copy, path: string): Promise<void> {
 
 type Copy = { projectId: string; projectName: string; timestamp: number; data: string };
 
+/**
+ * Every project once more in a folder of its own, kept for good, before a new version of the app may open them. Rejects
+ * when one of them could not be written, so that the update waits.
+ */
+export async function backupBeforeUpdate(version: string, manager: Pick<AutoSaveManager, "newestOfEach">): Promise<number> {
+  const bridge = window.openreel?.backups;
+  if (!bridge) return 0;
+  const copies = await manager.newestOfEach();
+  for (const copy of copies) {
+    const saved = await bridge.save({ ...copy, beforeUpdateTo: version });
+    if (!saved?.path) throw new Error(copy.projectName);
+    await keepMediaOf(copy, saved.path);
+  }
+  return copies.length;
+}
+
 export class BackupCopies {
   private waiting: Copy | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;

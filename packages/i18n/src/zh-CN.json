@@ -8242,5 +8242,7 @@
   "Bounciness": "弹性",
   "Shoulder": "肩膀",
   "Hand in the picture": "图中的手",
-  "Hand goes to": "手移到"
+  "Hand goes to": "手移到",
+  "Backing up your projects first…": "正在先备份您的项目…",
+  "Your projects could not be backed up, so the update waits: {problem}": "无法备份您的项目，因此更新已暂停：{problem}"
 }

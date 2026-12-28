@@ -2,10 +2,12 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const handle = vi.fn();
 const on = vi.fn();
+const openExternal = vi.fn();
 vi.mock("electron", () => ({
   app: { isPackaged: true, on: vi.fn(), once: vi.fn(), quit: vi.fn() },
   BrowserWindow: { getAllWindows: () => [] },
   ipcMain: { handle },
+  shell: { openExternal },
 }));
 const mockUpdater: Record<string, unknown> = {
   on,
@@ -30,6 +32,21 @@ describe("initAutoUpdater", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(handle).toHaveBeenCalledTimes(2);
     expect(on).toHaveBeenCalledTimes(6);
+  });
+
+  it("opens the download page on a Mac, which can't replace an app without a paid certificate", async () => {
+    vi.resetModules();
+    const platform = vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
+    const { initAutoUpdater } = await import("./updater");
+    initAutoUpdater();
+    await vi.waitFor(() => expect(handle).toHaveBeenCalledTimes(2));
+    await handle.mock.calls[0][1]();
+    expect(openExternal).toHaveBeenCalledWith("https://github.com/NoLipLearning/tutorcut/releases/latest");
+    expect(mockUpdater.downloadUpdate).not.toHaveBeenCalled();
+    platform.mockReturnValue("win32");
+    await handle.mock.calls[0][1]();
+    expect(mockUpdater.downloadUpdate).toHaveBeenCalledOnce();
+    platform.mockRestore();
   });
 
   it("does not force allowPrerelease, so stable installs stay on stable releases", async () => {

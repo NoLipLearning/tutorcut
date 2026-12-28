@@ -380,6 +380,14 @@ export class AutoSaveManager {
     });
   }
 
+  /** The latest save of every project, with its content. Unlike the recovery list this fails when storage can't be read. */
+  async newestOfEach(): Promise<{ projectId: string; projectName: string; timestamp: number; data: string }[]> {
+    if (!this.db) await this.initialize();
+    const newest = new Map<string, AutoSaveRecord>();
+    for (const save of await this.getAllSaves()) if ((newest.get(save.projectId)?.timestamp ?? 0) < save.timestamp) newest.set(save.projectId, save);
+    return [...newest.values()].map(({ projectId, projectName, timestamp, data }) => ({ projectId, projectName, timestamp, data }));
+  }
+
   async checkForRecovery(projectId?: string): Promise<AutoSaveMetadata[]> {
     if (!this.db) {
       await this.initialize();

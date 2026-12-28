@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, shell } from "electron";
 import type { AppUpdater } from "electron-updater";
 import { CHANNELS } from "../shared/ipc-contract";
 
@@ -9,6 +9,9 @@ type UpdaterStatus =
   | { state: "downloading"; percent: number }
   | { state: "downloaded"; version: string }
   | { state: "error"; message: string };
+
+/** macOS only lets an app with a paid Apple certificate replace itself, so there the new version is fetched by hand. */
+const DOWNLOAD_PAGE = "https://github.com/NoLipLearning/tutorcut/releases/latest";
 
 let lastStatus: UpdaterStatus | null = null;
 
@@ -64,14 +67,14 @@ function wireAutoUpdater(autoUpdater: AppUpdater): void {
   // allowPrerelease is left at electron-updater's default: true only while the
   // installed version itself carries a prerelease tag (1.0.0-alpha.N), false for
   // stable builds, so a stable user is never offered a prerelease. It only
-  // affects the GitHub provider anyway; this app uses the generic feed
-  // (latest*.yml on dl.openreel.video, channel "latest"), which alpha installs
-  // read just like stable ones, so 1.0.0 (semver-greater) reaches them.
+  // affects the GitHub provider anyway; this app reads latest*.yml from the
+  // newest GitHub release.
 
   // Renderer-driven actions: start the download on user consent, and "install"
   // by quitting through the normal (guarded) path so the save prompt still runs.
   ipcMain.handle(CHANNELS.updaterDownload, async () => {
     try {
+      if (process.platform === "darwin") return await shell.openExternal(DOWNLOAD_PAGE);
       await autoUpdater.downloadUpdate();
     } catch (error) {
       broadcast({
