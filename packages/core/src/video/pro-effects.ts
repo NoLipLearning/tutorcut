@@ -329,6 +329,7 @@ export const PRO_EFFECT_SPECS: Readonly<Record<ProEffectType, ProEffectSpec>> = 
       num("exposure", "Exposure", -5, 5, 0.05, 0.5, 0, " EV"),
       num("offset", "Offset", -0.5, 0.5, 0.01, 0, 0),
       num("gamma", "Gamma", 0.2, 3, 0.01, 1, 1),
+      toggle("whites", "Keep whites when darker", false, false),
     ],
   },
   threshold: {
@@ -1140,6 +1141,7 @@ export function applyExposure(
   stops: number,
   offset: number,
   gamma: number,
+  whites = false,
 ): void {
   const g = clamp(gamma, 0.1, 5);
   if (stops === 0 && offset === 0 && g === 1) return;
@@ -1151,11 +1153,15 @@ export function applyExposure(
     lut[i] = Math.round(clamp(linearToSrgb(lin), 0, 1) * 255);
   }
   for (let o = 0; o < data.length; o += 4) {
-    data[o] = lut[data[o]];
-    data[o + 1] = lut[data[o + 1]];
-    data[o + 2] = lut[data[o + 2]];
+    const keep = whites ? whiteness(data[o], data[o + 1], data[o + 2]) : 0;
+    for (let k = o; k < o + 3; k++) { const was = data[k], now = lut[was]; data[k] = Math.round(now + (Math.max(was, now) - now) * keep); }
   }
 }
+/** How much a color counts as a light or a white wall: 0 below light gray, 1 from the bright side of a lit wall. */
+const whiteness = (r: number, g: number, b: number): number => {
+  const t = clamp((Math.min(r, g, b) * 0.5 + (0.299 * r + 0.587 * g + 0.114 * b) * 0.5) / 255 / 0.25 - 2.4, 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
 export function applyThreshold(
   data: Uint8ClampedArray,
@@ -1617,7 +1623,7 @@ export function applyProEffect(
       );
       break;
     case "exposure":
-      applyExposure(data, n(p, "exposure"), n(p, "offset"), n(p, "gamma"));
+      applyExposure(data, n(p, "exposure"), n(p, "offset"), n(p, "gamma"), p.whites === true);
       break;
     case "threshold":
       applyThreshold(data, n(p, "level"), n(p, "mix"));
@@ -1771,6 +1777,7 @@ export function proEffectGpuUniforms(
         gain: Math.pow(2, clamp(n(p, "exposure"), -10, 10)),
         offset: n(p, "offset"),
         invGamma: 1 / clamp(n(p, "gamma"), 0.1, 5),
+        whites: p.whites === true ? 1 : 0,
       };
     case "threshold":
       return {

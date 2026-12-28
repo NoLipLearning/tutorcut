@@ -93,7 +93,7 @@ void main() {
 
 /** Light rays, then the look of a lens and film, and light to screen numbers. */
 const FINISH = `
-varying vec2 vUv; uniform sampler2D tPicture, tDepth, tExcess; uniform vec2 uSize, uFrom, uAbove; uniform float uExcess, uTop, uRays, uGrain, uVignette, uFrame, uBeams, uTime, uNear, uFar, uFocus; uniform vec3 uBeam; uniform float uWash; uniform vec3 uSpill; uniform vec4 uStars[${SPARKLES}];
+varying vec2 vUv; uniform sampler2D tPicture, tDepth, tExcess; uniform vec2 uSize, uFrom, uAbove; uniform float uExcess, uTop, uRays, uGrain, uVignette, uFrame, uBeams, uTime, uNear, uFar, uFocus; uniform vec3 uBeam; uniform float uWash; uniform vec2 uLamp; uniform vec3 uSpill; uniform vec4 uStars[${SPARKLES}];
 float far(vec2 p) { float d = texture2D(tDepth, p).x; return uNear * uFar / (uFar - d * (uFar - uNear)); }
 float wave(float x, float s) { return 0.5 + 0.5 * sin(x + s + sin(x * 0.47 + s * 1.7) * 1.9); }
 float dots(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uFrame * 3.17) * 43758.5453); }
@@ -109,7 +109,9 @@ void main() {
     // The light hangs in the air: more of it the farther away, a little already in front of what stands nearest, in slow clouds.
     vec2 air = vUv * vec2(uSize.x / uSize.y, 1.0) * 3.1; float cloud = wave(air.x + uTime * 0.11, air.y * 1.3) * 0.6 + wave(air.y * 1.7 - uTime * 0.07, air.x * 2.1 + 4.0) * 0.4;
     float haze = uWash * (1.0 - exp(-far(vUv) / uFocus * 0.85)) * mix(0.72, 1.12, cloud);
-    c = c * (1.0 + 0.5 * uWash) * (1.0 - 0.3 * haze) + uSpill * haze * 0.2;
+    // It gathers around the lamp: the far corners stay black, however thick it gets.
+    vec2 gone = (vUv - uLamp) * vec2(uSize.x / uSize.y, 1.0); float around = exp(-dot(gone, gone) * 2.6); haze *= mix(0.18, 1.0, around);
+    c = c * (1.0 + 0.5 * uWash * mix(-0.5, 1.0, around)) * (1.0 - 0.3 * haze) + uSpill * haze * 0.2;
     // Held as a whole below white, so what is lit stays drawn.
     float high = max(c.r, max(c.g, c.b)); c *= mix(1.0, high < 0.45 ? 1.0 : (0.45 + 0.5 * (1.0 - exp(-(high - 0.45) / 0.5))) / high, uWash);
   }
@@ -204,7 +206,7 @@ export class MotionStageRenderer {
         new THREE.ShaderMaterial({ vertexShader: SCREEN, fragmentShader, uniforms: Object.fromEntries(Object.entries(uniforms).map(([key, value]) => [key, { value }])), depthTest: false, depthWrite: false, toneMapped: false });
       this.focusPass = pass(FOCUS, { tPicture: null, tDepth: null, uSize: new THREE.Vector2(), uNear: 0.1, uFar: 200, uFocus: 5, uReach: 0, uKeep: 1 });
       this.detailPass = pass(DETAIL, { tPicture: null, tDepth: null, uSize: new THREE.Vector2(), uNear: 0.1, uFar: 200, uKnee: 0.65, uGuard: 0.8, uRescue: 0.7, uLimit: 0.65, uRadius: 6, uExcess: 0, uTop: 1 });
-      this.finishPass = pass(FINISH, { tPicture: null, tExcess: null, uExcess: 0, uTop: 1, uSize: new THREE.Vector2(), uFrom: new THREE.Vector2(), uRays: 0, uGrain: 0, uVignette: 0, uFrame: 0, tDepth: null, uAbove: new THREE.Vector2(), uBeams: 0, uBeam: new THREE.Vector3(1, 1, 1), uTime: 0, uWash: 0, uSpill: new THREE.Vector3(1, 1, 1), uNear: 0.1, uFar: 200, uFocus: 5, uStars: Array.from({ length: SPARKLES }, () => new THREE.Vector4()) });
+      this.finishPass = pass(FINISH, { tPicture: null, tExcess: null, uExcess: 0, uTop: 1, uSize: new THREE.Vector2(), uFrom: new THREE.Vector2(), uLamp: new THREE.Vector2(0.5, 0.5), uRays: 0, uGrain: 0, uVignette: 0, uFrame: 0, tDepth: null, uAbove: new THREE.Vector2(), uBeams: 0, uBeam: new THREE.Vector3(1, 1, 1), uTime: 0, uWash: 0, uSpill: new THREE.Vector3(1, 1, 1), uNear: 0.1, uFar: 200, uFocus: 5, uStars: Array.from({ length: SPARKLES }, () => new THREE.Vector4()) });
       this.bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 1, 0.6, 0.75);
     }
     if (!this.drawn || this.drawn.width !== width || this.drawn.height !== height) {
@@ -305,7 +307,7 @@ export class MotionStageRenderer {
     // How bright the main light is right now, for everything that hangs in the air.
     const wash = Math.max(0, Math.min(1, stage.wash ?? 0)), main = stage.lights[0], burning = main ? Math.min(1.6, (openings[0] ? openings[0].level : stageLightAt(stage, 0, frame) / Math.max(1e-6, main.strength)) * (detail ? Math.min(1.3, power) : 1)) : 1;
     if (wash) {
-      built.ambient.intensity += wash * 1.5 * burning;
+      built.ambient.intensity += wash * 0.6 * burning;
       if (main) built.ambient.color.lerp(new THREE.Color(main.color), wash * 0.5);
       stage.lights.forEach((light, i) => { built.lights[i].penumbra = THREE.MathUtils.lerp(penumbraOf(light), 1, wash); built.lights[i].shadow.radius = 3 + wash * 6; });
     }
@@ -376,6 +378,8 @@ export class MotionStageRenderer {
       finish.uBeam.value.set(tone.r, tone.g, tone.b).multiplyScalar(level);
     }
     finish.uWash.value = wash;
+    const hung = wash && main ? this.above(main.position, camera) : null;
+    finish.uLamp.value.set(hung ? THREE.MathUtils.clamp(hung.x, 0.15, 0.85) : 0.5, hung ? THREE.MathUtils.clamp(hung.y, 0.25, 0.85) : 0.55);
     if (wash) { const spill = new THREE.Color(main?.color ?? "#ffffff").lerp(new THREE.Color("#ffffff"), 0.35); finish.uSpill.value.set(spill.r, spill.g, spill.b).multiplyScalar(burning); }
     finish.tDepth.value = this.drawn!.depthTexture; finish.uTime.value = time; finish.uFocus.value = Math.max(0.2, view.focus);
     const stars = gems.flatMap(({ item, piece }, i) => gemSparkles(piece.front, item, camera, stage.seed + i * 41, time)).slice(0, SPARKLES);

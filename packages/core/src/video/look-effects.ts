@@ -8,11 +8,12 @@ import { LOOK_FILM, LOOK_KALEIDO, LOOK_PHOTO, LOOK_SHAKE, LOOK_TV, LOOK_VIEW, LO
 import { LOOK_CLEAN, LOOK_DRAWN, LOOK_SKIN } from "./look-drawn";
 import { LOOK_LIMB } from "./look-limb";
 import { LOOK_FLASH, LOOK_GLINTS, LOOK_GLOW, LOOK_LEAK, LOOK_SPECKS } from "./look-light";
+import { LOOK_LIGHTNING, LOOK_TUNNEL } from "./look-rush";
 import { LOOK_WEATHER } from "./look-weather";
 import type { ProEffectCategory } from "./pro-effects";
 
 export const LOOK_EFFECT_TYPES = [
-  "look-flash", "look-glints", "look-specks", "look-glow", "look-leak", "look-shake", "look-kaleido", "look-film", "look-tv", "look-view", "look-water", "look-drawn", "look-clean", "look-skin", "look-photo", "look-weather", "look-limb",
+  "look-flash", "look-glints", "look-specks", "look-glow", "look-leak", "look-shake", "look-kaleido", "look-film", "look-tv", "look-view", "look-water", "look-drawn", "look-clean", "look-skin", "look-photo", "look-weather", "look-limb", "look-tunnel", "look-lightning",
 ] as const;
 export type LookEffectType = (typeof LOOK_EFFECT_TYPES)[number];
 const SET: ReadonlySet<string> = new Set(LOOK_EFFECT_TYPES);
@@ -20,13 +21,13 @@ export const isLookEffectType = (type: string): type is LookEffectType => SET.ha
 
 export const LOOK: Readonly<Record<LookEffectType, HyperParts & { readonly category: ProEffectCategory }>> = {
   "look-flash": { ...LOOK_FLASH, category: "Light" }, "look-glints": { ...LOOK_GLINTS, category: "Light" }, "look-specks": { ...LOOK_SPECKS, category: "Light" }, "look-glow": { ...LOOK_GLOW, category: "Light" }, "look-leak": { ...LOOK_LEAK, category: "Light" }, "look-weather": { ...LOOK_WEATHER, category: "Light" },
-  "look-shake": { ...LOOK_SHAKE, category: "Distort" }, "look-kaleido": { ...LOOK_KALEIDO, category: "Distort" }, "look-water": { ...LOOK_WATER, category: "Distort" }, "look-limb": { ...LOOK_LIMB, category: "Distort" },
+  "look-shake": { ...LOOK_SHAKE, category: "Distort" }, "look-kaleido": { ...LOOK_KALEIDO, category: "Distort" }, "look-water": { ...LOOK_WATER, category: "Distort" }, "look-limb": { ...LOOK_LIMB, category: "Distort" }, "look-tunnel": { ...LOOK_TUNNEL, category: "Distort" }, "look-lightning": { ...LOOK_LIGHTNING, category: "Light" },
   "look-film": { ...LOOK_FILM, category: "Film and TV" }, "look-tv": { ...LOOK_TV, category: "Film and TV" }, "look-view": { ...LOOK_VIEW, category: "Film and TV" },
   "look-drawn": { ...LOOK_DRAWN, category: "Stylize" }, "look-photo": { ...LOOK_PHOTO, category: "Stylize" }, "look-clean": { ...LOOK_CLEAN, category: "Repair" }, "look-skin": { ...LOOK_SKIN, category: "Repair" },
 };
 
 /** These move the picture itself, so the see-through parts of a title or a cut-out move along. */
-export const LOOK_MOVES: readonly LookEffectType[] = ["look-shake", "look-kaleido", "look-water", "look-limb"];
+export const LOOK_MOVES: readonly LookEffectType[] = ["look-shake", "look-kaleido", "look-water", "look-limb", "look-tunnel"];
 
 type Preset = { readonly id: string; readonly type: LookEffectType; readonly label: string; readonly description: string; readonly params: Record<string, number | string | boolean> };
 const preset = (type: LookEffectType, id: string, label: string, description: string, params: Preset["params"]): Preset => ({ id: `look-${id}`, type, label, description, params });
@@ -42,6 +43,11 @@ export const LOOK_PRESETS: readonly Preset[] = [
   preset("look-shake", "shake-quake", "Shake: Earthquake", "The ground does not stop moving", { long: 0, move: 4, spin: 1.5, zoom: 4, rate: 11 }),
   preset("look-shake", "shake-punch", "Shake: Heavy Punch", "One hard blow with a big jump closer", { long: 0.45, move: 14, spin: 9, zoom: 45 }),
   preset("look-shake", "shake-hand", "Shake: Handheld", "As if the camera was held in the hand", { long: 0, move: 1.6, spin: 0.8, zoom: 2, rate: 2, blur: 20 }),
+  preset("look-shake", "shake-jolts", "Shake: Jolts", "Small hard jumps in place, turn and size that never glide", { long: 0, move: 3, spin: 1.6, zoom: 7, rate: 15, blur: 0, steps: true }),
+  preset("look-tunnel", "tunnel-warp", "Fly Through: Light Speed", "Nothing but long streaks of the picture's own colors", { stretch: 97, speed: 2.6, twist: 0, blur: 90 }),
+  preset("look-tunnel", "tunnel-drain", "Fly Through: Down the Drain", "The picture winds itself up and runs away into the middle", { stretch: 45, speed: -1.2, twist: 150, dark: 70 }),
+  preset("look-lightning", "lightning-storm", "Lightning: Storm", "Four wild bolts at once", { bolts: 4, branches: 6, rate: 20, light: 70, thick: 0.6 }),
+  preset("look-lightning", "lightning-spark", "Lightning: Electric Arc", "A thin arc that jumps across the frame", { fromX: 8, fromY: 55, toX: 92, toY: 45, branches: 1, rate: 30, thick: 0.25, rough: 30, light: 0 }),
   preset("look-kaleido", "kaleido-tiles", "Mirrors: Endless Tiles", "The shot again and again, mirrored", { kind: "tiles", many: 6 }),
   preset("look-kaleido", "kaleido-tunnel", "Mirrors: Endless Tunnel", "The shot inside itself, growing for ever", { kind: "tunnel", many: 8, speed: 0.8 }),
   preset("look-film", "film-aged", "Film: Aged", "Faded colors, dust and scratches", { tone: "faded", grain: 55, dust: 45, scratches: 40, wobble: 35, flicker: 35, edges: 50 }),

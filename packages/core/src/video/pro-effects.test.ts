@@ -188,6 +188,21 @@ describe("pro effects behaviour", () => {
     }
   });
 
+  it("darkening can keep the whites, and does not unless asked", () => {
+    const at = (level: number, whites: boolean) => { const data = new Uint8ClampedArray([level, level, level, 255]); applyProEffect("exposure", { ...PRO_EFFECT_DEFAULTS.exposure, exposure: -2, whites }, data, 1, 1); return data[0]; };
+    expect(at(255, true)).toBe(255);
+    expect(at(250, true)).toBeGreaterThan(235);
+    expect(at(255, false)).toBeLessThan(150);
+    expect(at(120, true)).toBe(at(120, false));
+  });
+  it("a false color map follows the light and dark alone and can stay partly gray", () => {
+    const preset = { ...PRO_EFFECT_DEFAULTS["hyper-melt"], warp: 0, speed: 0, smooth: 0, bands: 2, whites: false, seed: 3 };
+    const row = (over: object, time = 0) => { const data = new Uint8ClampedArray(64 * 8 * 4).map((_, i) => (i % 4 === 3 ? 255 : (Math.floor(i / 4) % 64) * 4)); applyProEffect("hyper-melt", { ...preset, time, ...over }, data, 64, 8); return data; };
+    const gray = (data: Uint8ClampedArray) => { let many = 0; for (let i = 0; i < data.length; i += 4) if (Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) < 6) many++; return many / (data.length / 4); };
+    expect([...row({}, 0)]).toEqual([...row({}, 3)]);
+    expect(gray(row({ gray: 40 }))).toBeGreaterThan(gray(row({ gray: 0 })) + 0.15);
+    expect(gray(row({ gray: 100 }))).toBeGreaterThan(0.95);
+  });
   it("exposure +1 stop doubles linear light", () => {
     const data = new Uint8ClampedArray([64, 64, 64, 255]);
     applyProEffect("exposure", { exposure: 1, offset: 0, gamma: 1 }, data, 1, 1);

@@ -1,6 +1,6 @@
 # Light, film, camera and repair effects
 
-Seventeen effects in the Effects list, with 41 ready-made versions beside them. They work on video, pictures, titles, shapes and adjustment layers.
+Nineteen effects in the Effects list, with 46 ready-made versions beside them. They work on video, pictures, titles, shapes and adjustment layers.
 
 | Group | Effect | What it does |
 | --- | --- | --- |
@@ -10,7 +10,9 @@ Seventeen effects in the Effects list, with 41 ready-made versions beside them. 
 | Light | Deep Glow | Light spills out of the bright parts |
 | Light | Light Leak | Warm light creeps in from the edges |
 | Light | Fire, Smoke and Weather | Fire, embers, smoke, fog, snow or rain in front of the shot |
-| Distort | Shake Hit | One strength slider for a blow to the camera: shake, turn, jump closer. "How long" 0 keeps shaking |
+| Light | Lightning | Bolts with branches between two points, with a new shape every few frames |
+| Distort | Fly Through | The shot becomes a tunnel that rushes past, stretched out from a point. Its colors stay |
+| Distort | Shake Hit | One strength slider for a blow to the camera: shake, turn, jump closer. "How long" 0 keeps shaking; "Jump instead of glide" makes it hard jolts |
 | Distort | Kaleidoscope | Kaleidoscope, mirror tiles, or an endless tunnel of the shot |
 | Distort | Water and Glass | Under water, hot air, rain on glass, running water, glass blocks |
 | Distort | Bendy Limb | An arm, leg or tail of a cut-out, sticker or drawing bends and reaches for a point. Drag the three dots on the picture |
@@ -41,7 +43,7 @@ see-through, and an arm can't leave the frame of its clip.
 
 ## For developers
 
-Each effect is one record in `packages/core/src/video/look-light.ts`, `look-camera.ts`, `look-drawn.ts`, `look-weather.ts` or `look-limb.ts`: its settings, its processor version (`shade`) and its graphics card version (`body`), side by side. `look-effects.ts` lists them, with their groups and ready-made versions, and `hyper-effects.ts` and `hyper-effect-shaders.ts` run them.
+Each effect is one record in `packages/core/src/video/look-light.ts`, `look-camera.ts`, `look-drawn.ts`, `look-weather.ts`, `look-limb.ts` or `look-rush.ts`: its settings, its processor version (`shade`) and its graphics card version (`body`), side by side. `look-effects.ts` lists them, with their groups and ready-made versions, and `hyper-effects.ts` and `hyper-effect-shaders.ts` run them.
 
 - `LOOK_MOVES` names those that move the picture. They run a second time for the see-through part, where `solid` is set, so that a title or a cut-out moves as a whole. Only add light or tint when `solid` is not set.
 - `e2e/hyperjumper.spec.ts` compares both versions, point by point, for every effect and every ready-made version.
