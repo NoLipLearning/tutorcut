@@ -7827,5 +7827,7 @@
   "Rings": "Anneaux",
   "Near the subject": "Près du sujet",
   "Neon Rings": "Anneaux néon",
-  "A neon outline with fine red and purple lines spreading from it, for one or two frames": "Un contour néon d'où partent de fines lignes rouges et violettes, pour une ou deux images"
+  "A neon outline with fine red and purple lines spreading from it, for one or two frames": "Un contour néon d'où partent de fines lignes rouges et violettes, pour une ou deux images",
+  "Some media was not saved with the project": "Certains médias n'ont pas été enregistrés avec le projet",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Impossible d'écrire {names} dans le dossier Media à côté du projet. Vérifiez qu'il reste de la place sur le disque."
 }

@@ -7827,5 +7827,7 @@
   "Rings": "环纹",
   "Near the subject": "靠近主体",
   "Neon Rings": "霓虹环纹",
-  "A neon outline with fine red and purple lines spreading from it, for one or two frames": "霓虹轮廓，细密的红紫线条向外扩散，适合一两帧"
+  "A neon outline with fine red and purple lines spreading from it, for one or two frames": "霓虹轮廓，细密的红紫线条向外扩散，适合一两帧",
+  "Some media was not saved with the project": "部分媒体未随项目保存",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "无法将 {names} 写入项目旁边的 Media 文件夹。请检查磁盘是否有足够空间。"
 }

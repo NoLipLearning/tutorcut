@@ -7827,5 +7827,7 @@
   "Rings": "Vòng sóng",
   "Near the subject": "Gần chủ thể",
   "Neon Rings": "Vòng neon",
-  "A neon outline with fine red and purple lines spreading from it, for one or two frames": "Đường viền neon với các đường đỏ và tím mảnh lan ra, dùng cho một hoặc hai khung hình"
+  "A neon outline with fine red and purple lines spreading from it, for one or two frames": "Đường viền neon với các đường đỏ và tím mảnh lan ra, dùng cho một hoặc hai khung hình",
+  "Some media was not saved with the project": "Một số nội dung chưa được lưu cùng dự án",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Không thể ghi {names} vào thư mục Media bên cạnh dự án. Hãy kiểm tra xem ổ đĩa còn chỗ trống không."
 }

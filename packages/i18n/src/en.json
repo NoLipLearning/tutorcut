@@ -7827,5 +7827,7 @@
   "Rings": "Rings",
   "Near the subject": "Near the subject",
   "Neon Rings": "Neon Rings",
-  "A neon outline with fine red and purple lines spreading from it, for one or two frames": "A neon outline with fine red and purple lines spreading from it, for one or two frames"
+  "A neon outline with fine red and purple lines spreading from it, for one or two frames": "A neon outline with fine red and purple lines spreading from it, for one or two frames",
+  "Some media was not saved with the project": "Some media was not saved with the project",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Could not write {names} into the Media folder beside the project. Check that the drive has space."
 }
