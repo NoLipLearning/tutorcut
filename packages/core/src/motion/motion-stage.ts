@@ -175,6 +175,12 @@ export interface StageGem {
   readonly edge?: number;
   /** How often light bounces inside, 1 to 4. */
   readonly bounces?: number;
+  /** Quiet faces with soft color instead of many small pictures inside, 0 to 1. */
+  readonly calm?: number;
+  /** A wide light in the stone's own color that passes over it, 0 to 2. */
+  readonly sweep?: number;
+  /** Seconds from one pass of that light to the next. */
+  readonly sweepTime?: number;
 }
 
 export interface StageLight {
@@ -213,10 +219,10 @@ export interface StageBeam {
 }
 /** Projection power is in doublings of the light's own strength. */
 export const STAGE_BEAM_LOOKS: readonly { readonly id: string; readonly label: string; readonly softness: number; readonly power: number; readonly beam: StageBeam }[] = [
-  { id: "attic", label: "Dusty Attic", softness: 0.35, power: -0.8, beam: { density: 0.25, depth: 0.5, turbulence: 0.45, bleed: 0.15 } },
-  { id: "cinema", label: "Sacred Cinema", softness: 0.22, power: 0, beam: { density: 0.45, depth: 0.65, turbulence: 0.1, bleed: 0.15 } },
-  { id: "heaven", label: "Heaven Opens", softness: 0.48, power: 0.8, beam: { density: 0.55, depth: 0.85, turbulence: 0.2, bleed: 0.4 } },
-  { id: "dream", label: "Dream", softness: 0.8, power: 0, beam: { density: 0.6, depth: 0.8, turbulence: 0.35, bleed: 0.75 } },
+  { id: "attic", label: "Dusty Attic", softness: 0.35, power: -0.8, beam: { density: 0.2, depth: 0.5, turbulence: 0.45, bleed: 0.15 } },
+  { id: "cinema", label: "Sacred Cinema", softness: 0.22, power: 0, beam: { density: 0.28, depth: 0.65, turbulence: 0.1, bleed: 0.15 } },
+  { id: "heaven", label: "Heaven Opens", softness: 0.48, power: 0.8, beam: { density: 0.36, depth: 0.85, turbulence: 0.2, bleed: 0.4 } },
+  { id: "dream", label: "Dream", softness: 0.8, power: 0, beam: { density: 0.42, depth: 0.8, turbulence: 0.35, bleed: 0.75 } },
   { id: "haunted", label: "Haunted", softness: 0.4, power: 0.2, beam: { density: 0.6, depth: 0.6, turbulence: 0.9, bleed: 0.2, waver: 0.6 } },
 ];
 
@@ -233,6 +239,8 @@ export interface StageDetailLight {
   readonly shadow?: number;
   /** Brightness where the holding back starts. */
   readonly knee?: number;
+  /** As bright as anything gets, 1 being white. Below 1 a lit wall keeps its plaster and colors, also under effects that brighten it further. */
+  readonly top?: number;
   /** Size of the drawing that is kept, in pixels of a picture 1080 high. */
   readonly radius?: number;
   /** The most that comes back, in doublings. */
@@ -244,10 +252,11 @@ export interface StageDetailLight {
   /** Comes out of the dark with a hard hit, settles, and goes out again: this many seconds for the whole of it. 0 or left out: just stays. */
   readonly hit?: number;
 }
-export const STAGE_DETAIL: Required<StageDetailLight> = { power: 1.5, rescue: 0.72, guard: 0.8, floor: 0.18, shadow: 0.85, knee: 0.65, radius: 6, limit: 0.65, keep: 0.25, glow: 0.65, hit: 0 };
+export const STAGE_DETAIL: Required<StageDetailLight> = { power: 1.5, rescue: 0.72, guard: 0.8, floor: 0.18, shadow: 0.85, knee: 0.65, radius: 6, limit: 0.65, keep: 0.25, glow: 0.65, hit: 0, top: 1 };
 export const STAGE_DETAIL_LOOKS: readonly { readonly id: string; readonly label: string; readonly light: StageDetailLight }[] = [
-  { id: "museum", label: "Soft Museum", light: { power: 0.4, rescue: 0.45, guard: 0.68, floor: 0.35, knee: 0.75, radius: 5, shadow: 0.55, keep: 0.5, glow: 0.2, limit: 0.35 } },
-  { id: "cathedral", label: "Cathedral", light: { power: 1.5, rescue: 0.72, guard: 0.8 } },
+  { id: "plaster", label: "Kept Plaster", light: { power: 0, rescue: 0.7, guard: 1, floor: 0, knee: 0.3, radius: 8, shadow: 1, keep: 0, glow: 0, limit: 0.8, top: 0.72 } },
+  { id: "museum", label: "Soft Museum", light: { power: 0.4, rescue: 0.45, guard: 0.68, floor: 0.35, knee: 0.75, radius: 5, shadow: 0.55, keep: 0.5, glow: 0.2, limit: 0.35, top: 0.66 } },
+  { id: "cathedral", label: "Cathedral", light: { power: 1.5, rescue: 0.72, guard: 0.8, top: 0.7 } },
   { id: "interrogation", label: "Divine Interrogation", light: { power: 4.2, rescue: 0.95, guard: 1, floor: 0.06, knee: 0.48, radius: 9, shadow: 1, keep: 0.14, glow: 1.65, limit: 1.1 } },
 ];
 /** The hit, over two seconds: time, how much of it there is, doublings, rescue, guard, glow. */
@@ -344,6 +353,7 @@ export const STAGE_GEM_LOOKS: readonly { readonly id: string; readonly label: st
   { id: "crystal", label: "Clear Crystal", gem: { clear: 1, glints: 0.6, facets: 8, bend: 1.3, fire: 1.5, tint: 0.12, reflect: 0.8, edge: 0.1, bounces: 2 } },
   { id: "diamond", label: "Diamond Vision", gem: { clear: 0.25, glints: 1, facets: 8, bend: 2.4, fire: 2.6, tint: 0.05, reflect: 1.2, edge: 0.15, bounces: 3 } },
   { id: "prison", label: "Reality Prison", gem: { clear: 0, glints: 0.5, facets: 16, bend: 2.35, fire: 1.2, tint: 0.3, reflect: 2, edge: 0.5, bounces: 4 } },
+  { id: "smooth", label: "Smooth Emerald", gem: { clear: 0.3, glints: 0.5, facets: 6, bend: 2, fire: 0.3, tint: 1, reflect: 0.7, edge: 0.1, bounces: 2, calm: 0.85, sweep: 1, sweepTime: 2.4 } },
 ];
 
 /** 0 to 1, the same for the same numbers on every computer. */
@@ -519,8 +529,9 @@ export const STAGE_LOOKS: Readonly<Partial<Record<StagePresetId, readonly { read
   "bent-words": [...STAGE_TYPE_LOOKS, ...STAGE_TYPE_SHAPES.filter(({ id }) => id !== "crown" && id !== "tunnel")],
 };
 /** Gives a scene as designed one of its other looks. */
-function dressed(stage: MotionStage, { look, detail, opening, words = "", letters, color, duration, cast }: StageIngredients): MotionStage {
-  const lamp = STAGE_DETAIL_LOOKS.find(({ id }) => id === detail), beam = STAGE_BEAM_LOOKS.find(({ id }) => id === look), gem = STAGE_GEM_LOOKS.find(({ id }) => id === look);
+function dressed(stage: MotionStage, { look, detail: asked, opening, words = "", letters, color, duration, cast }: StageIngredients): MotionStage {
+  // The projector lights plaster and drawings that must stay visible under it, however far it is turned up.
+  const detail = asked || (stage.preset === "projector-stage" ? "plaster" : ""), lamp = STAGE_DETAIL_LOOKS.find(({ id }) => id === detail), beam = STAGE_BEAM_LOOKS.find(({ id }) => id === look), gem = STAGE_GEM_LOOKS.find(({ id }) => id === look);
   let next = lamp ? { ...stage, detail: { ...lamp.light, ...(opening && stage.preset !== "projector-stage" ? { hit: Math.min(2, duration) } : {}) } } : stage;
   if (stage.preset === "projector-stage") next = {
     ...next, ...(beam ? { rays: 0 } : {}),
@@ -586,7 +597,7 @@ function plainStage(preset: StagePresetId, given: StageIngredients): MotionStage
           ...cast.slice(0, spots.length).map((asset, i) => stand(asset, i, [spots[i][0] * side, 0, spots[i][2]], 2.1 + roll(20 + i) * 0.35, { rotation: [0, -spots[i][0] * side * 5, 0] })),
         ],
         lights: [
-          { color: "#ffffff", strength: 1900, position: [1.8 * side, 2.4, 8.5 * Math.min(back, 1.4)], target: [0, 1.7, -1.5], angle: 29, shadow: true, assets: ids, every, flicker: 0.85, flickerEvery: every, softness: 0.4 },
+          { color: "#ffffff", strength: 1900, position: [1.8 * side, 2.4, 8.5 * Math.min(back, 1.4)], target: [0, 1.7, -1.5], angle: 39, shadow: true, assets: ids, every, flicker: 0.85, flickerEvery: every, softness: 0.15 },
           { color: "#ffe2c0", strength: 90, position: [-4.5 * side, 5, 1], target: [0, 1, -1], angle: 34, shadow: true, flicker: 0.6, flickerEvery: 3 },
         ],
         debris: [{ kind: "dust", amount: 0.3, speed: 0.15, colors: ["#ffffff"] }],

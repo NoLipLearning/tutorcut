@@ -6,10 +6,11 @@
  */
 import { advanced, blend, choice, clamp, colorOf, GOLDEN, hash, luma, mix, n, num, point, rate, rgb, seeded, seedOf, smooth, stepOf, strength, type HyperParts, type HyperUniforms, type Pixel } from "./hyper-parts";
 import { HYPER_GEM } from "./hyper-gem-effect";
+import { HYPER_THREADS, HYPER_WORD_GLOW } from "./hyper-glow-effects";
 import type { ResolvedProParams } from "./pro-effects";
 import { SURFACE_GLSL, SURFACE_KINDS, SURFACE_MIX, surfaceAt, surfaceNumbers, type SurfaceKind, type SurfaceNumbers } from "./surface-material";
 
-export const HYPER_LIGHT_TYPES = ["hyper-detail-light", "hyper-plaster", "hyper-gem"] as const;
+export const HYPER_LIGHT_TYPES = ["hyper-detail-light", "hyper-plaster", "hyper-gem", "hyper-threads", "hyper-word-glow"] as const;
 export type HyperLightType = (typeof HYPER_LIGHT_TYPES)[number];
 
 const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
@@ -190,4 +191,4 @@ ${LINEAR_GLSL}${SURFACE_GLSL}`,
   return mix(own, screen3(clamp(v, 0.0, 1.0)), u_amount);`,
 };
 
-export const HYPER_LIGHT: Readonly<Record<HyperLightType, HyperParts>> = { "hyper-detail-light": detailLight, "hyper-plaster": plaster, "hyper-gem": HYPER_GEM };
+export const HYPER_LIGHT: Readonly<Record<HyperLightType, HyperParts>> = { "hyper-detail-light": detailLight, "hyper-plaster": plaster, "hyper-gem": HYPER_GEM, "hyper-threads": HYPER_THREADS, "hyper-word-glow": HYPER_WORD_GLOW };

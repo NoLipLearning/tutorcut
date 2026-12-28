@@ -2,7 +2,7 @@
  * The graphics card version of the "Hyperjumper Style" effects: the same sums as SHADE in hyper-effects.ts, in the same
  * order. Every uniform comes from hyperEffectUniforms. Alpha is left alone, except by the cut-out.
  */
-import { HYPER_EFFECT_SPECS, HYPER_EFFECT_TYPES, hyperEffectUniforms, type HyperEffectType } from "./hyper-effects";
+import { HYPER_EFFECT_SPECS, HYPER_EFFECT_TYPES, hyperAddsLight, hyperEffectUniforms, type HyperEffectType } from "./hyper-effects";
 import { HYPER_LIGHT, HYPER_LIGHT_TYPES, type HyperLightType } from "./hyper-light-effects";
 import { PRELUDE } from "./pro-effect-prelude";
 
@@ -340,7 +340,9 @@ const BODY: Record<HyperEffectType, string> = {
   }
   return clamp(1.0 - (1.0 - own) * exp(-sum * u_amount * 1.3), 0.0, 1.0);`,
   "hyper-flicker": `
-  return clamp(own * mix(u_gain, 1.0, u_gain < 1.0 ? u_whites * smoothT(0.72, 0.92, lum(own)) : 0.0), 0.0, 1.0);`,
+  float gain = mix(u_gain, 1.0, u_gain < 1.0 ? u_whites * smoothT(0.72, 0.92, lum(own)) : 0.0);
+  // Bright light is rolled off, so dark lines stay darker than what they are drawn on.
+  return mix(clamp(own * gain, 0.0, 1.0), own * gain / (1.0 + own * max(0.0, gain - 1.0)), gain > 1.0 ? u_lines : 0.0);`,
   "hyper-outline": `
   float line = smoothT(u_level * 0.6, u_level, disc(p, u_width, 0.0).w * 2.0), halo = 0.0;
   if (u_glow > 0.0) {
@@ -367,6 +369,8 @@ const BODY: Record<HyperEffectType, string> = {
   "hyper-detail-light": HYPER_LIGHT["hyper-detail-light"].body,
   "hyper-plaster": HYPER_LIGHT["hyper-plaster"].body,
   "hyper-gem": HYPER_LIGHT["hyper-gem"].body,
+  "hyper-threads": HYPER_LIGHT["hyper-threads"].body,
+  "hyper-word-glow": HYPER_LIGHT["hyper-word-glow"].body,
   "hyper-cutout": `
   return own;`,
   "spot-hide": `${SPOT}
@@ -392,13 +396,17 @@ const BODY: Record<HyperEffectType, string> = {
   return mix(own, vec3(lum(own)), k * u_gray) * (1.0 - k * u_dim);`,
 };
 
+const PX = "vec3 px(vec2 p) { return fetchCont(p).rgb; }";
+/** For effects that add light: what is see-through counts as dark. */
+const PX_ON_BLACK = "vec3 px(vec2 p) { vec4 c = fetchCont(p); return c.rgb * c.a; }";
+
 /** The uniform names of one effect are the keys its mapping returns for the default settings. */
 export const HYPER_UNIFORMS = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) => [type, Object.keys(
   hyperEffectUniforms(type, Object.fromEntries(HYPER_EFFECT_SPECS[type].params.map((param) => [param.key, param.default]))),
 )])) as unknown as Record<HyperEffectType, readonly string[]>;
 
 export const HYPER_GLSL = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) => [type, `${PRELUDE}
-${HYPER_HELPERS}
+${hyperAddsLight(type) ? HYPER_HELPERS.replace(PX, PX_ON_BLACK) : HYPER_HELPERS}
 ${HYPER_UNIFORMS[type].map((name) => `uniform float u_${name};`).join("\n")}
 ${(HYPER_LIGHT_TYPES as readonly string[]).includes(type) ? HYPER_LIGHT[type as HyperLightType].functions ?? "" : ""}
 vec3 shade(vec2 p, vec3 own, float w, float h) {${BODY[type]}
@@ -406,6 +414,7 @@ vec3 shade(vec2 p, vec3 own, float w, float h) {${BODY[type]}
 void main() {
   vec2 p = pxPos();
   vec4 own = fetchPx(p);
-  fragColor = emit(shade(p, own.rgb, u_resolution.x, u_resolution.y), own.a${type === "hyper-cutout" ? " * (1.0 - u_amount)" : ""});
+  ${hyperAddsLight(type) ? `vec3 lit = clamp(shade(p, own.rgb * own.a, u_resolution.x, u_resolution.y), 0.0, 1.0);
+  fragColor = vec4(lit, max(own.a, max(lit.r, max(lit.g, lit.b))));` : `fragColor = emit(shade(p, own.rgb, u_resolution.x, u_resolution.y), own.a${type === "hyper-cutout" ? " * (1.0 - u_amount)" : ""});`}
 }
 `])) as Record<HyperEffectType, string>;

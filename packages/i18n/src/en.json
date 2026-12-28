@@ -8070,5 +8070,11 @@
   "Glow energy": "Glow energy",
   "Keep surface color": "Keep surface color",
   "Some media was not saved with the project": "Some media was not saved with the project",
-  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Could not write {names} into the Media folder beside the project. Check that the drive has space."
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Could not write {names} into the Media folder beside the project. Check that the drive has space.",
+  "Smooth Emerald": "Smooth Emerald",
+  "Calm faces": "Calm faces",
+  "Passing light": "Passing light",
+  "Seconds between passes": "Seconds between passes",
+  "Kept Plaster": "Kept Plaster",
+  "Brightest white": "Brightest white"
 }

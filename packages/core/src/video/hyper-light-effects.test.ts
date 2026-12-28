@@ -21,7 +21,7 @@ describe("Detail Light", () => {
     expect(burnt / (W * H)).toBeLessThan(0.02);
   });
 });
-describe.each(["hyper-detail-light", "hyper-plaster", "hyper-gem"])("%s", (type) => {
+describe.each(["hyper-detail-light", "hyper-plaster", "hyper-gem", "hyper-threads", "hyper-word-glow"])("%s", (type) => {
   it("changes nothing at strength 0", () => { const from = drawing(); expect(run(type, { amount: 0 }, from)).toEqual(from); });
   it("changes the picture at full strength", () => { const from = drawing(); expect(run(type, { amount: 100 }, from)).not.toEqual(from); });
 });
