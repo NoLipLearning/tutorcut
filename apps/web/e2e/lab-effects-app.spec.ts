@@ -61,43 +61,50 @@ test("the settings: three looks, listening to the sound, and undo", async ({ pag
   if (process.env.LOOK_OUT) await page.screenshot({ path: `${process.env.LOOK_OUT}/ui5.png` });
 });
 
-test("an exported file shows what the preview shows", async ({ page }, testInfo) => {
-  test.setTimeout(1_500_000);
-  await openInterview(page);
-  const LONG = 0.6;
-  // Every effect on a short piece of its own, one after the other.
-  const types = await page.evaluate((long) => {
-    const { project: store, core } = (window as any).__openreelE2E, types = Object.keys(core.labEffects.LAB_LOOKS), { project } = store.getState();
-    store.setState({ project: { ...project, timeline: { ...project.timeline, duration: types.length * long, tracks: project.timeline.tracks.map((track: any) => track.clips.length === 0 ? track : { ...track, clips: types.map((type, i) => ({
-      ...track.clips[0], id: `piece-${i}`, startTime: i * long, duration: long, inPoint: 0.2 + i * 0.2, outPoint: 0.2 + i * 0.2 + long,
-      // The slow ones are set to be well on their way in the middle of a piece.
-      effects: [{ id: `fx-${i}`, type, enabled: true, params: { ...core.proEffects.PRO_EFFECT_DEFAULTS[type], ...(type === "lab-wet-fresco" || type === "lab-chemical-bloom" ? { grow: 0.5 } : type === "lab-perspective-theft" ? { over: 0.2 } : type === "lab-sound-fossils" ? { beat: 8 } : {}) } }],
-    })) }) } } });
-    return types;
-  }, LONG);
-  const frames = types.map((_, i) => Math.round((i * LONG + 0.4) * 30)), shown: number[][] = [];
-  for (const frame of frames) {
-    await seek(page, frame / 30 + 0.001);
-    await settle(page, 1200);
-    await waitForPresentedPlayhead(page);
-    shown.push(await page.evaluate(async () => {
-      const read = () => { const g = new OffscreenCanvas(160, 90).getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high"; g.drawImage(document.querySelector('canvas[aria-label^="Program frame"]') as HTMLCanvasElement, 0, 0, 160, 90); return Array.from(g.getImageData(0, 0, 160, 90).data).filter((_, i) => i % 4 < 3); };
-      // Until the monitor has settled on the finished picture.
-      let last = read();
-      for (let same = 0, i = 0; same < 4 && i < 60; i++) { await new Promise((done) => setTimeout(done, 400)); const next = read(); same = next.every((v, at) => v === last[at]) ? same + 1 : 0; last = next; }
-      return last;
-    }));
-  }
-  const file = testInfo.outputPath("nine.mp4");
-  // Without a graphics card, finding the person in every moment of every frame takes minutes.
-  await exportTo(page, file, 900_000);
-  const rows = types.map((type, i) => {
-    const out = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-vf", `select=eq(n\\,${frames[i]}),scale=160:90:flags=area:in_color_matrix=bt709,format=rgb24`, "-frames:v", "1", "-f", "rawvideo", "-"], { maxBuffer: 1 << 24 });
-    expect(out.length, type).toBe(160 * 90 * 3);
-    let sum = 0;
-    for (let at = 0; at < out.length; at++) sum += Math.abs(out[at] - shown[i][at]);
-    return { type, apart: sum / out.length };
+/** Every third effect goes together: that keeps the two slow ones, which look for the person in many moments of each frame, apart. */
+const PARTS = 3;
+for (let part = 0; part < PARTS; part++) {
+  test(`an exported file shows what the preview shows (part ${part + 1}/${PARTS})`, async ({ page }, testInfo) => {
+    test.setTimeout(1_500_000);
+    await openInterview(page);
+    const LONG = 0.5;
+    // Every effect on a short piece of its own, one after the other.
+    const types = await page.evaluate(([long, part, parts]) => {
+      const { project: store, core } = (window as any).__openreelE2E, types = Object.keys(core.labEffects.LAB_LOOKS).filter((_, i) => i % parts === part), { project } = store.getState();
+      store.setState({ project: { ...project, timeline: { ...project.timeline, duration: types.length * long, tracks: project.timeline.tracks.map((track: any) => track.clips.length === 0 ? track : { ...track, clips: types.map((type, i) => ({
+        ...track.clips[0], id: `piece-${i}`, startTime: i * long, duration: long, inPoint: 0.2 + (i * parts + part) * 0.2, outPoint: 0.2 + (i * parts + part) * 0.2 + long,
+        // The slow ones are set to be well on their way in the middle of a piece.
+        effects: [{ id: `fx-${i}`, type, enabled: true, params: { ...core.proEffects.PRO_EFFECT_DEFAULTS[type], ...(type === "lab-wet-fresco" || type === "lab-chemical-bloom" ? { grow: 0.5 } : type === "lab-perspective-theft" ? { over: 0.2 } : type === "lab-sound-fossils" ? { beat: 8 } : {}) } }],
+      })) }) } } });
+      return types;
+    }, [LONG, part, PARTS] as const);
+    const frames = types.map((_, i) => Math.round((i * LONG + 0.4) * 30)), shown: number[][] = [];
+    for (const frame of frames) {
+      await seek(page, frame / 30 + 0.001);
+      await settle(page, 1200);
+      await waitForPresentedPlayhead(page);
+      shown.push(await page.evaluate(async () => {
+        const read = () => { const g = new OffscreenCanvas(160, 90).getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high"; g.drawImage(document.querySelector('canvas[aria-label^="Program frame"]') as HTMLCanvasElement, 0, 0, 160, 90); return Array.from(g.getImageData(0, 0, 160, 90).data).filter((_, i) => i % 4 < 3); };
+        // Until the monitor has settled on the finished picture.
+        let last = read();
+        for (let same = 0, i = 0; same < 4 && i < 60; i++) { await new Promise((done) => setTimeout(done, 400)); const next = read(); same = next.every((v, at) => v === last[at]) ? same + 1 : 0; last = next; }
+        return last;
+      }));
+    }
+    const file = testInfo.outputPath("effects.mp4");
+    // Without a graphics card, finding the person in every moment of every frame takes minutes.
+    const started = Date.now();
+    await exportTo(page, file, 900_000);
+    console.log(`[lab] exported in ${Math.round((Date.now() - started) / 1000)} s`);
+    expect(types).toHaveLength(3);
+    const rows = types.map((type, i) => {
+      const out = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-vf", `select=eq(n\\,${frames[i]}),scale=160:90:flags=area:in_color_matrix=bt709,format=rgb24`, "-frames:v", "1", "-f", "rawvideo", "-"], { maxBuffer: 1 << 24 });
+      expect(out.length, type).toBe(160 * 90 * 3);
+      let sum = 0;
+      for (let at = 0; at < out.length; at++) sum += Math.abs(out[at] - shown[i][at]);
+      return { type, apart: sum / out.length };
+    });
+    console.log(rows.map((row) => `[lab] ${row.type.padEnd(24)} preview against file: ${row.apart.toFixed(2)}`).join("\n"));
+    for (const row of rows) expect.soft(row.apart, row.type).toBeLessThan(5);
   });
-  console.log(rows.map((row) => `[lab] ${row.type.padEnd(24)} preview against file: ${row.apart.toFixed(2)}`).join("\n"));
-  for (const row of rows) expect.soft(row.apart, row.type).toBeLessThan(5);
-});
+}
