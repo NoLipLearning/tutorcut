@@ -90,7 +90,7 @@ jobs:
   perf-smoke:
     name: Perf smoke (bundle budgets + render counts)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
