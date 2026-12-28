@@ -7317,5 +7317,7 @@
   "The second copy could not be written": "Druhou kopii se nepodařilo zapsat",
   "Your project itself is saved. Check the backup folder in Settings.": "Samotný projekt je uložen. Zkontrolujte složku záloh v Nastavení.",
   "Opening…": "Otevírání…",
-  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Tyto soubory nelze přečíst: {files}. Připojte disk, na kterém jsou, nebo je vraťte zpět a exportujte znovu."
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Tyto soubory nelze přečíst: {files}. Připojte disk, na kterém jsou, nebo je vraťte zpět a exportujte znovu.",
+  "Some media was not saved with the project": "Některá média se s projektem neuložila",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Do složky Media vedle projektu se nepodařilo zapsat: {names}. Zkontrolujte, zda je na disku místo."
 }

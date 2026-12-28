@@ -7317,5 +7317,7 @@
   "The second copy could not be written": "Không thể ghi bản sao thứ hai",
   "Your project itself is saved. Check the backup folder in Settings.": "Bản thân dự án đã được lưu. Hãy kiểm tra thư mục sao lưu trong Cài đặt.",
   "Opening…": "Đang mở…",
-  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Không thể đọc các tệp này: {files}. Hãy kết nối ổ đĩa chứa chúng hoặc đặt chúng lại chỗ cũ, rồi xuất lại."
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Không thể đọc các tệp này: {files}. Hãy kết nối ổ đĩa chứa chúng hoặc đặt chúng lại chỗ cũ, rồi xuất lại.",
+  "Some media was not saved with the project": "Một số nội dung chưa được lưu cùng dự án",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Không thể ghi {names} vào thư mục Media bên cạnh dự án. Hãy kiểm tra xem ổ đĩa còn chỗ trống không."
 }

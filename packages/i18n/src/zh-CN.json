@@ -7317,5 +7317,7 @@
   "The second copy could not be written": "无法写入第二份副本",
   "Your project itself is saved. Check the backup folder in Settings.": "项目本身已保存。请在设置中检查备份文件夹。",
   "Opening…": "正在打开…",
-  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "无法读取这些文件：{files}。请连接它们所在的驱动器或将其放回原处，然后重新导出。"
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "无法读取这些文件：{files}。请连接它们所在的驱动器或将其放回原处，然后重新导出。",
+  "Some media was not saved with the project": "部分媒体未随项目保存",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "无法将 {names} 写入项目旁边的 Media 文件夹。请检查磁盘是否有足够空间。"
 }

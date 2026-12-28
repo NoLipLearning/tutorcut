@@ -7317,5 +7317,7 @@
   "The second copy could not be written": "La seconde copie n'a pas pu être écrite",
   "Your project itself is saved. Check the backup folder in Settings.": "Votre projet est bien enregistré. Vérifiez le dossier de sauvegarde dans les Réglages.",
   "Opening…": "Ouverture…",
-  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Impossible de lire ces fichiers : {files}. Connectez le disque qui les contient ou remettez-les en place, puis réexportez."
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "Impossible de lire ces fichiers : {files}. Connectez le disque qui les contient ou remettez-les en place, puis réexportez.",
+  "Some media was not saved with the project": "Certains médias n'ont pas été enregistrés avec le projet",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Impossible d'écrire {names} dans le dossier Media à côté du projet. Vérifiez qu'il reste de la place sur le disque."
 }

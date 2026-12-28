@@ -7317,5 +7317,7 @@
   "The second copy could not be written": "The second copy could not be written",
   "Your project itself is saved. Check the backup folder in Settings.": "Your project itself is saved. Check the backup folder in Settings.",
   "Opening…": "Opening…",
-  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again."
+  "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.": "These files cannot be read: {files}. Connect the drive they are on, or put them back, then export again.",
+  "Some media was not saved with the project": "Some media was not saved with the project",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Could not write {names} into the Media folder beside the project. Check that the drive has space."
 }
