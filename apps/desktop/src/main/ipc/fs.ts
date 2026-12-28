@@ -22,6 +22,7 @@ export class FileWriterRegistry {
 
   async open(path: string): Promise<string> {
     const id = randomUUID();
+    await fs.mkdir(dirname(path), { recursive: true });
     this.handles.set(id, await fs.open(path + PART_SUFFIX, "w"));
     this.paths.set(id, path);
     return id;

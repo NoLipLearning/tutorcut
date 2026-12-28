@@ -40,7 +40,6 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
 
 ## Known gaps
 
-- A person that a 3D scene cuts out of a photo is lost when a saved project file is opened again: the cut-out has no file on disk, and the project file does not hold it. Seen in the desktop app on Windows.
 - **Exports started by an AI agent, and separate audio stems,** do not get the finished-file check yet.
 - **Needs internet the first time:** the fallback video converter, face and background tools, noise removal
   and speech-to-text download their parts from the web (unpkg, jsDelivr, Hugging Face).

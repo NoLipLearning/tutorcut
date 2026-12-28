@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MediaItem } from "@openreel/core";
 import { createEmptyProject } from "../stores/project/project-helpers";
 import { restoreProjectPlaceholders } from "./restore-project-placeholders";
-import { loadDirectoryHandle, loadFileHandle } from "./media-storage";
+import { loadDirectoryHandle, loadFileHandle, loadMediaRecord } from "./media-storage";
 
-vi.mock("./media-storage", () => ({loadFileHandle:vi.fn(),loadDirectoryHandle:vi.fn()}));
+vi.mock("./media-storage", () => ({loadFileHandle:vi.fn(),loadDirectoryHandle:vi.fn(),loadMediaRecord:vi.fn()}));
 const file = new File(["audio"],"Missing.wav",{type:"audio/wav"});
 const item: MediaItem = {id:"media",name:file.name,type:"audio",blob:null,fileHandle:null,thumbnailUrl:null,waveformData:null,isPlaceholder:true,
   sourceFile:{name:file.name,size:file.size,lastModified:file.lastModified,folder:"Original"},
@@ -22,7 +22,7 @@ function setup() {
 function directory(entries: Array<{kind:string;getFile?:()=>Promise<File>}>) {
   return {folderName:"Relinked",handle:{async *entries(){for(const [index,handle] of entries.entries()) yield [String(index),handle];}}} as unknown as Awaited<ReturnType<typeof loadDirectoryHandle>>;
 }
-beforeEach(()=>{vi.clearAllMocks();vi.mocked(loadFileHandle).mockResolvedValue(null);vi.mocked(loadDirectoryHandle).mockResolvedValue(null);});
+beforeEach(()=>{vi.clearAllMocks();vi.mocked(loadFileHandle).mockResolvedValue(null);vi.mocked(loadDirectoryHandle).mockResolvedValue(null);vi.mocked(loadMediaRecord).mockResolvedValue(null);});
 describe("saved placeholder handles",()=>{
   it("restores the original source and does not scan the folder when it succeeds",async()=>{
     const s=setup(),handle={getFile:vi.fn(async()=>file)} as unknown as FileSystemFileHandle;
@@ -77,5 +77,21 @@ describe("saved placeholder handles",()=>{
     await vi.waitFor(()=>expect(getFile).toHaveBeenCalled());
     s.setActive(false);read.resolve(file);
     expect(await pending).toBe(0);expect(s.replace).not.toHaveBeenCalled();
+  });
+  it("brings back media that never was a file from the app's own storage",async()=>{
+    const s=setup();
+    vi.mocked(loadMediaRecord).mockResolvedValue({id:item.id,projectId:s.project.id,blob:new Blob(["audio"],{type:"audio/wav"}),metadata:item.metadata});
+    expect(await restoreProjectPlaceholders(s.project,s.host)).toBe(1);
+    const restored=s.replace.mock.calls[0][1];
+    expect([restored.name,restored.type,restored.size]).toEqual([file.name,"audio/wav",5]);
+  });
+  it("leaves the storage alone when the recorded file was reconnected, and never uses a copy of another size",async()=>{
+    const s=setup();
+    const reconnect=vi.fn(async()=>{s.current.set(item.id,{...item,blob:file,isPlaceholder:false});return 1;});
+    expect(await restoreProjectPlaceholders(s.project,{...s.host,reconnect})).toBe(1);
+    expect(loadMediaRecord).not.toHaveBeenCalled();
+    const other=setup();
+    vi.mocked(loadMediaRecord).mockResolvedValue({id:item.id,projectId:other.project.id,blob:new Blob(["other sound"]),metadata:item.metadata});
+    expect(await restoreProjectPlaceholders(other.project,other.host)).toBe(0);expect(other.replace).not.toHaveBeenCalled();
   });
 });

@@ -7963,5 +7963,7 @@
   "Snap": "Şak",
   "Tree Rings": "Ağaç halkaları",
   "Stone Echo": "Taş yankı",
-  "Bone Tower": "Kemik kule"
+  "Bone Tower": "Kemik kule",
+  "Some media was not saved with the project": "Bazı medyalar projeyle birlikte kaydedilmedi",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "{names}, projenin yanındaki Media klasörüne yazılamadı. Diskte yer olduğunu kontrol edin."
 }

@@ -7963,5 +7963,7 @@
   "Snap": "Claquement",
   "Tree Rings": "Cernes d'arbre",
   "Stone Echo": "Écho de pierre",
-  "Bone Tower": "Tour d'os"
+  "Bone Tower": "Tour d'os",
+  "Some media was not saved with the project": "Certains médias n'ont pas été enregistrés avec le projet",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Impossible d'écrire {names} dans le dossier Media à côté du projet. Vérifiez qu'il reste de la place sur le disque."
 }
