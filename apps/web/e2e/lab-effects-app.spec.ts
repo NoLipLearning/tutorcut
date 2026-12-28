@@ -62,7 +62,7 @@ test("the settings: three looks, listening to the sound, and undo", async ({ pag
 });
 
 test("an exported file shows what the preview shows", async ({ page }, testInfo) => {
-  test.setTimeout(900_000);
+  test.setTimeout(1_500_000);
   await openInterview(page);
   const LONG = 0.6;
   // Every effect on a short piece of its own, one after the other.
@@ -89,7 +89,8 @@ test("an exported file shows what the preview shows", async ({ page }, testInfo)
     }));
   }
   const file = testInfo.outputPath("nine.mp4");
-  await exportTo(page, file);
+  // Without a graphics card, finding the person in every moment of every frame takes minutes.
+  await exportTo(page, file, 900_000);
   const rows = types.map((type, i) => {
     const out = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-vf", `select=eq(n\\,${frames[i]}),scale=160:90:flags=area:in_color_matrix=bt709,format=rgb24`, "-frames:v", "1", "-f", "rawvideo", "-"], { maxBuffer: 1 << 24 });
     expect(out.length, type).toBe(160 * 90 * 3);
