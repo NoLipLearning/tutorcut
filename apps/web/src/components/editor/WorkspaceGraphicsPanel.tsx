@@ -12,6 +12,9 @@ import {
   Upload,
   ChevronRight,
 } from "lucide-react";
+import { useSimpleScreen } from "../../stores/screen-store";
+import { useEditorWorkspaceStore } from "../../stores/editor-workspace-store";
+import { CalloutKinds } from "./SimpleRail";
 import type { ShapeType } from "@openreel/core";
 import type { BackgroundPreset } from "../../services/background-generator";
 import { useProjectStore } from "../../stores/project-store";
@@ -90,7 +93,9 @@ export function WorkspaceGraphicsPanel({
   generatingBackground: string | null;
 }) {
   const t = useT();
-  const [tab, setTab] = useState("shapes");
+  const simple = useSimpleScreen();
+  const tab = useEditorWorkspaceStore((s) => s.graphicsSource);
+  const setTab = useEditorWorkspaceStore((s) => s.setGraphicsSource);
   const [category, setCategory] = useState("all");
   const [colors, setColors] = useState<string[]>(() => {
     const fallback = [...DEFAULT_BRAND_COLORS];
@@ -223,7 +228,7 @@ export function WorkspaceGraphicsPanel({
   };
   return (
     <div className="workspace-graphics-panel flex flex-col min-h-0 h-full">
-      <WorkspaceTabs
+      {simple ? <CalloutKinds /> : <WorkspaceTabs
         label="Graphics sections"
         value={tab}
         onChange={setTab}
@@ -234,7 +239,7 @@ export function WorkspaceGraphicsPanel({
           { value: "stickers", label: "Stickers" },
           { value: "brand", label: "Brand" },
         ]}
-      />
+      />}
       <ScrollArea
         {...workspaceTabPanel("Graphics sections", tab)}
         className="flex-1 min-h-0"

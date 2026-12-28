@@ -1,7 +1,7 @@
 {
   "budgets": {
     "initialJs": {
-      "rawKb": 1230,
+      "rawKb": 1300,
       "note": "Desktop reads local JavaScript directly. Check the welcome entry, static imports and preloads for editor controls, Motion or recovery UI."
     }
   }

@@ -15,6 +15,8 @@ type TimelineTool =
 
 export type AssetSection =
   | "media"
+  | "library"
+  | "animations"
   | "audio"
   | "text"
   | "effects"
@@ -80,6 +82,8 @@ export const useEditorWorkspaceStore = create<{
   audioSource: string;
   setAudioSource: (source: string) => void;
   textSource: string;
+  graphicsSource: string;
+  setGraphicsSource: (source: string) => void;
   setTextSource: (source: string) => void;
   /** Default length of a J-cut / L-cut made from the context menu, in frames. */
   splitEditFrames: number;
@@ -162,6 +166,8 @@ export const useEditorWorkspaceStore = create<{
   setSelectedMarkerId: (selectedMarkerId) => set({ selectedMarkerId }),
   audioSource: "music",
   setAudioSource: (audioSource) => set({ audioSource }),
+  graphicsSource: "shapes",
+  setGraphicsSource: (graphicsSource) => set({ graphicsSource }),
   textSource: "text",
   setTextSource: (textSource) => set({ textSource }),
   splitEditFrames: 12,

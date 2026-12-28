@@ -2,6 +2,9 @@ import { TimelineImportDialog } from "./TimelineImportDialog";
 import { InterchangeExportReportDialog } from "./InterchangeExportReportDialog";
 import { InterchangeExportDialog } from "./InterchangeExportDialog";
 import "./reference-workspace.css";
+import "./simple-screen.css";
+import { SimpleRail } from "./SimpleRail";
+import { useSimpleScreen } from "../../stores/screen-store";
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { Button, Button as ShadcnButton, Dialog, DialogContent, DialogTitle, ScrollArea } from "@openreel/ui";
 
@@ -100,7 +103,8 @@ const MultiCameraDialog = React.lazy(() =>
 const COMPACT_TIMELINE_VH = 80;
 
 // The reference rail has 52 px of content plus its 1 px separator.
-const RAIL_WIDTH = 53;
+const FULL_RAIL_WIDTH = 53;
+const SIMPLE_RAIL_WIDTH = 88;
 
 const MIN_STAGE_W = 380;
 const RESIZE_HANDLE = 1;
@@ -375,6 +379,8 @@ export const EditorInterface: React.FC = () => {
   useEffect(() => startLinkedCompHost(), []);
 
   // ── Layout state (resizable columns and timeline band) ──────────
+  const simple = useSimpleScreen() && !compact;
+  const RAIL_WIDTH = simple ? SIMPLE_RAIL_WIDTH : FULL_RAIL_WIDTH;
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = rootRef.current;
@@ -498,7 +504,7 @@ export const EditorInterface: React.FC = () => {
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [setMediaWidth, setInspectorWidth, setChatWidth, setTimelineVh]);
+  }, [setMediaWidth, setInspectorWidth, setChatWidth, setTimelineVh, RAIL_WIDTH]);
 
   // Reflect resized panel sizes back into CSS variables so child styles
   // (timeline header padding, etc.) can react.
@@ -581,7 +587,7 @@ export const EditorInterface: React.FC = () => {
           className={`editor-workspace flex-1 min-w-0 min-h-0 grid gap-0 bg-bg ${chatVisible && !compact ? "ai-workspace-grid" : ""}`}
           style={gridStyle}
         >
-        <div className="editor-rail" style={{ gridArea: "rail" }} hidden={compact && compactPanel !== "media"}><EditorActionRail /></div>
+        <div className="editor-rail" style={{ gridArea: "rail" }} hidden={compact && compactPanel !== "media"}>{simple ? <SimpleRail /> : <EditorActionRail />}</div>
         <div
           id="editor-panel-media"
           hidden={chatVisible || (compact && compactPanel !== "media")}
@@ -740,7 +746,7 @@ export const EditorInterface: React.FC = () => {
       </div>
       </div>
 
-      {!phone && (
+      {!phone && !simple && (
         <footer data-testid="editor-status-bar" className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-bg-1 px-1">
           <BackgroundTasksIndicator />
         </footer>

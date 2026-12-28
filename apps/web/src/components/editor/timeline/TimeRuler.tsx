@@ -1,3 +1,4 @@
+import { useSimpleScreen } from "../../../stores/screen-store";
 import React, {
   useRef,
   useCallback,
@@ -56,6 +57,7 @@ export const TimeRuler: React.FC<TimeRulerProps> = ({
   onMarkerRemove,
   onMarkerUpdate,
 }) => {
+  const simple = useSimpleScreen();
   const touchGesture = useTimelineTouchGesture();
   const rulerRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -265,7 +267,7 @@ export const TimeRuler: React.FC<TimeRulerProps> = ({
             className="absolute top-[4px] text-[10px] font-medium text-fg-muted whitespace-nowrap pointer-events-none"
             style={{ left: `${tick.time * safePixelsPerSecond + (phone ? -12 : 6)}px` }}
           >
-            {phone ? `${Math.floor(tick.time / 60)}:${String(Math.floor(tick.time % 60)).padStart(2, "0")}` : formatTimecode(Math.max(0, tick.time), frameRate)}
+            {phone || (simple && tickConfig.labelEvery >= 1) ? `${Math.floor(tick.time / 60)}:${String(Math.floor(tick.time % 60)).padStart(2, "0")}` : formatTimecode(Math.max(0, tick.time), frameRate)}
           </span>
         ) : null,
       )}

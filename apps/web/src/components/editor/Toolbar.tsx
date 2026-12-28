@@ -12,6 +12,8 @@ import { EditorExportControl } from "./EditorExportControl";
 import { getQuickExportPresets, type QuickExportPresetId } from "../../services/quick-export-presets";
 import { WorkspaceSaveStatus } from "./WorkspaceSaveStatus";
 import { EditorMenuBar } from "./EditorMenuBar";
+import { useSimpleScreen } from "../../stores/screen-store";
+import { BackgroundTasksIndicator } from "./BackgroundTasksPanel";
 import React, { lazy, Suspense, useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { X } from "@/icons/lucide-compat";
 import { useProjectStore } from "../../stores/project-store";
@@ -48,6 +50,7 @@ const ProjectPackageDialog = lazy(() => import("./ProjectPackageDialog").then((m
 export const Toolbar: React.FC = () => {
   const t = useT();
   const phone = usePhoneEditor();
+  const simple = useSimpleScreen();
   const isDesktop = typeof window !== "undefined" && window.openreel?.platform === "desktop";
   const nativePlatform = /Mac/i.test(navigator.platform) ? "darwin" : /Win/i.test(navigator.platform) ? "win32" : "linux";
   const project = useProjectStore((state) => state.project);
@@ -247,15 +250,15 @@ export const Toolbar: React.FC = () => {
         <img src={`${import.meta.env.BASE_URL}icons/editor-reel.svg`} alt="" />TutorCut
       </ShadcnButton>} />
       <EditorMenuBar onExport={openExportDialog} onQuickExport={handleQuickExport} onCompress={() => setIsCompressOpen(true)} />
-      <div className="workspace-project">
+      <div className={`workspace-project ${simple ? "is-simple" : ""}`}>
         <Input aria-label={t("Project name")} value={projectNameDraft} onChange={(e) => setProjectNameDraft(e.target.value)}
           onBlur={commitProjectName}
           onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); else if (e.key === "Escape") { cancelProjectNameCommit.current = true; setProjectNameDraft(project.name); e.currentTarget.blur(); } }} />
-        <span className="workspace-project-meta">{project.settings.width}×{project.settings.height} · {project.settings.frameRate} fps</span>
-        <WorkspaceSaveStatus />
+        {!simple && <span className="workspace-project-meta">{project.settings.width}×{project.settings.height} · {project.settings.frameRate} fps</span>}
+        {!simple && <WorkspaceSaveStatus />}
       </div>
       <div className="workspace-actions">
-        <div role="group" aria-label={t("Editing mode")} className="workspace-mode">
+        {simple ? <><BackgroundTasksIndicator /><WorkspaceSaveStatus /><ExportQueueButton className="workspace-queue h-7 w-7 text-fg-2" /></> : <><div role="group" aria-label={t("Editing mode")} className="workspace-mode">
           <ShadcnButton variant="ghost" aria-pressed={!aiMode} onClick={() => useUIStore.getState().setPanelVisible("agentChat", false)}>{t("Manual")}</ShadcnButton>
           <ShadcnButton variant="ghost" aria-pressed={aiMode} onClick={() => { const c = useAIConnectionStore.getState(); if (!c.model.trim() || (!c.apiKey && c.provider !== "compatible")) useEditorWorkspaceStore.getState().setAIConnectionOpen(true); else useUIStore.getState().setPanelVisible("agentChat", true); }}><EditorHeaderIcon kind="ai" /> {t("AI assist")}</ShadcnButton>
         </div>
@@ -268,7 +271,7 @@ export const Toolbar: React.FC = () => {
         <ShadcnButton variant="ghost" className="workspace-collab" data-testid="collab-button" data-connection={collabConnection} aria-label={t("Collaborate")} title={t("Edit this project with other people")} onClick={openCollabDialog}>
           {collabConnection === "off" ? t("Collaborate") : collabConnection === "live" ? t("Live") : collabConnection === "offline" ? t("Offline") : t("Joining…")}
         </ShadcnButton>
-        <ShadcnButton variant="secondary" className="workspace-share" title={t("Back up or package this project")} aria-label={t("Project backup")} onClick={() => setIsShareOpen(true)}>{t("Backup")}</ShadcnButton>
+        <ShadcnButton variant="secondary" className="workspace-share" title={t("Back up or package this project")} aria-label={t("Project backup")} onClick={() => setIsShareOpen(true)}>{t("Backup")}</ShadcnButton></>}
         {/* Export */}
         {isDesktop ? <DesktopExportButton /> : <EditorExportControl
           state={exportState} disabled={false} onOpen={openExportDialog}

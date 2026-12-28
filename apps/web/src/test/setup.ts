@@ -386,3 +386,7 @@ Object.defineProperty(globalThis, "OffscreenCanvas", {
   writable: true,
   value: OffscreenCanvasMock,
 });
+
+// Component tests written before the simple screen look for the full screen's controls.
+const { useScreenStore } = await import("../stores/screen-store");
+useScreenStore.setState({ mode: "full" });

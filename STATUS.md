@@ -13,6 +13,8 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
   recovered from (`docs/safe-saves.md`).
 - A one-hour export with a forced close halfway: it carried on and the file is complete. Memory use of the desktop
   app stays flat during a long export.
+- The simple screen: every tab opens, and titles can be added, split, deleted and undone from its timeline toolbar.
+  Every advanced panel is under More > Show every panel (View > Simple screen goes back).
 - Every effect looks the same in the preview and in the export, while paused.
 
 ## Not checked yet
@@ -29,7 +31,6 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
   and speech-to-text download their parts from the web (unpkg, jsDelivr, Hugging Face).
 - **Share and Collaborate** still point at OpenReel's servers. Do not use them for private videos.
   They will be hidden or replaced.
-- **Too busy:** the screen still shows every OpenReel panel. The simpler layout is a later step.
 - **Logo and icon** are still OpenReel's shape.
 - **After Effects-style engine:** present in the code, with no window to use it yet.
 - **Desktop FFmpeg** is downloaded from an OpenReel release and is a GPL build. This matters if

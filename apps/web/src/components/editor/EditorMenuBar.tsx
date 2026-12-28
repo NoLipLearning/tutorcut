@@ -35,6 +35,9 @@ import {
   useEditorWorkspaceStore,
   type AssetSection,
 } from "../../stores/editor-workspace-store";
+import { useScreenStore, useSimpleScreen } from "../../stores/screen-store";
+import { useThemeStore } from "../../stores/theme-store";
+import { usePhoneEditor } from "../../hooks/usePhoneEditor";
 import { keyboardShortcuts } from "../../services/keyboard-shortcuts";
 import { renderCacheService } from "../../services/render-cache-service";
 import { useSourceMonitorStore } from "../../stores/source-monitor-store";
@@ -71,8 +74,25 @@ import { translateNow } from "@openreel/i18n/translate";
 
 const AboutDialog = lazy(() => import("./AboutDialog").then((m) => ({ default: m.AboutDialog })));
 
+/** The simple screen's menus: everyday commands only, null is a dividing line. Labels are those of the full menus. */
+const SIMPLE_MENUS: Record<string, readonly (string | null)[]> = {
+  File: ["New project…", "Open project…", "Import media…", null, "Save project…", "Save project as…", "Save version…", null, "Export…", "Quick export", null, "Settings & API keys…", "Back to home"],
+  Edit: ["Undo", "Redo", null, "Cut", "Copy", "Paste", "Duplicate", "Delete", "Select all", null, "Split at playhead", "Trim start to playhead", "Trim end to playhead", "Ripple delete", null, "Group", "Ungroup", "Speed/Duration…", null, "Find a tool or effect…"],
+  View: ["Fit timeline", "Toggle snapping", "Maximize timeline", "Loop playback", null, "Project settings"],
+  Help: ["Keyboard shortcuts", "Learn TutorCut…", "Welcome & Setup…", "Report an issue", null, "About TutorCut"],
+};
+
 type MenuAction = { label: string; action: () => void; shortcut?: string; description?: string; disabled?: boolean };
 type Entry = MenuAction | { label: string; children: MenuAction[]; disabled?: boolean; heading?: string } | null;
+/** Picks the everyday commands out of the full menus, wherever they sit there. */
+function simpleMenus(all: Record<string, Entry[]>, t: (label: string) => string, screen: Entry[]): Record<string, Entry[]> {
+  const byLabel = new Map(Object.values(all).flat().flatMap((entry) => (entry ? [[entry.label, entry] as const] : [])));
+  return Object.fromEntries(Object.entries(SIMPLE_MENUS).map(([menu, labels]) => {
+    const entries = labels.map((label) => (label === null ? null : byLabel.get(t(label)))).filter((entry): entry is Entry => entry !== undefined);
+    return [menu, menu === "View" ? [...screen, null, ...entries] : entries];
+  }));
+}
+
 export function EditorMenuBar({
   onExport,
   onCompress,
@@ -83,6 +103,9 @@ export function EditorMenuBar({
   onQuickExport?: (preset: QuickExportPresetId) => void;
 }) {
   const { navigate } = useRouter();
+  const phone = usePhoneEditor();
+  const simple = useSimpleScreen() && !phone;
+  const isDark = useThemeStore((state) => state.isDark);
   const t = useT();
   const includeMarkers = useInterchangeExportPickerStore((s) => s.includeMarkers);
   const [compactPath, setCompactPath] = useState<string[]>([]);
@@ -114,7 +137,7 @@ export function EditorMenuBar({
     useEditorWorkspaceStore.getState().setSection(value);
     ui().setPanelVisible("agentChat", false);
   };
-  const menus: Record<string, Entry[]> = {
+  const allMenus: Record<string, Entry[]> = {
     File: [
       { label: t("New project…"), action: () => navigate("new"), shortcut: "⌘N" },
       {
@@ -423,6 +446,15 @@ export function EditorMenuBar({
         : []),
     ],
   };
+  const screen: Entry[] = [
+    simple
+      ? { label: t("Show every panel"), description: t("All of the advanced tools"), action: () => useScreenStore.getState().setMode("full") }
+      : { label: t("Simple screen"), description: t("Only the everyday tools"), action: () => useScreenStore.getState().setMode("simple") },
+    isDark
+      ? { label: t("Light look"), action: () => useThemeStore.getState().setMode("light") }
+      : { label: t("Dark look"), action: () => useThemeStore.getState().setMode("dark") },
+  ];
+  const menus = simple ? simpleMenus(allMenus, t, screen) : { ...allMenus, View: [...screen, null, ...(allMenus.View ?? [])] };
   const compactParent = compactPath.length > 1
     ? menus[compactPath[0]]?.find(entry => entry?.label === compactPath[1])
     : undefined;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSimpleScreen } from "../../stores/screen-store";
 import { Button, Input } from "@openreel/ui";
 import { Search } from "lucide-react";
 import { useUIStore } from "../../stores/ui-store";
@@ -24,7 +25,8 @@ export function WorkspaceStockPanel({
   generatingBackground: string | null;
 }) {
   const t = useT();
-  const [tab, setTab] = useState("footage");
+  const simple = useSimpleScreen();
+  const [tab, setTab] = useState(simple ? "backgrounds" : "footage");
   const [query, setQuery] = useState("");
   const exporting = useUIStore((state) => state.exportState.isExporting);
   const lockedReason = useTimelineStore((state) => state.playbackLockedReason);
@@ -37,7 +39,7 @@ export function WorkspaceStockPanel({
         options={[
           { value: "footage", label: "Footage" },
           { value: "backgrounds", label: "Backgrounds" },
-        ]}
+        ].sort((a) => (simple && a.value === "backgrounds" ? -1 : 0))}
       />
       <div
         className="flex min-h-0 flex-1 flex-col pt-2.5"

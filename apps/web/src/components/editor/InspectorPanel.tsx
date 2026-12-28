@@ -1,3 +1,6 @@
+import { keyboardShortcuts } from "../../services/keyboard-shortcuts";
+import { useSimpleScreen } from "../../stores/screen-store";
+import { clockTime } from "./SimpleTimelineToolbar";
 import { formatFrameTimecode } from "../../utils/frame-timecode";
 import { clipSourceTimecodeRange } from "../../services/source-timecode";
 import { WorkspaceTabs, workspaceTabPanel } from "./WorkspacePrimitives";
@@ -78,13 +81,20 @@ const Section = InspectorSection;
 
 const EmptyState: React.FC = () => {
   const t = useT();
+  const simple = useSimpleScreen();
   return (
     <div className="workspace-inspector-empty">
       <h2>{t("Nothing selected")}</h2>
       <p>{t("Select a clip, title or transition to edit it here.")}</p>
       <div className="workspace-shortcuts">
         <h3>{t("KEYBOARD SHORTCUTS")}</h3>
-        {[
+        {(simple ? [
+          ["Play / pause", "Space"],
+          ["Split at playhead", keyboardShortcuts.formatShortcut("editing.split")],
+          ["Copy", keyboardShortcuts.formatShortcut("editing.copy")],
+          ["Paste", keyboardShortcuts.formatShortcut("editing.paste")],
+          ["Undo", keyboardShortcuts.formatShortcut("editing.undo")],
+        ] : [
           ["Play / pause", "Space"],
           ["Shuttle", "J K L"],
           ["Mark in / out", "I O"],
@@ -92,7 +102,7 @@ const EmptyState: React.FC = () => {
           ["Selection tool", "V"],
           ["Add marker", "M"],
           ["Undo", "⌘ Z"],
-        ].map(([label, key]) => (
+        ]).filter(([, key]) => key).map(([label, key]) => (
           <div key={label}>
             <span>{t(label)}</span>
             <kbd>{key}</kbd>
@@ -109,6 +119,7 @@ interface InspectorPanelBodyProps {
 
 const InspectorPanelBody = React.memo(function InspectorPanelBody({ selectedItems }: InspectorPanelBodyProps) {
   const t = useT();
+  const simple = useSimpleScreen();
   // Stores
   const {
     getClip,
@@ -964,13 +975,13 @@ const InspectorPanelBody = React.memo(function InspectorPanelBody({ selectedItem
           }
           durationSeconds={selectedClip.duration}
           typeLabel={clipType ?? "clip"}
-          trackBadge={getTrackBadge(project.timeline.tracks, selectedClip.trackId)}
+          trackBadge={simple ? undefined : getTrackBadge(project.timeline.tracks, selectedClip.trackId)}
           thumbnailUrl={
             project.mediaLibrary.items.find(
               (m) => m.id === selectedClip.mediaId,
             )?.thumbnailUrl
           }
-          timeRange={`${formatFrameTimecode(selectedClip.startTime ?? 0, project.settings.frameRate)} → ${formatFrameTimecode((selectedClip.startTime ?? 0) + selectedClip.duration, project.settings.frameRate)}`}
+          timeRange={simple ? t("{start} to {end}", { start: clockTime(selectedClip.startTime ?? 0), end: clockTime((selectedClip.startTime ?? 0) + selectedClip.duration) }) : `${formatFrameTimecode(selectedClip.startTime ?? 0, project.settings.frameRate)} → ${formatFrameTimecode((selectedClip.startTime ?? 0) + selectedClip.duration, project.settings.frameRate)}`}
           sourceRange={clipSourceTimecodeRange(project.mediaLibrary.items.find((m) => m.id === selectedClip.mediaId), selectedClip)}
           onReset={clipType === "text" || clipType === "audio" ? undefined : () => { void resetClipTransform(selectedClip.id); }}
         />
