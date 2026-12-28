@@ -15,7 +15,7 @@ import { useProjectStore } from "../stores/project-store";
 import { readPerson } from "./hyper-edit/read-person";
 
 /** Effects whose center belongs on the face. */
-const CENTERED: ReadonlySet<string> = new Set(["hyper-lens", "hyper-light-burst", "hyper-stretch", "hyper-rays", "hyper-holy-glow"]);
+const CENTERED: ReadonlySet<string> = new Set(["hyper-lens", "hyper-light-burst", "hyper-stretch", "hyper-rays", "hyper-holy-glow", "hyper-pull"]);
 const EDGE = 128;
 
 export interface ClipLook { readonly light: string | null; readonly person: { readonly x: number; readonly y: number } | null }

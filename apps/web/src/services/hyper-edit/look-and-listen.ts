@@ -21,15 +21,16 @@ export { readPerson };
 
 const W = 96, H = 54;
 
-export interface Measured { brightness: number; score: number; detail: number; light?: { x: number; y: number }; luma: Float32Array }
+export interface Measured { profile: NonNullable<HyperMoment["profile"]>; brightness: number; score: number; light?: { x: number; y: number }; luma: Float32Array }
 
 /** How good one small picture is: sharp, lit and with some contrast. `next` is the same shot a moment later. */
 export function measurePicture(rgba: Uint8ClampedArray, next?: Uint8ClampedArray): Measured {
   const luma = new Float32Array(W * H);
-  let sum = 0, squares = 0, detail = 0, moved = 0;
+  let sum = 0, squares = 0, detail = 0, moved = 0, chroma = 0;
   for (let i = 0; i < luma.length; i++) {
     const o = i * 4, v = (0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2]) / 255;
     luma[i] = v;
+    chroma += (Math.max(rgba[o], rgba[o + 1], rgba[o + 2]) - Math.min(rgba[o], rgba[o + 1], rgba[o + 2])) / 255;
     sum += v;
     squares += v * v;
     if (next) moved += Math.abs(v - (0.299 * next[o] + 0.587 * next[o + 1] + 0.114 * next[o + 2]) / 255);
@@ -49,7 +50,8 @@ export function measurePicture(rgba: Uint8ClampedArray, next?: Uint8ClampedArray
   }
   const lit = 1 - Math.min(1, Math.abs(brightness - 0.45) / 0.45);
   const score = 0.3 * Math.min(1, detail / 0.12) + 0.3 * Math.min(1, contrast / 0.22) + 0.25 * lit + 0.15 * Math.min(1, moved / luma.length / 0.06);
-  return { brightness, score, detail, luma, ...(best > 0.82 && best - brightness > 0.35 ? { light: { x: ((at % W) + 3) / W, y: (Math.floor(at / W) + 3) / H } } : {}) };
+  const profile = { contrast, detail, motion: moved / luma.length, chroma: chroma / luma.length };
+  return { brightness, score, luma, profile, ...(best > 0.82 && best - brightness > 0.35 ? { light: { x: ((at % W) + 3) / W, y: (Math.floor(at / W) + 3) / H } } : {}) };
 }
 
 /** Where the eye goes in a small picture: to what moves until `next`, or else to what stands out. */
@@ -120,8 +122,8 @@ export async function lookAtMedia(items: readonly MediaItem[], onProgress: (done
       const mask = people && seen.score > 0.2 ? await person.getPersonMask(shown, { streamId: "hyper-edit", timestampMs: (clock += 60_000) }).catch(() => null) : null;
       if (shown !== picture) shown.close();
       picture.close();
-      const who = mask ? readPerson(mask.mask) : undefined, spot = who ? undefined : spotOf(pixels, next), plain = !who && !spot && seen.detail < 0.05;
-      found.push({ time, score: seen.score + (who ? 0.1 : plain ? -0.15 : 0), brightness: seen.brightness, luma: seen.luma, ...(who ? { person: who } : {}), ...(seen.light ? { light: seen.light } : {}), ...(spot ? { spot } : {}), ...(plain ? { plain } : {}), ...(lift ? { lift } : {}) });
+      const who = mask ? readPerson(mask.mask) : undefined, spot = who ? undefined : spotOf(pixels, next), plain = !who && !spot && seen.profile.detail < 0.05;
+      found.push({ time, score: seen.score + (who ? 0.1 : plain ? -0.15 : 0), brightness: seen.brightness, profile: seen.profile, luma: seen.luma, ...(who ? { person: who } : {}), ...(seen.light ? { light: seen.light } : {}), ...(spot ? { spot } : {}), ...(plain ? { plain } : {}), ...(lift ? { lift } : {}) });
       onProgress((index + (i + 1) / count) / items.length);
     }
     // The same photo twice would look like a mistake.

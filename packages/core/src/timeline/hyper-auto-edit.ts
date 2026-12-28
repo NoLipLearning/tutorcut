@@ -11,6 +11,7 @@
  * on one strong shot. Only the start of a burst or main shot sits on a hit; inside a burst frames are counted. Most quick
  * changes are a new look on one held shot, not new footage. More: docs/hyperjumper.md.
  */
+import { adaptHyperLook } from "./adapt-hyper-look";
 import type { Clip, Effect, Keyframe, Timeline, Track, Transition } from "../types/timeline";
 import { isLightLed } from "../video/clip-light";
 import { hyperQuickLook, hyperRandom, middleOf, SECTION_COLORS, suitsMoment, type HyperLook, type HyperPerson } from "../video/hyper-quick-looks";
@@ -31,6 +32,8 @@ export interface HyperMoment {
   /** 0 to 1: sharp, well lit, something happening. */
   readonly score: number;
   readonly brightness: number;
+  /** Statistics from the same thumbnail used for scoring. Absent on old recipes. */
+  readonly profile?: { readonly contrast: number; readonly detail: number; readonly motion: number; readonly chroma: number };
   readonly person?: HyperPerson;
   /** The brightest spot, when there is one worth bursting from. */
   readonly light?: { readonly x: number; readonly y: number };
@@ -334,6 +337,7 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
     const seed = () => 1 + Math.floor(random() * 9998);
     const paint = color(slot.start), length = slot.frames / fps;
     const tint: Params = { tintR: paint.tint[0], tintG: paint.tint[1], tintB: paint.tint[2] };
+    const fits = new Map<number, HyperMoment>();
     const center = middleOf;
 
     const quick = (moment: HyperMoment): HyperLook => {
@@ -377,7 +381,12 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
       // A clip that would run out starts earlier; one that is too short altogether plays slower.
       const speed = source.kind === "video" && source.duration < length ? source.duration / length : 1;
       const read = source.kind === "video" ? clamp(at, 0, Math.max(0, source.duration - length * speed)) : 0;
-      pieces.push({ start, frames, source: from.source, from: read, speed, looks, ...camera, layer, brightness: from.moment.brightness, ...(from.moment.lift ? { lift: from.moment.lift } : {}) });
+      // Audio sync and stutters can move the actual read away from the scored moment. Pieces of one shot keep one fit: a look that jumps is a mistake.
+      const middle = read + length * speed / 2, kept = fits.get(from.source);
+      const sample = kept && Math.abs(kept.time - middle) < 1.5 ? kept
+        : source.moments.reduce((best, m) => (Math.abs(m.time - middle) < Math.abs(best.time - middle) ? m : best), from.moment);
+      fits.set(from.source, sample);
+      pieces.push({ start, frames, source: from.source, from: read, speed, looks: looks.map((look) => adaptHyperLook(look, sample)), ...camera, layer, brightness: sample.brightness, ...(sample.lift ? { lift: sample.lift } : {}) });
     };
     const still = (moment: HyperMoment, zoom = 1): Camera => ({ move: "still", focus: focusOf(moment), zoom: [zoom, zoom] });
     const end = slot.start + slot.frames;

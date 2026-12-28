@@ -21,6 +21,8 @@ test("every Hyperjumper effect draws the same picture on the graphics card and o
     const src = g.getImageData(0, 0, W, H), renderer = new core.motionShaderRenderer.MotionShaderRenderer();
     const cases: [string, Record<string, unknown>][] = [
       ...(fx.PRO_EFFECT_TYPES as string[]).filter((type) => /^(hyper|spot|depth|look)-/.test(type) && type !== "hyper-quick").map((type) => [type, {}] as [string, Record<string, unknown>]),
+      ["hyper-pull", { focusSize: 34, centerX: 61, centerY: 43, rate: 0, seed: 37 }],
+      ["hyper-one-color", { middle: 19 }], ["hyper-burn", { middle: 73 }],
       ["hyper-melt", { ink: 25 }], ["hyper-melt", { ink: 100, holes: 50, palette: "candy", shade: 60 }], ["hyper-stretch", { color: 100 }],
       ["hyper-stretch", { color: 100, shape: "rays", bend: 40 }], ["hyper-rays", { mode: "lines" }], ["hyper-blocks", { strips: 6, lines: 100, seed: 4 }],
       ["hyper-flicker", { pattern: "blink" }], ["hyper-light-burst", { amount: 90 }],
