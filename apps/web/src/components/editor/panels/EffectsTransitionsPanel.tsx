@@ -50,10 +50,13 @@ export type EffectCategory =
   | "Generate"
   | "Time"
   | "Repair"
+  | "Light" | "Film and TV"
   | "Immersive Video" | "Hyperjumper";
 type EffectCategoryFilter =
   | "All"
   | "Hyperjumper Style"
+  | "Light"
+  | "Film and TV"
   | "Adjust"
   | "Blur"
   | "Stylize"
@@ -68,6 +71,8 @@ type EffectCategoryFilter =
 const workspaceEffectCategories: EffectCategoryFilter[] = [
   "All",
   "Hyperjumper Style",
+  "Light",
+  "Film and TV",
   "Adjust",
   "Blur",
   "Stylize",
@@ -87,6 +92,7 @@ function matchesEffectCategory(
   return (
     category === "All" ||
     (category === "Hyperjumper Style" && effect.category === "Hyperjumper") ||
+    ((category === "Light" || category === "Film and TV") && effect.category === category) ||
     (category === "Plugins" && isPluginEffectType(effect.type)) ||
     (category === "Adjust" && ["Basic", "Color"].includes(effect.category)) ||
     (category === "Blur" && effect.category === "Blur") ||
@@ -539,6 +545,8 @@ export const EDITOR_EFFECT_CATEGORIES: EffectCategory[] = [
   "Generate",
   "Time",
   "Repair",
+  "Light",
+  "Film and TV",
   "Immersive Video",
   "Hyperjumper",
 ];

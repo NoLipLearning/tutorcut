@@ -2,7 +2,8 @@
  * The graphics card version of the "Hyperjumper Style" effects: the same sums as SHADE in hyper-effects.ts, in the same
  * order. Every uniform comes from hyperEffectUniforms. Alpha is left alone, except by the cut-out.
  */
-import { HYPER_EFFECT_SPECS, HYPER_EFFECT_TYPES, hyperAddsLight, hyperEffectUniforms, type HyperEffectType } from "./hyper-effects";
+import { HYPER_EFFECT_SPECS, HYPER_EFFECT_TYPES, hyperAddsLight, hyperEffectUniforms, hyperMovesAlpha, type HyperEffectType } from "./hyper-effects";
+import { isLookEffectType, LOOK, LOOK_EFFECT_TYPES, type LookEffectType } from "./look-effects";
 import { HYPER_LIGHT, HYPER_LIGHT_TYPES, type HyperLightType } from "./hyper-light-effects";
 import { PRELUDE } from "./pro-effect-prelude";
 
@@ -405,9 +406,21 @@ const BODY: Record<HyperEffectType, string> = {
   "spot-light": `${SPOT}
   k = (1.0 - k) * u_amount;
   return mix(own, vec3(lum(own)), k * u_gray) * (1.0 - k * u_dim);`,
+  ...(Object.fromEntries(LOOK_EFFECT_TYPES.map((type) => [type, LOOK[type].body])) as Record<LookEffectType, string>),
 };
 
 const PX = "vec3 px(vec2 p) { return fetchCont(p).rgb; }";
+/** For effects that move the see-through parts too: the picture first, then how solid it is, with the same movement. */
+const PX_MOVES = `bool solid = false;
+vec4 onBlack(vec2 q) { vec4 c = fetchPx(q); return vec4(c.rgb * c.a, c.a); }
+vec3 px(vec2 p) {
+  vec4 c = fetchCont(p);
+  if (c.a < 0.999) {
+    p = clamp(p, vec2(0.0), u_resolution - 1.0); vec2 q = floor(p), f = p - q;
+    c = mix(mix(onBlack(q), onBlack(q + vec2(1.0, 0.0)), f.x), mix(onBlack(q + vec2(0.0, 1.0)), onBlack(q + 1.0), f.x), f.y);
+  }
+  return solid ? c.aaa : c.rgb;
+}`;
 /** For effects that add light: what is see-through counts as dark. */
 const PX_ON_BLACK = "vec3 px(vec2 p) { vec4 c = fetchCont(p); return c.rgb * c.a; }";
 
@@ -417,15 +430,18 @@ export const HYPER_UNIFORMS = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) =
 )])) as unknown as Record<HyperEffectType, readonly string[]>;
 
 export const HYPER_GLSL = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) => [type, `${PRELUDE}
-${hyperAddsLight(type) ? HYPER_HELPERS.replace(PX, PX_ON_BLACK) : HYPER_HELPERS}
+${hyperMovesAlpha(type) ? HYPER_HELPERS.replace(PX, PX_MOVES) : hyperAddsLight(type) ? HYPER_HELPERS.replace(PX, PX_ON_BLACK) : HYPER_HELPERS}
 ${HYPER_UNIFORMS[type].map((name) => `uniform float u_${name};`).join("\n")}
-${(HYPER_LIGHT_TYPES as readonly string[]).includes(type) ? HYPER_LIGHT[type as HyperLightType].functions ?? "" : ""}
+${(HYPER_LIGHT_TYPES as readonly string[]).includes(type) ? HYPER_LIGHT[type as HyperLightType].functions ?? "" : isLookEffectType(type) ? LOOK[type].functions ?? "" : ""}
 vec3 shade(vec2 p, vec3 own, float w, float h) {${BODY[type]}
 }
 void main() {
   vec2 p = pxPos();
   vec4 own = fetchPx(p);
-  ${hyperAddsLight(type) ? `vec3 lit = clamp(shade(p, own.rgb * own.a, u_resolution.x, u_resolution.y), 0.0, 1.0);
+  ${hyperMovesAlpha(type) ? `vec3 c = shade(p, own.rgb * own.a, u_resolution.x, u_resolution.y);
+  solid = true;
+  float a = clamp(shade(p, own.aaa, u_resolution.x, u_resolution.y).r, 0.0, 1.0);
+  fragColor = emit(a > 0.0 ? c / a : vec3(0.0), a);` : hyperAddsLight(type) ? `vec3 lit = clamp(shade(p, own.rgb * own.a, u_resolution.x, u_resolution.y), 0.0, 1.0);
   fragColor = vec4(lit, max(own.a, max(lit.r, max(lit.g, lit.b))));` : `fragColor = emit(shade(p, own.rgb, u_resolution.x, u_resolution.y), own.a${type === "hyper-cutout" ? " * (1.0 - u_amount)" : ""});`}
 }
 `])) as Record<HyperEffectType, string>;

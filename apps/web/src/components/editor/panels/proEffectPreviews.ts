@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { CREATIVE_PRESETS, DEPTH_PRESETS, type DepthEffectType, HYPER_PRESETS, isDepthEffectType, isHyperEffectType, isLabEffectType, type HyperEffectType, type LabEffectType, PRO_EFFECT_SPECS, PRO_EFFECT_TYPES, type ProEffectType } from "@openreel/core";
+import { CREATIVE_PRESETS, DEPTH_PRESETS, type DepthEffectType, HYPER_PRESETS, isDepthEffectType, isHyperEffectType, isLabEffectType, LOOK_PRESETS, type HyperEffectType, type LabEffectType, PRO_EFFECT_SPECS, PRO_EFFECT_TYPES, type ProEffectType } from "@openreel/core";
 import type { EditorEffectPreviewDef } from "./EffectsTransitionsPanel";
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -229,7 +229,7 @@ export const CREATIVE_PRESET_PREVIEWS: EditorEffectPreviewDef[] = CREATIVE_PRESE
   previewStyle: styleOf(preset.type),
 }));
 
-export const HYPER_PRESET_PREVIEWS: EditorEffectPreviewDef[] = [...HYPER_PRESETS, ...DEPTH_PRESETS].map((preset) => ({
+export const HYPER_PRESET_PREVIEWS: EditorEffectPreviewDef[] = [...HYPER_PRESETS, ...DEPTH_PRESETS, ...LOOK_PRESETS].map((preset) => ({
   id: preset.id,
   type: preset.type,
   label: preset.label,

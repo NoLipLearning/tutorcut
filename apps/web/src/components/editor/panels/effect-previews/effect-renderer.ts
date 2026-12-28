@@ -224,6 +224,8 @@ export class EngineEffectRenderer implements EffectRenderer {
       const params = previewParams(def, { ...(modules.withEffectDefaults(def.type, def.params) ?? {}) });
       // Time-driven shaders (scanlines, glitch, ...) animate off their own time uniform.
       if (def.type === "shader") params.time = input.sourceTime;
+      // So do the effects that move by themselves. At rest a flash would hide the picture at its very first moment.
+      else if (typeof params.time === "number") params.time = input.progress > 0 ? input.progress * 2.4 : def.type === "look-flash" ? 0.18 : params.time;
       const sampled: Effect = { id: "effect-preview", type: def.type, enabled: true, params };
       // Burn-in cards draw the effect's own text for a sample clip (the badge says so), moving with the hover loop.
       const [effect] = modules.withBurnInText([sampled], { id: "effect-preview", mediaId: "sample", startTime: input.sourceTime }, 0, modules.BURN_IN_SAMPLE_SOURCE) as Effect[];

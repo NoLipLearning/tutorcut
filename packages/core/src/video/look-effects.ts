@@ -1,0 +1,62 @@
+/**
+ * The second effects pack: light, film and television, special cameras, mirrors, water, drawings, and two that repair.
+ * They share the drawing code of the Hyperjumper Style effects (hyper-effects.ts and hyper-effect-shaders.ts run them);
+ * each one is whole in its own file, with the processor and the graphics card version side by side.
+ */
+import type { HyperParts } from "./hyper-parts";
+import { LOOK_FILM, LOOK_KALEIDO, LOOK_SHAKE, LOOK_TV, LOOK_VIEW, LOOK_WATER } from "./look-camera";
+import { LOOK_CLEAN, LOOK_DRAWN, LOOK_SKIN } from "./look-drawn";
+import { LOOK_FLASH, LOOK_GLINTS, LOOK_GLOW, LOOK_LEAK, LOOK_SPECKS } from "./look-light";
+import type { ProEffectCategory } from "./pro-effects";
+
+export const LOOK_EFFECT_TYPES = [
+  "look-flash", "look-glints", "look-specks", "look-glow", "look-leak", "look-shake", "look-kaleido", "look-film", "look-tv", "look-view", "look-water", "look-drawn", "look-clean", "look-skin",
+] as const;
+export type LookEffectType = (typeof LOOK_EFFECT_TYPES)[number];
+const SET: ReadonlySet<string> = new Set(LOOK_EFFECT_TYPES);
+export const isLookEffectType = (type: string): type is LookEffectType => SET.has(type);
+
+export const LOOK: Readonly<Record<LookEffectType, HyperParts & { readonly category: ProEffectCategory }>> = {
+  "look-flash": { ...LOOK_FLASH, category: "Light" }, "look-glints": { ...LOOK_GLINTS, category: "Light" }, "look-specks": { ...LOOK_SPECKS, category: "Light" }, "look-glow": { ...LOOK_GLOW, category: "Light" }, "look-leak": { ...LOOK_LEAK, category: "Light" },
+  "look-shake": { ...LOOK_SHAKE, category: "Distort" }, "look-kaleido": { ...LOOK_KALEIDO, category: "Distort" }, "look-water": { ...LOOK_WATER, category: "Distort" },
+  "look-film": { ...LOOK_FILM, category: "Film and TV" }, "look-tv": { ...LOOK_TV, category: "Film and TV" }, "look-view": { ...LOOK_VIEW, category: "Film and TV" },
+  "look-drawn": { ...LOOK_DRAWN, category: "Stylize" }, "look-clean": { ...LOOK_CLEAN, category: "Repair" }, "look-skin": { ...LOOK_SKIN, category: "Repair" },
+};
+
+/** These move the picture itself, so the see-through parts of a title or a cut-out move along. */
+export const LOOK_MOVES: readonly LookEffectType[] = ["look-shake", "look-kaleido", "look-water"];
+
+type Preset = { readonly id: string; readonly type: LookEffectType; readonly label: string; readonly description: string; readonly params: Record<string, number | string | boolean> };
+const preset = (type: LookEffectType, id: string, label: string, description: string, params: Preset["params"]): Preset => ({ id: `look-${id}`, type, label, description, params });
+export const LOOK_PRESETS: readonly Preset[] = [
+  preset("look-flash", "flash-warm", "Flash: Camera Flash", "One quick white flash", { long: 0.3, tintR: 255, tintG: 255, tintB: 255 }),
+  preset("look-flash", "flash-pulse", "Flash: Pulse", "A soft warm pulse every second", { amount: 45, long: 0.9, every: 1 }),
+  preset("look-glints", "glints-cross", "Glints: Night Lights", "Six-pointed stars with a touch of color", { points: 6, long: 200, rainbow: 45, angle: 30 }),
+  preset("look-glints", "glints-streak", "Glints: Wide Streaks", "One long blue line through every light", { points: 2, long: 520, angle: 0, twinkle: 10, tintR: 110, tintG: 170, tintB: 255, power: 220 }),
+  preset("look-specks", "specks-gold", "Specks: Golden Dust", "Many tiny golden lights", { size: 22, many: 60, speed: 0.4, otherR: 255, otherG: 235, otherB: 190 }),
+  preset("look-specks", "specks-party", "Specks: Party", "Big pink and blue lights", { size: 170, many: 50, speed: 1.1, tintR: 255, tintG: 70, tintB: 170, otherR: 60, otherG: 140, otherB: 255 }),
+  preset("look-glow", "glow-dream", "Glow: Dream", "Everything is a little too bright and soft", { level: 20, size: 320, power: 90 }),
+  preset("look-leak", "leak-pink", "Leak: Pink Dusk", "Pink and orange light from the right", { side: "right", size: 80, tintR: 255, tintG: 60, tintB: 120, heartR: 255, heartG: 190, heartB: 120 }),
+  preset("look-shake", "shake-quake", "Shake: Earthquake", "The ground does not stop moving", { long: 0, move: 4, spin: 1.5, zoom: 4, rate: 11 }),
+  preset("look-shake", "shake-punch", "Shake: Heavy Punch", "One hard blow with a big jump closer", { long: 0.45, move: 14, spin: 9, zoom: 45 }),
+  preset("look-shake", "shake-hand", "Shake: Handheld", "As if the camera was held in the hand", { long: 0, move: 1.6, spin: 0.8, zoom: 2, rate: 2, blur: 20 }),
+  preset("look-kaleido", "kaleido-tiles", "Mirrors: Endless Tiles", "The shot again and again, mirrored", { kind: "tiles", many: 6 }),
+  preset("look-kaleido", "kaleido-tunnel", "Mirrors: Endless Tunnel", "The shot inside itself, growing for ever", { kind: "tunnel", many: 8, speed: 0.8 }),
+  preset("look-film", "film-aged", "Film: Aged", "Faded colors, dust and scratches", { tone: "faded", grain: 55, dust: 45, scratches: 40, wobble: 35, flicker: 35, edges: 50 }),
+  preset("look-film", "film-super8", "Film: Super 8", "A warm home film from the seventies", { tone: "faded", grain: 85, halo: 70, dust: 25, scratches: 15, wobble: 60, flicker: 30, edges: 80, rate: 18 }),
+  preset("look-film", "film-silent", "Film: Silent Movie", "Black and white with everything that breaks", { tone: "gray", grain: 80, halo: 20, dust: 75, scratches: 70, wobble: 80, flicker: 75, edges: 85, rate: 16 }),
+  preset("look-tv", "tv-broken", "TV: No Signal", "Rolling, torn and full of snow", { snow: 60, tear: 90, roll: 0.35, gray: 60 }),
+  preset("look-tv", "tv-eighties", "TV: Eighties", "A color television with soft lines", { gray: 0, snow: 10, tear: 4, lines: 55, ghost: 15 }),
+  preset("look-view", "view-heat", "Camera: Heat", "Warm is yellow, cold is blue", { kind: "heat", noise: 15, lines: 10 }),
+  preset("look-view", "view-xray", "Camera: X-ray", "Light and dark change places in cold blue", { kind: "xray", lines: 8, noise: 20 }),
+  preset("look-view", "view-security", "Camera: Security", "A cheap camera in the corner of a shop", { kind: "security", noise: 45 }),
+  preset("look-water", "water-heat", "Water: Hot Air", "The air shimmers over a hot road", { kind: "heat" }),
+  preset("look-water", "water-rain", "Water: Rain on Glass", "Drops run down a window in front of the shot", { kind: "rain" }),
+  preset("look-water", "water-blocks", "Water: Glass Blocks", "Seen through a wall of thick glass", { kind: "blocks" }),
+  preset("look-drawn", "drawn-pencil", "Drawn: Pencil", "A gray pencil drawing that is redrawn all the time", { kind: "pencil", color: 0, rate: 8 }),
+  preset("look-drawn", "drawn-paint", "Drawn: Oil Painting", "Broad flat dabs of paint on cloth", { kind: "paint", size: 140 }),
+  preset("look-drawn", "drawn-ink", "Drawn: Ink", "Only black and white", { kind: "ink", color: 0 }),
+  preset("look-clean", "clean-dark", "Clean Up: Dark Footage", "Strong, for shots made at night", { amount: 90, near: 60, color: 100, size: 9 }),
+  preset("look-skin", "skin-natural", "Skin: Natural", "Hardly visible", { amount: 40, texture: 60, size: 10 }),
+  preset("look-skin", "skin-studio", "Skin: Studio", "Soft and a little brighter", { amount: 80, texture: 25, size: 18, light: 30 }),
+];

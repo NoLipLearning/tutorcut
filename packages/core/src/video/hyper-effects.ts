@@ -10,6 +10,7 @@
  * export and a second export are the same picture.
  */
 import { ELECTRIC_MODES } from "./electric-contour";
+import { isLookEffectType, LOOK, LOOK_EFFECT_TYPES, LOOK_MOVES, type LookEffectType } from "./look-effects";
 import { HYPER_LIGHT, HYPER_LIGHT_TYPES, type HyperLightType } from "./hyper-light-effects";
 import { FLASHY, hyperQuickLookAt } from "./hyper-quick-looks";
 import { advanced, blend, choice, clamp, colorOf, disc, fract, frameOf, GOLDEN, hash, luma, mix, n, noise, num, onlyWhen, point, rate, rgb, seeded, seedOf, smooth, softLuma, softPx, stepOf, strength, TAU, timeOf, toggle, type Fetch, type HyperUniforms, type Pixel, type Shade } from "./hyper-parts";
@@ -21,6 +22,8 @@ export const HYPER_EFFECT_TYPES = [
   "hyper-flicker", "hyper-outline", "hyper-quick", "hyper-pull", ...HYPER_LIGHT_TYPES,
   // Not Hyperjumper looks: spots that motion tracking moves along. They only share this drawing code.
   "spot-hide", "spot-light",
+  // The second effects pack (look-effects.ts) shares it as well.
+  ...LOOK_EFFECT_TYPES,
 ] as const;
 export type HyperEffectType = (typeof HYPER_EFFECT_TYPES)[number];
 
@@ -113,6 +116,7 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
   "spot-light": { ...spec("spot-light", "Spotlight", "Keeps one part of the picture bright and darkens the rest", [
     strength(), ...spot, num("dim", "Darken the rest", 0, 100, 1, 65, "%"), num("gray", "Gray the rest", 0, 100, 1, 40, "%"),
     choice("shape", "Shape", [["oval", "Oval"], ["box", "Box"]]), num("edge", "Soft edge", 0, 100, 1, 35, "%")]), category: "Stylize" },
+  ...(Object.fromEntries(LOOK_EFFECT_TYPES.map((type) => [type, { type, label: LOOK[type].label, description: LOOK[type].description, category: LOOK[type].category, params: LOOK[type].params }])) as Record<LookEffectType, ProEffectSpec>),
 };
 
 /** The ready-made versions in the "Hyperjumper Style" folder, next to the effects themselves. */
@@ -196,6 +200,7 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
   const amount = Math.min(1, Math.max(0, n(p, "amount") / 100));
   const pct = (key: string) => n(p, key) / 100;
   const rad = (key: string) => (n(p, key) * Math.PI) / 180;
+  if (isLookEffectType(type)) return LOOK[type].uniforms(p, amount);
   switch (type) {
     case "hyper-melt":
       // The slide wraps after a whole turn, so long clips keep their precision on the graphics card.
@@ -685,27 +690,45 @@ const SHADE: Record<HyperEffectType, Shade> = {
     const k = (1 - spotAt(x, y, w, h, u)) * u.amount, l = luma(own);
     return [0, 1, 2].map((j) => mix(own[j], l, k * u.gray) * (1 - k * u.dim)) as Pixel;
   },
+  ...(Object.fromEntries(LOOK_EFFECT_TYPES.map((type) => [type, LOOK[type].shade])) as Record<LookEffectType, Shade>),
 };
 
 /** Effects that add light. On a clip with a see-through background the light also shows beside the picture, over the track below. */
-const ADDS_LIGHT: ReadonlySet<string> = new Set<HyperEffectType>(["hyper-outline", "hyper-threads", "hyper-word-glow"]);
+const ADDS_LIGHT: ReadonlySet<string> = new Set<HyperEffectType>(["hyper-outline", "hyper-threads", "hyper-word-glow", "look-glints", "look-glow"]);
+const MOVES: ReadonlySet<string> = new Set(LOOK_MOVES);
+/** Effects that move the see-through parts along with the picture. */
+export const hyperMovesAlpha = (type: string): boolean => MOVES.has(type);
 export const hyperAddsLight = (type: string): boolean => ADDS_LIGHT.has(type);
 
 export function applyHyperEffect(type: HyperEffectType, p: ResolvedProParams, data: Uint8ClampedArray, width: number, height: number): void {
   if (isHyperNeutral(p)) return;
-  const src = new Uint8ClampedArray(data), u = hyperEffectUniforms(type, p), shade = SHADE[type], adds = hyperAddsLight(type);
+  const src = new Uint8ClampedArray(data), u = hyperEffectUniforms(type, p), shade = SHADE[type], moves = hyperMovesAlpha(type), adds = hyperAddsLight(type) || moves;
   // The light is worked out as if the picture lay on black: what is see-through counts as dark.
   const cover = (o: number) => (adds ? src[o + 3] / 255 : 1);
   const fetch: Fetch = (x, y) => {
     x = clamp(x, 0, width - 1); y = clamp(y, 0, height - 1);
     const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(width - 1, x0 + 1), y1 = Math.min(height - 1, y0 + 1), fx = x - x0, fy = y - y0;
     const at = [(y0 * width + x0) * 4, (y0 * width + x1) * 4, (y1 * width + x0) * 4, (y1 * width + x1) * 4];
+    // Movers weigh every point by how solid it is, or a cut-out would get a dark rim.
+    if (moves) return [0, 1, 2].map((k) => mix(mix(src[at[0] + k] * cover(at[0]), src[at[1] + k] * cover(at[1]), fx), mix(src[at[2] + k] * cover(at[2]), src[at[3] + k] * cover(at[3]), fx), fy) / 255);
     const there = adds ? mix(mix(cover(at[0]), cover(at[1]), fx), mix(cover(at[2]), cover(at[3]), fx), fy) : 1;
     return [0, 1, 2].map((k) => (mix(mix(src[at[0] + k], src[at[1] + k], fx), mix(src[at[2] + k], src[at[3] + k], fx), fy) / 255) * there);
+  };
+  const there: Fetch = (x, y) => {
+    x = clamp(x, 0, width - 1); y = clamp(y, 0, height - 1);
+    const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(width - 1, x0 + 1), y1 = Math.min(height - 1, y0 + 1), at = (px: number, py: number) => src[(py * width + px) * 4 + 3] / 255, a = mix(mix(at(x0, y0), at(x1, y0), x - x0), mix(at(x0, y1), at(x1, y1), x - x0), y - y0);
+    return [a, a, a];
   };
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const o = (y * width + x) * 4;
     const c = shade(x, y, [(src[o] / 255) * cover(o), (src[o + 1] / 255) * cover(o), (src[o + 2] / 255) * cover(o)], fetch, width, height, u);
+    if (moves) {
+      // The same movement again for how solid the picture is.
+      const own = src[o + 3] / 255, solid = clamp(shade(x, y, [own, own, own], there, width, height, { ...u, solid: 1 })[0], 0, 1);
+      for (let k = 0; k < 3; k++) data[o + k] = solid > 0 ? Math.round(clamp(c[k] / solid, 0, 1) * 255) : 0;
+      data[o + 3] = Math.round(solid * 255);
+      continue;
+    }
     if (adds && src[o + 3] < 255) {
       const alpha = Math.max(src[o + 3] / 255, clamp(Math.max(c[0], c[1], c[2]), 0, 1));
       for (let k = 0; k < 3; k++) data[o + k] = alpha > 0 ? Math.round(Math.min(1, c[k] / alpha) * 255) : 0;

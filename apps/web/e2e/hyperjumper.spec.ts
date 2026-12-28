@@ -20,7 +20,7 @@ test("every Hyperjumper effect draws the same picture on the graphics card and o
     g.fillStyle = "#0a5"; g.fillRect(W * 0.1, H * 0.3, W * 0.2, H * 0.6);
     const src = g.getImageData(0, 0, W, H), renderer = new core.motionShaderRenderer.MotionShaderRenderer();
     const cases: [string, Record<string, unknown>][] = [
-      ...(fx.PRO_EFFECT_TYPES as string[]).filter((type) => /^(hyper|spot|depth)-/.test(type) && type !== "hyper-quick").map((type) => [type, {}] as [string, Record<string, unknown>]),
+      ...(fx.PRO_EFFECT_TYPES as string[]).filter((type) => /^(hyper|spot|depth|look)-/.test(type) && type !== "hyper-quick").map((type) => [type, {}] as [string, Record<string, unknown>]),
       ["hyper-melt", { ink: 25 }], ["hyper-melt", { ink: 100, holes: 50, palette: "candy", shade: 60 }], ["hyper-stretch", { color: 100 }],
       ["hyper-stretch", { color: 100, shape: "rays", bend: 40 }], ["hyper-rays", { mode: "lines" }], ["hyper-blocks", { strips: 6, lines: 100, seed: 4 }],
       ["hyper-flicker", { pattern: "blink" }], ["hyper-light-burst", { amount: 90 }],
@@ -34,6 +34,10 @@ test("every Hyperjumper effect draws the same picture on the graphics card and o
       ["depth-portal", { world: "sea" }], ["depth-portal", { world: "space" }], ["depth-portal", { world: "below" }], ["depth-marble", { stone: "black", takes: 1 }], ["depth-zipper", { wave: 60, startX: 0, startY: 40, endX: 100, endY: 60, takes: 1.5 }],
       ["depth-sculptor", { style: "blocks", height: 40 }], ["depth-sculptor", { style: "rods", height: 60 }], ["depth-eclipse", { takes: 1.5 }], ["depth-eclipse", { reveal: true, takes: 1.2 }],
       ["spot-hide", { style: "pixels" }], ["spot-hide", { style: "solid" }], ["spot-hide", { shape: "box" }], ["spot-light", { shape: "box" }],
+      ...core.lookEffects.LOOK_PRESETS.map((preset: { type: string; params: Record<string, unknown> }) => [preset.type, preset.params] as [string, Record<string, unknown>]),
+      ["look-water", { kind: "pane" }],
+      // These move the picture, and light shows beside it: both on a cut-out too.
+      ...["look-shake", "look-kaleido", "look-water", "look-glints", "look-glow"].map((type) => [type, { cut: true }] as [string, Record<string, unknown>]),
     ];
     const whole = card, cut = document.createElement("canvas");
     cut.width = W; cut.height = H;
@@ -42,7 +46,7 @@ test("every Hyperjumper effect draws the same picture on the graphics card and o
     c.fillStyle = "#0a5"; c.fillRect(W * 0.2, H * 0.3, W * 0.1, H * 0.4);
     return cases.map(([type, { cut: onCut, ...extra }]) => {
       const card = onCut ? cut : whole, src = card.getContext("2d")!.getImageData(0, 0, W, H);
-      const params = { ...fx.PRO_EFFECT_DEFAULTS[type], ...extra, ...("time" in fx.PRO_EFFECT_DEFAULTS[type] ? { time: 0.73 } : {}) };
+      const params = { ...fx.PRO_EFFECT_DEFAULTS[type], ...extra, ...("time" in fx.PRO_EFFECT_DEFAULTS[type] ? { time: type === "look-flash" ? 0.1 : 0.73 } : {}) };
       const cpu = new Uint8ClampedArray(src.data);
       fx.applyProEffect(type, params, cpu, W, H);
       const drawn = renderer.render(core.proEffectShaders.PRO_EFFECT_SHADER_DEFS[type], { width: W, height: H, time: 0, params: fx.proEffectGpuUniforms(type, params, H), inputCanvas: card, strict: true });
