@@ -7494,5 +7494,7 @@
   "Light Tunnel": "Light Tunnel",
   "Thin lines and debris rush past from one bright point": "Thin lines and debris rush past from one bright point",
   "Bent Words": "Bent Words",
-  "Thick white words with rainbow edges, curved around the camera and waving": "Thick white words with rainbow edges, curved around the camera and waving"
+  "Thick white words with rainbow edges, curved around the camera and waving": "Thick white words with rainbow edges, curved around the camera and waving",
+  "Some media was not saved with the project": "Some media was not saved with the project",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Could not write {names} into the Media folder beside the project. Check that the drive has space."
 }

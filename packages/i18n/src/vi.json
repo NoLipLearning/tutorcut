@@ -7494,5 +7494,7 @@
   "Light Tunnel": "Đường hầm ánh sáng",
   "Thin lines and debris rush past from one bright point": "Những đường mảnh và mảnh vụn lao qua từ một điểm sáng",
   "Bent Words": "Chữ uốn cong",
-  "Thick white words with rainbow edges, curved around the camera and waving": "Chữ trắng dày với cạnh cầu vồng, uốn quanh máy quay và lượn sóng"
+  "Thick white words with rainbow edges, curved around the camera and waving": "Chữ trắng dày với cạnh cầu vồng, uốn quanh máy quay và lượn sóng",
+  "Some media was not saved with the project": "Một số nội dung chưa được lưu cùng dự án",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Không thể ghi {names} vào thư mục Media bên cạnh dự án. Hãy kiểm tra xem ổ đĩa còn chỗ trống không."
 }

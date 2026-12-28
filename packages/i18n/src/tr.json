@@ -7494,5 +7494,7 @@
   "Light Tunnel": "Işık Tüneli",
   "Thin lines and debris rush past from one bright point": "İnce çizgiler ve parçacıklar tek bir parlak noktadan hızla geçer",
   "Bent Words": "Bükülmüş Sözler",
-  "Thick white words with rainbow edges, curved around the camera and waving": "Kameranın etrafında kıvrılan ve dalgalanan, gökkuşağı kenarlı kalın beyaz sözler"
+  "Thick white words with rainbow edges, curved around the camera and waving": "Kameranın etrafında kıvrılan ve dalgalanan, gökkuşağı kenarlı kalın beyaz sözler",
+  "Some media was not saved with the project": "Bazı medyalar projeyle birlikte kaydedilmedi",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "{names}, projenin yanındaki Media klasörüne yazılamadı. Diskte yer olduğunu kontrol edin."
 }

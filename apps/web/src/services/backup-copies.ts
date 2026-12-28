@@ -4,6 +4,7 @@
  */
 import type { Project } from "@openreel/core";
 import type { AutoSaveManager, AutoSaveMetadata } from "./auto-save";
+import { keepMediaBeside } from "./kept-media";
 
 const BACKUP_PREFIX = "backup:";
 export const BACKUP_INTERVAL_MS = 60_000;
@@ -28,6 +29,15 @@ export async function backupsBeyond(saves: readonly AutoSaveMetadata[]): Promise
     // File names carry whole seconds, so the copy of a save looks up to a second older than it.
     .filter((copy) => !saves.some((save) => save.projectId === copy.projectId && save.timestamp >= copy.timestamp))
     .map((copy) => ({ id: BACKUP_PREFIX + copy.path, projectId: copy.projectId, projectName: copy.projectName, timestamp: copy.timestamp, slot: -1, isRecovery: true }));
+}
+
+/** Media made in the app lives only in the storage this copy is there to survive, so it goes beside the copy too. */
+async function keepMediaOf(copy: Copy, path: string): Promise<void> {
+  const project = JSON.parse(copy.data) as Project;
+  const { loadMediaBlob } = await import("./media-storage");
+  const kept = await keepMediaBeside(path, project, (item) => loadMediaBlob(item.id));
+  if (kept.project !== project) await window.openreel!.fs.writeFile(path, JSON.stringify(kept.project));
+  if (kept.failed.length) throw new Error(`Could not write ${kept.failed.slice(0, 3).join(", ")}`);
 }
 
 type Copy = { projectId: string; projectName: string; timestamp: number; data: string };
@@ -71,7 +81,8 @@ export class BackupCopies {
       this.lastWrite = Date.now();
       this.writing = this.writing.then(async () => {
         try {
-          await window.openreel?.backups?.save(copy);
+          const saved = await window.openreel?.backups?.save(copy);
+          if (saved?.path) await keepMediaOf(copy, saved.path);
           this.report(null);
         } catch (error) {
           this.report(error instanceof Error ? error.message : String(error));
