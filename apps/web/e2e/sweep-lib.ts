@@ -142,7 +142,13 @@ export async function sweepOne(page: Page, clipId: string, label: string): Promi
     await waitForPresentedPlayhead(page);
     const applied = clipsOf(after, "Main")[0].effects;
     await snapStable(page, "after");
-    const changed = await diffSnaps(page, "before", "after");
+    let changed = await diffSnaps(page, "before", "after");
+    // An effect that reads many moments of the clip can show its first picture well after the monitor said it was done.
+    for (const until = Date.now() + 20_000; changed.changed === 0 && Date.now() < until; ) {
+      await settle(page, 1000);
+      await snapStable(page, "after");
+      changed = await diffSnaps(page, "before", "after");
+    }
     const small = await smallOf(page, "after");
     for (let i = 0; i <= extraSteps; i++) await undo(page);
     await settle(page, 600);
