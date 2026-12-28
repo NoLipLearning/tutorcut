@@ -6,7 +6,9 @@ import {
   getPersonSegmentationEngine,
   liftFor,
   listenToMusic,
+  lookToText,
   measureLight,
+  readLook,
   standoutMask,
   type HyperLift,
   type HyperMoment,
@@ -16,6 +18,7 @@ import {
 } from "@openreel/core";
 import { useEngineStore } from "../../stores/engine-store";
 import { loadAudioBuffer } from "../../utils/load-audio-buffer";
+import { LOOK_EDGE, pointsOf } from "../clip-light-service";
 import { readPerson } from "./read-person";
 
 export { readPerson };
@@ -123,9 +126,10 @@ export async function lookAtMedia(items: readonly MediaItem[], onProgress: (done
       const shown = lift ? lifted(picture, lift) : picture;
       const mask = people && seen.score > 0.2 ? await person.getPersonMask(shown, { streamId: "hyper-edit", timestampMs: (clock += 60_000) }).catch(() => null) : null;
       if (shown !== picture) shown.close();
+      const look = lift ? null : readLook([pointsOf(picture, LOOK_EDGE)]);
       picture.close();
       const who = mask ? readPerson(mask.mask) : undefined, spot = who ? undefined : spotOf(pixels, next), plain = !who && !spot && seen.profile.detail < 0.05;
-      found.push({ time, score: seen.score + (who ? 0.1 : plain ? -0.15 : 0), brightness: seen.brightness, profile: seen.profile, luma: seen.luma, ...(who ? { person: who } : {}), ...(seen.light ? { light: seen.light } : {}), ...(spot ? { spot } : {}), ...(plain ? { plain } : {}), ...(lift ? { lift } : {}) });
+      found.push({ time, score: seen.score + (who ? 0.1 : plain ? -0.15 : 0), brightness: seen.brightness, profile: seen.profile, luma: seen.luma, ...(who ? { person: who } : {}), ...(seen.light ? { light: seen.light } : {}), ...(spot ? { spot } : {}), ...(plain ? { plain } : {}), ...(lift ? { lift } : look ? { clipLook: lookToText(look) } : {}) });
       onProgress((index + (i + 1) / count) / items.length);
     }
     // The same photo twice would look like a mistake.

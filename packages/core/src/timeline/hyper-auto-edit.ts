@@ -43,6 +43,8 @@ export interface HyperMoment {
   readonly plain?: boolean;
   /** Exposure settings that make a dark, foggy or washed-out moment watchable. `brightness` is what it has with them. */
   readonly lift?: HyperLift;
+  /** The light, colors and drawing there (`lookToText`), for Match a Look. Left out where `lift` changes them first. */
+  readonly clipLook?: string;
 }
 export interface HyperLift { readonly exposure: number; readonly offset: number; readonly gamma: number; /** Share of its color the clip keeps. */ readonly color?: number }
 
@@ -108,6 +110,8 @@ export interface HyperPiece {
   readonly layer: "main" | "person";
   readonly brightness: number;
   readonly lift?: HyperLift;
+  /** The light, colors and drawing there (`lookToText`), for Match a Look. Left out where `lift` changes them first. */
+  readonly clipLook?: string;
 }
 
 export type HyperRole = "hook" | "rest" | "burst" | "drop" | "end";
@@ -388,7 +392,7 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
       const sample = kept && Math.abs(kept.time - middle) < 1.5 ? kept
         : source.moments.reduce((best, m) => (Math.abs(m.time - middle) < Math.abs(best.time - middle) ? m : best), from.moment);
       fits.set(from.source, sample);
-      pieces.push({ start, frames, source: from.source, from: read, speed, looks: looks.map((look) => adaptHyperLook(look, sample)), ...camera, layer, brightness: sample.brightness, ...(sample.lift ? { lift: sample.lift } : {}) });
+      pieces.push({ start, frames, source: from.source, from: read, speed, looks: looks.map((look) => adaptHyperLook(look, sample)), ...camera, layer, brightness: sample.brightness, ...(sample.lift ? { lift: sample.lift } : {}), ...(sample.clipLook ? { clipLook: sample.clipLook } : {}) });
     };
     const still = (moment: HyperMoment, zoom = 1): Camera => ({ move: "still", focus: focusOf(moment), zoom: [zoom, zoom] });
     const end = slot.start + slot.frames;
@@ -612,7 +616,7 @@ export function buildHyperTimeline(plan: HyperPlan, sources: readonly HyperSourc
     return [
       ...(piece.lift ? [effect("exposure", { exposure: piece.lift.exposure, offset: piece.lift.offset, gamma: piece.lift.gamma })] : []),
       ...((piece.lift?.color ?? 1) < 1 ? [effect("saturation", { value: piece.lift!.color })] : []),
-      ...piece.looks.map((look, i) => effect(look.type, { ...look.params, ...(isLightLed(look.type) && i === 0 && !piece.lift ? { clipLight: "" } : {}), ...(isLightLed(look.type) || look.params.onlyOn ? { fitOf } : {}) })),
+      ...piece.looks.map((look, i) => effect(look.type, { ...look.params, ...(isLightLed(look.type) && i === 0 && !piece.lift ? { clipLight: "" } : {}), ...(look.type === "look-match" && i === 0 && !piece.lift ? { clipLook: piece.clipLook ?? "" } : {}), ...(isLightLed(look.type) || look.type === "look-match" || look.params.onlyOn ? { fitOf } : {}) })),
     ];
   };
   const clipOf = (piece: HyperPiece, shot: HyperShot, on: Track): Clip => {

@@ -17,7 +17,8 @@ import { readPerson } from "./hyper-edit/read-person";
 
 /** Effects whose center belongs on the face. */
 const CENTERED: ReadonlySet<string> = new Set(["hyper-lens", "hyper-light-burst", "hyper-stretch", "hyper-rays", "hyper-holy-glow", "hyper-pull"]);
-const EDGE = 128, LOOK_EDGE = 480;
+const EDGE = 128;
+export const LOOK_EDGE = 480;
 
 export interface ClipLook { readonly light: string | null; readonly look?: string | null; readonly person: { readonly x: number; readonly y: number } | null }
 export type LookAtClip = (item: MediaItem, from: number, to: number, people: boolean, whole?: boolean) => Promise<ClipLook | null>;
@@ -101,7 +102,8 @@ export function withFitted(project: Project, fitted: Fitted): Project {
 const looks = new Map<string, Promise<ClipLook | null>>();
 let clock = 0;
 
-const pointsOf = (picture: ImageBitmap | OffscreenCanvas | HTMLCanvasElement, edge: number): LookPicture => {
+/** A picture as points, `edge` at its longest side at most. */
+export const pointsOf = (picture: ImageBitmap | OffscreenCanvas | HTMLCanvasElement, edge: number): LookPicture => {
   const scale = Math.min(1, edge / Math.max(picture.width, picture.height)), width = Math.max(1, Math.round(picture.width * scale)), height = Math.max(1, Math.round(picture.height * scale));
   const ctx = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true })!;
   ctx.imageSmoothingQuality = "high";
