@@ -1994,16 +1994,14 @@ export const useProjectStore = create<ProjectState>()(
           error: null,
         });
 
-        // Auto-restore placeholder assets from saved FileSystemFileHandles (same machine)
-        const placeholders = fixedProject.mediaLibrary.items.filter(
-          (item) => item.isPlaceholder && item.sourceFile,
-        );
-        if (placeholders.length > 0 && "FileSystemFileHandle" in window) {
+        // Auto-restore placeholder assets: the recorded file, saved FileSystemFileHandles, then the app's own storage
+        if (fixedProject.mediaLibrary.items.some((item) => item.isPlaceholder)) {
           void restoreProjectPlaceholders(fixedProject, {
             isCurrent: () => get().project.id === fixedProject.id && get().actionExecutor === newExecutor
               && !useUIStore.getState().exportState.isExporting && !useTimelineStore.getState().playbackLockedReason,
             getItem: id => get().project.mediaLibrary.items.find(item => item.id === id),
-            replace: (id, file, folder) => get().replaceMediaAsset(id, file, folder, { restorePlaceholder: true }),
+            replace: (id, file, folder, sourcePath) => get().replaceMediaAsset(id, file, folder, { restorePlaceholder: true, sourcePath }),
+            ...(window.openreel?.ingest ? { reconnect: async () => (await import("../services/desktop-ingest")).reconnectKnownPaths() } : {}),
           }).catch(error => console.warn("[ProjectStore] Could not restore saved media handles:", error));
         }
       },

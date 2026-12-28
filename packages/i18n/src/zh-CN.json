@@ -7863,5 +7863,7 @@
   "Snap": "弹响",
   "Tree Rings": "年轮",
   "Stone Echo": "石之回声",
-  "Bone Tower": "骨塔"
+  "Bone Tower": "骨塔",
+  "Some media was not saved with the project": "部分媒体未随项目保存",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "无法将 {names} 写入项目旁边的 Media 文件夹。请检查磁盘是否有足够空间。"
 }
