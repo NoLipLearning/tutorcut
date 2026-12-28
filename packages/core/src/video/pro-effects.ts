@@ -1833,13 +1833,20 @@ export function proEffectGpuUniforms(
 
 const TIME_DRIVEN_PRO_EFFECTS: readonly string[] = ["vhs-glitch", ...EXTRA_TIME_DRIVEN, ...VR_IMAGE_TIME_DRIVEN, ...HYPER_TIME_DRIVEN, ...DEPTH_TIME_DRIVEN, ...LAB_TIME_DRIVEN];
 
+/** Shader effects that look the same at every moment. Any other, a person's own included, gets the clip's time. */
+const STILL_SHADERS: readonly string[] = ["dither", "gradient-map", "halftone", "pixelate", "mirror", "fisheye", "posterize", "duotone", "prism", "edge-glow"];
+const isTimeDriven = (effect: { readonly type: string; readonly params?: Readonly<Record<string, unknown>> }): boolean =>
+  TIME_DRIVEN_PRO_EFFECTS.includes(effect.type) || (effect.type === "shader" && !STILL_SHADERS.includes(String(effect.params?.shaderId)));
+
 /** True for effects whose output depends on playback time. */
 export function isTimeVaryingProEffect(effect: {
   readonly type: string;
   readonly enabled?: boolean;
   readonly params?: Readonly<Record<string, unknown>>;
 }): boolean {
-  if (effect.enabled === false || !isProEffectType(effect.type)) return false;
+  if (effect.enabled === false) return false;
+  if (effect.type === "shader") return isTimeDriven(effect);
+  if (!isProEffectType(effect.type)) return false;
   if (!TIME_DRIVEN_PRO_EFFECTS.includes(effect.type)) return false;
   const params = effect.params ?? {};
   if (isProEffectNeutral(effect.type, params)) return false;
@@ -1860,10 +1867,10 @@ export function isTimeVaryingProEffect(effect: {
 export function withProEffectTime<
   T extends { type: string; params: Record<string, unknown> },
 >(effects: readonly T[], clipLocalTime: number): readonly T[] {
-  if (!effects.some((e) => TIME_DRIVEN_PRO_EFFECTS.includes(e.type))) return effects;
+  if (!effects.some(isTimeDriven)) return effects;
   const t = Number.isFinite(clipLocalTime) ? Math.max(0, clipLocalTime) : 0;
   return effects.map((e) => {
-    if (!TIME_DRIVEN_PRO_EFFECTS.includes(e.type)) return e;
+    if (!isTimeDriven(e)) return e;
     const offset = e.params.time;
     return resolveQuickChanges({
       ...e,

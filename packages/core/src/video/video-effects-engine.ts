@@ -1244,6 +1244,8 @@ export class VideoEffectsEngine {
       time: resolved.time,
       params: resolved.params,
       inputCanvas: canvas,
+      // A person's own effect that cannot run leaves the picture alone; the stand-in gradient would cover it.
+      strict: resolved.def.origin === "generated",
     });
     if (!result) return;
     ctx.save();

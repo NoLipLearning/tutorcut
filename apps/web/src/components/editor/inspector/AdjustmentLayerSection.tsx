@@ -26,14 +26,18 @@ import { useProjectStore } from "../../../stores/project-store";
 import { useUIStore } from "../../../stores/ui-store";
 import { useTimelineStore } from "../../../stores/timeline-store";
 import {
-  createAdjustmentLayerForClip,
+  addAdjustmentLayerAbove,
   duplicateAdjustmentLayer,
   editAdjustmentLayer,
   findAdvancedOwner,
   type AdvancedLayerScope,
 } from "../../../services/advanced-layer-edit";
-import { isBlendMode } from "@openreel/core";
+import { isBlendMode, withEffectDefaults } from "@openreel/core";
 import type { AdjustmentLayer, BlendMode, Effect } from "@openreel/core";
+import type { VideoEffect } from "../../../bridges/effects-bridge";
+import { withShaderEffect } from "../../../services/my-effects";
+import { appliedEffectName } from "../panels/EffectsTransitionsPanel";
+import { EffectSettings, EffectTypeSelector } from "./VideoEffectsSection";
 import { BlendModeSelectItems } from "./BlendModeSelectItems";
 import { useT } from "@openreel/i18n/react";
 interface AdjustmentLayerSectionProps {
@@ -356,8 +360,8 @@ function AdjustmentControls({
   const [expanded, setExpanded] = useState<string | null>(null);
   const local = layers.filter((layer) => layer.trackId === trackId),
     other = layers.filter((layer) => layer.trackId !== trackId);
-  const create = () => {
-    const id = createAdjustmentLayerForClip(scope, clipId);
+  const create = async () => {
+    const id = await addAdjustmentLayerAbove(scope, clipId);
     if (id) setExpanded(id);
   };
   const render = (layer: AdjustmentLayer) => (
@@ -389,7 +393,7 @@ function AdjustmentControls({
         type="button"
         size="sm"
         className="w-full"
-        onClick={create}
+        onClick={() => void create()}
         disabled={disabled || !trackId || lockedTracks.has(trackId)}
       >
         <Plus size={14} aria-hidden />
@@ -467,6 +471,13 @@ const AdjustmentCard = memo(function AdjustmentCard({
         },
       ],
     }));
+  const addAny = (type: Effect["type"], params: Record<string, unknown>) =>
+    editAdjustmentLayer(scope, layer.id, (current) => ({
+      ...current,
+      effects: [...current.effects, { id: crypto.randomUUID(), type, enabled: true, params }],
+    }));
+  const addShader = (params: Record<string, unknown>) =>
+    withShaderEffect(params, (all) => addAny("shader", all));
   const frame = 1 / Math.max(1, frameRate);
   return (
     <Collapsible
@@ -579,7 +590,7 @@ const AdjustmentCard = memo(function AdjustmentCard({
                 const preset = EFFECT_PRESETS.find(
                     (item) => item.effect.type === effect.type,
                   ),
-                  name = preset?.name ?? effect.type;
+                  name = preset?.name ?? t(appliedEffectName(effect as VideoEffect));
                 return (
                   <Card
                     key={effect.id}
@@ -628,6 +639,18 @@ const AdjustmentCard = memo(function AdjustmentCard({
                         </Button>
                       </div>
                     </div>
+                    {!preset && (
+                      <EffectSettings
+                        clipId={layer.id}
+                        effect={effect as VideoEffect}
+                        disabled={disabled}
+                        onUpdate={(id, params) =>
+                          updateEffect(id, {
+                            params: { ...effect.params, ...params },
+                          })
+                        }
+                      />
+                    )}
                     {preset?.controls.map((control) => {
                       const stored = effect.params?.[control.param],
                         value =
@@ -698,6 +721,16 @@ const AdjustmentCard = memo(function AdjustmentCard({
                 </Button>
               ))}
             </div>
+            <EffectTypeSelector
+              mediaKind="layer"
+              disabled={disabled}
+              onSelect={async (def) =>
+                def.type === "shader"
+                  ? addShader(def.params ?? {})
+                  : addAny(def.type, withEffectDefaults(def.type, def.params) ?? {})
+              }
+              onSelectShader={(shaderId) => addShader({ shaderId })}
+            />
           </div>
           <div className="flex gap-1">
             <Button

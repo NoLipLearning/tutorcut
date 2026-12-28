@@ -26,6 +26,7 @@ import { EffectPresetsPanel } from "./EffectPresetsPanel";
 import { useProjectStore } from "../../../stores/project-store";
 import { useUIStore } from "../../../stores/ui-store";
 import { useTimelineStore } from "../../../stores/timeline-store";
+import { useMyEffects } from "../../../services/my-effects";
 import { applyEditorEffectToClip } from "../../../services/editor-effect-application";
 import { toast } from "../../../stores/notification-store";
 import type {
@@ -35,7 +36,6 @@ import type {
 import {
   getMotionShaderDef,
   getMotionShaderEffectDefs,
-  defaultMotionShaderParams,
   isProEffectType,
   isBurnInEffectType,
   BURN_IN_SPECS,
@@ -67,6 +67,7 @@ import { ShaderPreviewBrowser } from "../../shaders/ShaderPreviewBrowser";
 import {
   EDITOR_EFFECT_CATEGORIES,
   EDITOR_EFFECT_PREVIEWS,
+  myEffectPreview,
   type EditorEffectPreviewDef,
 } from "../panels/EffectsTransitionsPanel";
 import {
@@ -591,71 +592,18 @@ const EffectScopeControls: React.FC<{
   );
 };
 
-const EffectItem: React.FC<{
+/** Everything that can be set on one effect, for a clip's effects and an adjustment layer's. */
+export const EffectSettings: React.FC<{
   clipId: string;
   effect: VideoEffect;
+  disabled: boolean;
   onUpdate: (effectId: string, params: Record<string, unknown>) => void;
-  onToggle: (effectId: string, enabled: boolean) => void;
-  onRemove: (effectId: string) => void;
-  onDuplicate: (effectId: string) => void;
-  onMove: (effectId: string, delta: -1 | 1) => void;
-  onDropEffect: (sourceEffectId: string, targetEffectId: string) => void;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
-  editingDisabled: boolean;
-}> = ({
-  clipId,
-  effect,
-  onUpdate,
-  onToggle,
-  onRemove,
-  onDuplicate,
-  onMove,
-  onDropEffect,
-  canMoveUp,
-  canMoveDown,
-  editingDisabled,
-}) => {
+}> = ({ clipId, effect, disabled: editingDisabled, onUpdate }) => {
   const t = useT();
-  const [isExpanded, setIsExpanded] = React.useState(true);
-
-  const effectLabels: Record<VideoEffectType, string> = {
-    brightness: "Brightness",
-    contrast: "Contrast",
-    saturation: "Saturation",
-    grayscale: "Grayscale",
-    sepia: "Sepia",
-    invert: "Invert",
-    hue: "Hue",
-    blur: "Blur",
-    sharpen: "Sharpen",
-    vignette: "Vignette",
-    grain: "Grain",
-    temperature: "Temperature",
-    tint: "Tint",
-    tonal: "Tonal",
-    chromaKey: "Chroma Key",
-    shadow: "Drop Shadow",
-    glow: "Glow",
-    "motion-blur": "Motion Blur",
-    "radial-blur": "Radial Blur",
-    "chromatic-aberration": "Chromatic Aberration",
-    ...PRO_EFFECT_LABELS,
-    ...BURN_IN_LABELS,
-    shader: "Shader",
-  };
-
   const shaderDef =
     effect.type === "shader"
       ? getMotionShaderDef(String(effect.params.shaderId ?? ""))
       : undefined;
-
-  const pluginId = pluginIdFromEffectType(effect.type);
-  const headerLabel = pluginId
-    ? getPluginRegistry().get(pluginId)?.manifest.name ?? `${pluginId} (plugin missing)`
-    : effect.type === "shader"
-      ? shaderDef?.name ?? "Shader"
-      : effectLabels[effect.type] || effect.type;
 
   const renderParams = () => {
     if (effect.type === "shader") {
@@ -1040,6 +988,76 @@ const EffectItem: React.FC<{
     }
   };
 
+  const change = (params: Record<string, unknown>) => onUpdate(effect.id, params);
+  return <>{renderParams()}<EffectScopeControls effect={effect} disabled={editingDisabled} onChange={change} />{isProEffectType(effect.type) && <EffectTimingControls effect={effect} disabled={editingDisabled} onChange={change} />}</>;
+};
+
+const EffectItem: React.FC<{
+  clipId: string;
+  effect: VideoEffect;
+  onUpdate: (effectId: string, params: Record<string, unknown>) => void;
+  onToggle: (effectId: string, enabled: boolean) => void;
+  onRemove: (effectId: string) => void;
+  onDuplicate: (effectId: string) => void;
+  onMove: (effectId: string, delta: -1 | 1) => void;
+  onDropEffect: (sourceEffectId: string, targetEffectId: string) => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  editingDisabled: boolean;
+}> = ({
+  clipId,
+  effect,
+  onUpdate,
+  onToggle,
+  onRemove,
+  onDuplicate,
+  onMove,
+  onDropEffect,
+  canMoveUp,
+  canMoveDown,
+  editingDisabled,
+}) => {
+  const t = useT();
+  const [isExpanded, setIsExpanded] = React.useState(true);
+
+  const effectLabels: Record<VideoEffectType, string> = {
+    brightness: "Brightness",
+    contrast: "Contrast",
+    saturation: "Saturation",
+    grayscale: "Grayscale",
+    sepia: "Sepia",
+    invert: "Invert",
+    hue: "Hue",
+    blur: "Blur",
+    sharpen: "Sharpen",
+    vignette: "Vignette",
+    grain: "Grain",
+    temperature: "Temperature",
+    tint: "Tint",
+    tonal: "Tonal",
+    chromaKey: "Chroma Key",
+    shadow: "Drop Shadow",
+    glow: "Glow",
+    "motion-blur": "Motion Blur",
+    "radial-blur": "Radial Blur",
+    "chromatic-aberration": "Chromatic Aberration",
+    ...PRO_EFFECT_LABELS,
+    ...BURN_IN_LABELS,
+    shader: "Shader",
+  };
+
+  const shaderDef =
+    effect.type === "shader"
+      ? getMotionShaderDef(String(effect.params.shaderId ?? ""))
+      : undefined;
+
+  const pluginId = pluginIdFromEffectType(effect.type);
+  const headerLabel = pluginId
+    ? getPluginRegistry().get(pluginId)?.manifest.name ?? `${pluginId} (plugin missing)`
+    : effect.type === "shader"
+      ? shaderDef?.name ?? "Shader"
+      : effectLabels[effect.type] || effect.type;
+
   return (
     <div
       data-effect-id={effect.id}
@@ -1121,7 +1139,7 @@ const EffectItem: React.FC<{
           </Button>
         </div>
         <div inert={!isExpanded} aria-hidden={!isExpanded}>
-          <CollapsibleContent><div className="space-y-3 p-3">{renderParams()}<EffectScopeControls effect={effect} disabled={editingDisabled} onChange={(params) => onUpdate(effect.id, params)} />{isProEffectType(effect.type) && <EffectTimingControls effect={effect} disabled={editingDisabled} onChange={(params) => onUpdate(effect.id, params)} />}<EffectAnimationControls clipId={clipId} effect={effect} disabled={editingDisabled} /></div></CollapsibleContent>
+          <CollapsibleContent><div className="space-y-3 p-3"><EffectSettings clipId={clipId} effect={effect} disabled={editingDisabled} onUpdate={onUpdate} /><EffectAnimationControls clipId={clipId} effect={effect} disabled={editingDisabled} /></div></CollapsibleContent>
         </div>
       </Card>
       </Collapsible>
@@ -1188,10 +1206,12 @@ function EffectPickerContent({
   const [query, setQuery] = React.useState("");
   const tabId = useId();
   const shaderDefs = useMemo(() => getMotionShaderEffectDefs(), []);
-  const availableEffects = useMemo(() => EDITOR_EFFECT_PREVIEWS.filter(effect =>
+  const myEffects = useMyEffects();
+  const availableEffects = useMemo(() => [...EDITOR_EFFECT_PREVIEWS, ...myEffects.map(myEffectPreview)].filter(effect =>
+    mediaKind === "layer" ? !NOT_ON_LAYERS.has(effect.category) && effect.type !== "stabilize" && effect.type !== "lut" && !isLabEffectType(effect.type) :
     effect.type === "stabilize" ? mediaKind === "video"
       : effect.type === "lut" ? mediaKind === "video" || mediaKind === "image" : true,
-  ), [mediaKind]);
+  ), [mediaKind, myEffects]);
   const visibleEffects = useMemo(() => {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return availableEffects.filter(effect => terms.every(term =>
@@ -1234,7 +1254,11 @@ function EffectPickerContent({
   </Tabs>;
 }
 
-function EffectTypeSelector({ onSelect, onSelectShader, disabled, mediaKind }: {
+/** These need a clip's own earlier frames, its key color or its 360 frame; an adjustment layer has none of them. */
+const NOT_ON_LAYERS: ReadonlySet<string> = new Set(["Time", "Keying", "Immersive Video"]);
+
+/** `mediaKind` "layer" offers what works on everything below an adjustment layer. */
+export function EffectTypeSelector({ onSelect, onSelectShader, disabled, mediaKind }: {
   onSelect: (def: EditorEffectPreviewDef) => Promise<boolean>;
   onSelectShader: (shaderId: string) => Promise<boolean>;
   disabled: boolean;
@@ -1256,9 +1280,17 @@ function EffectTypeSelector({ onSelect, onSelectShader, disabled, mediaKind }: {
     finally { pending.current = false; }
   };
   React.useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
+  // The list hangs on its button. When the panel grows above and pushes the button off the screen, the list would go with it.
+  const button = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (!open || !button.current || typeof IntersectionObserver === "undefined") return;
+    const watch = new IntersectionObserver(([seen]) => { if (!seen.isIntersecting) seen.target.scrollIntoView({ block: "nearest" }); });
+    watch.observe(button.current);
+    return () => watch.disconnect();
+  }, [open]);
   return <Popover open={open} onOpenChange={next => { if (next) navigated.current = false; setOpen(next); }}>
     <PopoverTrigger asChild>
-      <Button variant="outline" type="button" aria-label={t("Add Effect")} disabled={disabled}
+      <Button ref={button} variant="outline" type="button" aria-label={t("Add Effect")} disabled={disabled}
         className="h-7 w-full justify-center gap-1.5 rounded-md border-primary/30 bg-primary/10 px-2.5 text-xs text-primary hover:bg-primary/20">
         {t("Add Effect")} <ChevronDown size={12} aria-hidden />
       </Button>
@@ -1358,9 +1390,7 @@ export const VideoEffectsSection: React.FC<VideoEffectsSectionProps> = React.mem
     const def = getMotionShaderDef(shaderId);
     if (!def || def.category !== "effect" || !canAct()) return false;
     try {
-      return !!await useProjectStore.getState().addVideoEffect(clipId, "shader", {
-        shaderId, ...defaultMotionShaderParams(def),
-      });
+      return await applyEditorEffectToClip(clipId, { effectType: "shader", effectParams: { shaderId } });
     } catch {
       toast.error(translateNow("Effect could not be applied"), translateNow("The shader could not be saved on this clip."));
       return false;

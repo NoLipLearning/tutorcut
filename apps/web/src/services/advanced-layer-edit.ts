@@ -124,6 +124,7 @@ function publishAdjustmentLayers(
 export function createAdjustmentLayerForClip(
   scope: AdvancedLayerScope,
   clipId: string,
+  trackId?: string,
 ): string | null {
   if (!editable(scope)) return null;
   const project = useProjectStore.getState().project,
@@ -137,7 +138,7 @@ export function createAdjustmentLayerForClip(
     return null;
   const engine = new AdjustmentLayerEngine();
   const layer = engine.createAdjustmentLayer(
-    owner.track.id,
+    trackId ?? owner.track.id,
     owner.clip.startTime,
     {
       duration: owner.clip.duration,
@@ -151,6 +152,37 @@ export function createAdjustmentLayerForClip(
   ])
     ? layer.id
     : null;
+}
+
+/**
+ * A layer changes the tracks below its own, so on the clip's own track it would leave that clip alone. It goes on the
+ * nearest picture track above, or on a new one; the new track and the layer are one undo step.
+ */
+export async function addAdjustmentLayerAbove(
+  scope: AdvancedLayerScope,
+  clipId: string,
+): Promise<string | null> {
+  if (!editable(scope)) return null;
+  const { project, actionExecutor, addTrack } = useProjectStore.getState(),
+    owner = findAdvancedOwner(project, clipId);
+  if (!owner || owner.track.locked) return null;
+  const index = project.timeline.tracks.indexOf(owner.track),
+    above = project.timeline.tracks
+      .slice(0, index)
+      .reverse()
+      .find((track) => track.type !== "audio" && !track.locked && !track.hidden);
+  if (above) return createAdjustmentLayerForClip(scope, clipId, above.id);
+  const history = actionExecutor.getHistory(),
+    trackId = `track-${crypto.randomUUID()}`;
+  history.beginGroup("Add adjustment layer");
+  try {
+    const added = await addTrack("video", index, { trackId });
+    return added.success
+      ? createAdjustmentLayerForClip(scope, clipId, trackId)
+      : null;
+  } finally {
+    history.endGroup();
+  }
 }
 
 export function editAdjustmentLayer(
