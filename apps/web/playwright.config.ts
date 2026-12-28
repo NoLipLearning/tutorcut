@@ -44,8 +44,8 @@ export default defineConfig({
     {
       name: "gpu",
       ...planGrep("gpu"),
-      // e2e/soak/* is the opt-in long-form soak (playwright.soak.config.ts), never part of the default run.
-      testIgnore: [/fallback-.*\.spec\.ts$/, /[\\/]soak[\\/]/],
+      // e2e/speech-model/* downloads a model (playwright.speech.config.ts) and e2e/soak/* is the opt-in long-form soak (playwright.soak.config.ts), never part of the default run.
+      testIgnore: [/fallback-.*\.spec\.ts$/, /[\\/](soak|speech-model)[\\/]/],
       use: {
         launchOptions: {
           args: GPU_ARGS,

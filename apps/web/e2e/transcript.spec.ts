@@ -144,7 +144,9 @@ test.describe("Transcript editing", () => {
     await expect(preview.getByRole("checkbox")).toHaveCount(2);
     // Nothing changed yet.
     expect((await readState(page)).historyLength).toBe(before.historyLength);
-    await preview.getByRole("button", { name: /Remove 2 fillers/ }).click();
+    await preview.getByRole("button", { name: /Show the cuts on the timeline \(2\)/ }).click();
+    expect((await readState(page)).historyLength).toBe(before.historyLength);
+    await page.getByRole("button", { name: "Make the cuts" }).click();
 
     await expect.poll(async () => (await sub(page)).map((s: any) => s.text).join("|")).toBe(
       "Welcome to the show.|this is great.|Thanks all.",
@@ -158,7 +160,8 @@ test.describe("Transcript editing", () => {
 
     await page.getByRole("button", { name: "Remove pauses" }).click();
     await page.getByLabel("Minimum pause length in seconds").fill("0.5");
-    await page.getByRole("button", { name: /Remove \d+ pauses?/ }).click();
+    await page.getByRole("button", { name: /Show the cuts on the timeline/ }).click();
+    await page.getByRole("button", { name: "Make the cuts" }).click();
     await expect.poll(async () => (await readState(page)).historyLength).toBe(before.historyLength + 2);
     const paused = await readState(page);
     expect(shape(clipsOf(paused, "Dialogue"))).toEqual(shape(clipsOf(paused, "Main")));

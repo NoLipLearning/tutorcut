@@ -1,6 +1,7 @@
 import { flushSync } from "react-dom";
 import { useEditorWorkspaceStore } from "../../stores/editor-workspace-store";
 import { translateNow } from "@openreel/i18n/translate";
+import { lazy, Suspense } from "react";
 import { useT } from "@openreel/i18n/react";
 import { getPrimarySelectedTrackId } from "./timeline/primary-track";
 import { keyboardShortcuts } from "../../services/keyboard-shortcuts";
@@ -103,6 +104,10 @@ import { AUTOMATION_LANES_HEIGHT } from "./timeline/track-automation-geometry";
 import { RemotePlayheads } from "./timeline/RemotePresence";
 import { placeSequenceOnTimeline } from "../../services/sequence-commands";
 import { addMarkerAtPlayhead, addRangeMarker, editMarker } from "../../services/marker-commands";
+import { useCutReviewStore } from "../../stores/cut-review-store";
+
+const CutReviewBar = lazy(() => import("./timeline/CutReview").then((m) => ({ default: m.CutReviewBar })));
+const CutZones = lazy(() => import("./timeline/CutReview").then((m) => ({ default: m.CutZones })));
 
 const TRACK_LAYER_FILTERS: readonly {
   id: TrackLayerFilter;
@@ -1038,6 +1043,7 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
     return trimQueue.current;
   }, []);
 
+  const reviewingCuts = useCutReviewStore((state) => state.review !== null || state.listening !== null);
   const visualOrderTracks = useMemo(() => tracks, [tracks]);
   // Keep each stored row height intact; its last two pixels form the authored
   // boundary between visual and audio sections in both synchronized columns.
@@ -1523,6 +1529,7 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
         onUndo={undo} onRedo={redo} onDelete={() => { void handleDelete(); }}
         onSplit={() => { if (splittableSelectedClipIds.length > 0) void handleSplit(); else keyboardShortcuts.runCommand("editing.addEditAllTracks"); }}
       /> : timelineToolbar}
+      {reviewingCuts && <Suspense fallback={null}><CutReviewBar /></Suspense>}
 
       <div
         ref={containerRef}
@@ -1840,6 +1847,8 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
                 totalHeight={totalTracksHeight}
                 originX={timelineInset}
               />
+
+              {reviewingCuts && <Suspense fallback={null}><CutZones tracks={visualOrderTracks} rowHeights={rowHeightsMap} pixelsPerSecond={pixelsPerSecond} scrollX={scrollX} viewportWidth={viewportWidth} originX={timelineInset} /></Suspense>}
 
               {project.timeline.markers.map((marker) => (
                 <MarkerIndicator

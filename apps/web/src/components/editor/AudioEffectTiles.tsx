@@ -33,6 +33,8 @@ const EFFECTS: Tile[] = [
   { id: "pitch-up", label: "Higher voice", icon: path("M6 20c5 0 5-6 10-6s5-6 10-6h6M32 3l6 5-6 5"), apply: (clip) => setPitch(clip.id, 4) },
   { id: "pitch-down", label: "Deeper voice", icon: path("M6 8c5 0 5 6 10 6s5 6 10 6h6M32 15l6 5-6 5"), apply: (clip) => setPitch(clip.id, -4) },
   { id: "silence", label: "Silence", icon: path("M5 14h2l2-7 3 14 2-7h2M20 14h10M34 14h2l2-7 3 14 2-7"), apply: (clip) => setSilence([clip], true) },
+  { id: "cut-silences", label: "Cut out silences", icon: path("M4 14h2l2-7 3 14 2-7h2M33 14h2l2-7 3 14 2-7h2M19 7l10 14M29 7L19 21"), apply: async (clip) => (await import("../../services/cut-review")).startSilenceReview(clip.id) },
+  { id: "cut-fillers", label: "Cut out filler words", icon: path("M6 5h36v14H26l-6 5v-5H6zM18 9l12 7M30 9l-12 7"), apply: async (clip) => (await import("../../services/cut-review")).startFillerReview(clip.id) },
   { id: "mono", label: "Mix to mono", icon: path("M5 7h10l9 7h18M5 21h10l9-7"), apply: (clip) => setMono(clip.id, true) },
 ];
 const VISUALIZERS: (Omit<Tile, "apply"> & { kind: "bars" | "wave" | "circle" })[] = [
@@ -62,7 +64,8 @@ async function applyToSelection(tile: Tile): Promise<void> {
     toast.info(translateNow("Pick a clip first"), translateNow("Click a clip with sound on the timeline, or drag this onto one."));
     return;
   }
-  for (const clip of clips) await trySound(() => tile.apply(clip));
+  // One review at a time.
+  for (const clip of tile.id.startsWith("cut-") ? clips.slice(0, 1) : clips) await trySound(() => tile.apply(clip));
 }
 
 function Grid({ tiles }: { tiles: readonly (Pick<Tile, "id" | "label" | "icon"> & { run: () => void })[] }) {

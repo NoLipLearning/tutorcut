@@ -184,10 +184,11 @@ export async function updateSpeakerProfile(
 export function cutTranscriptRanges(
   ranges: readonly TimeRange[],
   label = "Delete transcript text",
+  leaveTrackIds: readonly string[] = [],
 ): TranscriptOutcome {
   const playhead = useTimelineStore.getState().playheadPosition;
   const outcome = commit(
-    (project) => planTranscriptCut(project, ranges, uuidv4(), label),
+    (project) => planTranscriptCut(project, ranges, uuidv4(), label, leaveTrackIds),
     "Nothing in that range to cut.",
   );
   if (!outcome.success) return outcome;

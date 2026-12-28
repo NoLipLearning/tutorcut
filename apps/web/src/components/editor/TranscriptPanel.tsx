@@ -26,6 +26,7 @@ import {
   Button,
   Checkbox,
   Input,
+  Progress,
   ScrollArea,
   Select,
   SelectContent,
@@ -50,6 +51,7 @@ import { diarizeCaptions } from "../../services/diarization";
 import { captionMetadataNotes } from "../../services/export-metadata";
 import { CaptionTranslateSection } from "./CaptionTranslateSection";
 import { formatFrameTimecode } from "../../utils/frame-timecode";
+import { openReview, writeTranscript } from "../../services/cut-review";
 import { useT } from "@openreel/i18n/react";
 import { translateNow } from "@openreel/i18n/translate";
 
@@ -470,21 +472,31 @@ export function TranscriptPanel() {
     if (outcome.success) setSelection(null);
   };
 
-  const applyFillers = () => {
-    const ranges = chosenFillers.map((f) => ({ start: f.start, end: f.end }));
-    const outcome = cutTranscriptRanges(ranges, "Remove filler words");
-    report(`Removed ${chosenFillers.length} filler words`, outcome);
-    if (outcome.success) {
-      setTool(null);
-      setSkipped(new Set());
+  const [writing, setWriting] = useState<{ share: number; message: string } | null>(null);
+  const writeAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => writeAbort.current?.abort(), []);
+  const write = async () => {
+    const stop = new AbortController();
+    writeAbort.current = stop;
+    setWriting({ share: 0, message: "Reading the sound…" });
+    try {
+      const outcome = await writeTranscript({ signal: stop.signal, onProgress: (share, message) => setWriting((now) => now && { share, message: message ?? now.message }) });
+      if (!outcome.success && !stop.signal.aborted) toast.error(t("The transcript was not made"), outcome.message);
+    } catch (error) {
+      if (!stop.signal.aborted) toast.error(t("The transcript was not made"), error instanceof Error ? error.message : undefined);
+    } finally {
+      setWriting(null);
     }
   };
 
-  const applyPauses = () => {
-    const ranges = pauses.map((p) => p.cut);
-    const outcome = cutTranscriptRanges(ranges, "Remove pauses");
-    report(`Removed ${pauses.length} pauses`, outcome);
-    if (outcome.success) setTool(null);
+  // Both lay their cuts red on the timeline first; the review bar there cuts them.
+  const reviewFillers = () => {
+    openReview("fillers", chosenFillers.map((f) => ({ id: `filler-${f.wordStart}`, start: f.start, end: f.end, on: true, text: f.text })));
+    setTool(null);
+  };
+  const reviewPauses = () => {
+    openReview("pauses", pauses.map((p) => ({ id: `pause-${p.afterWord}`, start: p.cut.start, end: p.cut.end, on: true })));
+    setTool(null);
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -750,9 +762,9 @@ export function TranscriptPanel() {
               type="button"
               className="h-7 w-full text-[11px]"
               disabled={!chosenFillers.length}
-              onClick={applyFillers}
+              onClick={reviewFillers}
             >
-              {t("Remove")} {chosenFillers.length} {t("filler")}{chosenFillers.length === 1 ? "" : "s"} ({seconds(fillerTotal)})
+              {t("Show the cuts on the timeline ({count})", { count: String(chosenFillers.length) })}, {seconds(fillerTotal)}
             </Button>
           </section>
         )}
@@ -778,8 +790,8 @@ export function TranscriptPanel() {
                 ? t("{length} pause{value}, {value2} would be removed (0.20s of breathing room is kept).", { length: String(pauses.length), value: String(pauses.length === 1 ? "" : "s"), value2: String(seconds(pauseTotal)) })
                 : t("No pauses that long.")}
             </p>
-            <Button type="button" className="h-7 w-full text-[11px]" disabled={!pauses.length} onClick={applyPauses}>
-              {t("Remove")} {pauses.length} {t("pause")}{pauses.length === 1 ? "" : "s"}
+            <Button type="button" className="h-7 w-full text-[11px]" disabled={!pauses.length} onClick={reviewPauses}>
+              {t("Show the cuts on the timeline ({count})", { count: String(pauses.length) })}
             </Button>
           </section>
         )}
@@ -793,9 +805,19 @@ export function TranscriptPanel() {
           onDoubleClick={onWordDoubleClick}
         >
           {!words.length && (
-            <p className="py-6 text-center text-[11px] text-fg-3">
-              {t("No transcript yet. Import SRT, WebVTT, SCC, MCC, EBU-STL, TTML or a word-timed transcript JSON below.")}
-            </p>
+            <div className="flex flex-col items-center gap-3 py-6 text-center text-[11px] text-fg-3">
+              <p className="m-0">{t("Write down what is said, then cut the video by deleting words. This happens on your computer.")}</p>
+              {writing ? (
+                <>
+                  <Progress className="h-1 w-full" aria-label={t("Writing down what is said")} value={Math.round(writing.share * 100)} />
+                  <span aria-live="polite">{t(writing.message)}</span>
+                  <Button type="button" variant="ghost" className={toolbarButton} onClick={() => writeAbort.current?.abort()}>{t("Cancel")}</Button>
+                </>
+              ) : (
+                <Button type="button" className="h-8 text-[12px]" onClick={() => void write()}>{t("Write down what is said")}</Button>
+              )}
+              <p className="m-0">{t("Or import SRT, WebVTT, SCC, MCC, EBU-STL, TTML or a word-timed transcript JSON below.")}</p>
+            </div>
           )}
           {sentences.map((sentence, i) => {
             const previous = sentences[i - 1];

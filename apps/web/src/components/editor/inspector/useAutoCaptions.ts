@@ -7,8 +7,10 @@ import { useTimelineStore } from "../../../stores/timeline-store";
 import { useUIStore } from "../../../stores/ui-store";
 import { loadAudioBuffer } from "../../../utils/load-audio-buffer";
 import { audioBufferToWhisperSamples } from "../../../utils/whisper-audio";
-import { DEFAULT_WHISPER_MODEL, WHISPER_MODELS, isWhisperModelKey, type WhisperModelKey } from "../../../workers/whisper-models";
+import { WHISPER_MODELS, isWhisperModelKey, type WhisperModelKey } from "../../../workers/whisper-models";
 import { isDesktopRenderer } from "../../../workers/whisper-threads";
+import type { SpeechPhrase, SpeechWord } from "../../../workers/speech-phrases";
+import { getSpeechSettings, saveSpeechSettings } from "../../../services/speech-settings";
 import { translateNow } from "@openreel/i18n/translate";
 
 export const CAPTION_STYLE_PRESETS = [
@@ -51,10 +53,7 @@ export interface AutoCaptionOptions {
   onStyleChange?: (style: string) => void;
 }
 
-interface WorkerChunk {
-  text: string;
-  timestamp: [number | null, number | null];
-}
+type WorkerChunk = SpeechPhrase;
 
 type WorkerState = "idle" | "loading" | "ready";
 interface CaptionAudioSource { clip: Clip; media: MediaItem }
@@ -65,7 +64,21 @@ interface CaptionOwner {
   sourceTrackId?: string;
   sourceLabel?: string;
 }
-interface CaptionTranscriptSegment extends TranscriptionSegment { sourceClipId?: string }
+interface CaptionTranscriptSegment extends TranscriptionSegment {
+  sourceClipId?: string;
+  /** Each word's own time on the timeline, when the model gave it. */
+  words?: SpeechWord[];
+}
+
+/** Short caption lines that start with their first word and stay until the next line, or a moment after the last word. */
+export function linesFromWords(words: readonly SpeechWord[], maxWords: number): { text: string; startTime: number; endTime: number }[] {
+  const size = Math.max(1, Math.floor(maxWords)), lines: { text: string; startTime: number; endTime: number }[] = [];
+  for (let i = 0; i < words.length; i += size) {
+    const part = words.slice(i, i + size), next = words[i + size], end = part[part.length - 1].end;
+    lines.push({ text: part.map((word) => word.text).join(" "), startTime: part[0].start, endTime: Math.max(part[0].start + 0.1, next && next.start - end < 0.5 ? next.start : end) });
+  }
+  return lines;
+}
 
 export function useAutoCaptions({ clipId, clipIds, sourceTrackId, sourceLabel, maxWordsPerLine = 5, initialLanguage = "en", initialStyle = "default", initialHighlightWords, initialRemoveFillers = false, referenceStyles = false, onLanguageChange, onStyleChange }: AutoCaptionOptions) {
   const projectId = useProjectStore((state) => state.project.id);
@@ -92,9 +105,7 @@ export function useAutoCaptions({ clipId, clipIds, sourceTrackId, sourceLabel, m
   const [selectedStyle, setSelectedStyle] = useState(initialStyle);
   const referenceTextStyle = referenceStyles ? getReferenceCaptionStyle(selectedStyle, project.settings.height) : undefined;
   const highlightWords = highlightOverride ?? selectedStyle === "pop-words";
-  const [selectedModel, setSelectedModel] = useState<WhisperModelKey>(
-    DEFAULT_WHISPER_MODEL,
-  );
+  const [selectedModel, setSelectedModel] = useState<WhisperModelKey>(() => getSpeechSettings().model);
   const [modelBackends, setModelBackends] = useState<
     Partial<Record<WhisperModelKey, "webgpu" | "wasm">>
   >({});
@@ -304,6 +315,7 @@ export function useAutoCaptions({ clipId, clipIds, sourceTrackId, sourceLabel, m
       releaseWorker();
         setModelBackends({});
       setSelectedModel(value);
+      saveSpeechSettings({ model: value });
       setSegments([]);
       setError(null);
       setProgress(0);
@@ -432,6 +444,9 @@ export function useAutoCaptions({ clipId, clipIds, sourceTrackId, sourceLabel, m
               ),
               confidence: 1,
               sourceClipId: clip.id,
+              ...(chunk.words?.length ? { words: chunk.words.map((word) => ({ text: word.text,
+                start: Math.min(clipEndTime, clip.startTime + word.start / playbackSpeed),
+                end: Math.min(clipEndTime, clip.startTime + word.end / playbackSpeed) })) } : {}),
             };
           })
           .filter(
@@ -481,7 +496,7 @@ export function useAutoCaptions({ clipId, clipIds, sourceTrackId, sourceLabel, m
     const store = useProjectStore.getState();
     store.beginHistoryGroup("Add generated captions");
     timeline.lockPlayback("Adding captions");
-    const cues = segments.flatMap(segment => splitCaptionIntoSingleLineCues(segment.text, segment.startTime, segment.endTime, maxWordsPerLine)
+    const cues = segments.flatMap(segment => (segment.words ? linesFromWords(segment.words, maxWordsPerLine) : splitCaptionIntoSingleLineCues(segment.text, segment.startTime, segment.endTime, maxWordsPerLine))
       .map(cue => ({ ...cue, sourceClipId: segment.sourceClipId ?? owner.sources[0].clip.id })))
       .map(cue => ({ ...cue, text: removeFillers ? removeCaptionFillers(cue.text) : cue.text })).filter(cue => cue.text);
     let addedCount = 0;
@@ -521,7 +536,7 @@ export function useAutoCaptions({ clipId, clipIds, sourceTrackId, sourceLabel, m
   }, [modelBackends, progressMessage, selectedModel, workerState]);
 
   return { workerState, isTranscribing, isAdding, progress, progressMessage, selectedLanguage,
-    setSelectedLanguage: (value: string) => { if (!busyRef.current) { setSelectedLanguage(value); onLanguageChange?.(value); } },
+    setSelectedLanguage: (value: string) => { if (!busyRef.current) { setSelectedLanguage(value); saveSpeechSettings({ language: value }); onLanguageChange?.(value); } },
     selectedStyle, setSelectedStyle: (value: string) => { if (!busyRef.current) { setSelectedStyle(value); onStyleChange?.(value); } },
     selectedModel, handleModelChange, handlePrepareModel, handleTranscribe, handleAddToTimeline,
     modelStatus, segments, error, canTranscribe, referenceTextStyle, referenceStyles, highlightWords, setHighlightWords, removeFillers, setRemoveFillers, cancel,

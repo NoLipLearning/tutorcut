@@ -884,6 +884,7 @@ function removeRange(
   operationId: string,
   ripple: boolean,
   trackIds?: readonly string[],
+  leaveTrackIds: readonly string[] = [],
 ): Project {
   validRange(range);
   // Lift only cuts; Extract also ripples. Without explicit tracks Extract cuts
@@ -892,7 +893,7 @@ function removeRange(
   // sync-locked track is a follower: its range must be empty and it shifts.
   const tracks = ripple && !trackIds
     ? project.timeline.tracks
-        .filter((track) => !track.locked && isSyncLocked(track))
+        .filter((track) => !track.locked && isSyncLocked(track) && !leaveTrackIds.includes(track.id))
         .map((track) => track.id)
     : unlockedTrackIds(project, trackIds);
   const followers =
@@ -919,7 +920,8 @@ function removeRange(
         work,
         range.start,
         range.end,
-        allTracksRipple(project, tracks),
+        // Tracks left alone on purpose (music under the talking) don't hold the captions back.
+        allTracksRipple(project, [...tracks, ...leaveTrackIds]),
       );
   }
   return pruneTransitions(work, reference);
@@ -945,10 +947,12 @@ export function planExtract(
   range: { start: number; end: number },
   operationId: string,
   trackIds?: readonly string[],
+  /** Tracks that keep playing as they are, such as music under the cuts. */
+  leaveTrackIds?: readonly string[],
 ): TimelineToolPlan {
   return diffPlan(
     project,
-    removeRange(project, range, operationId, true, trackIds),
+    removeRange(project, range, operationId, true, trackIds, leaveTrackIds),
     "Extract",
   );
 }

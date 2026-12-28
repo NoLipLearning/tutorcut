@@ -249,6 +249,9 @@ export function ClipContextMenu({
     onClose?.();
   };
 
+  const cutSilences = () => { void import("../../../services/cut-review").then((review) => review.startSilenceReview(clip.id)); };
+  const cutFillers = () => { void import("../../../services/cut-review").then((review) => review.startFillerReview(clip.id)); };
+
   const handleSceneDetection = () => {
     if (!canAct(true)) return;
     onClose?.();
@@ -298,6 +301,8 @@ export function ClipContextMenu({
         {isVideoWithAudio && <ContextMenuItem disabled={editingDisabled} onSelect={() => void handleSeparateAudio()}>{t("Separate Audio and Video")}</ContextMenuItem>}
         {(isAudio || isVideoWithAudio) && item(t("Silence Audio"), "editing.silenceAudio", command("editing.silenceAudio"), editingDisabled)}
         {(isAudio || isVideoWithAudio) && item(t("Restore Audio"), "editing.restoreAudio", command("editing.restoreAudio"), editingDisabled)}
+        {(isAudio || isVideoWithAudio) && <ContextMenuItem data-testid="cut-silences" disabled={editingDisabled} onSelect={run(cutSilences)}>{t("Cut out silences…")}</ContextMenuItem>}
+        {(isAudio || isVideoWithAudio) && <ContextMenuItem data-testid="cut-fillers" disabled={editingDisabled} onSelect={run(cutFillers)}>{t("Cut out filler words…")}</ContextMenuItem>}
         {(isVideo || isAudio) && <ContextMenuItem disabled={editingDisabled} onSelect={run(command("editing.speedDuration"))}>{t("Clip Speed…")}</ContextMenuItem>}
         <ContextMenuSeparator />
         {item(t("Group"), "editing.group", command("editing.group"), editingDisabled || (selectedCount < 2 && nested))}
@@ -448,6 +453,8 @@ export function ClipContextMenu({
           </ContextMenuSubContent>
         </ContextMenuSub>
       )}
+      {(isAudio || isVideoWithAudio) && <ContextMenuItem data-testid="cut-silences" disabled={editingDisabled} onSelect={() => { cutSilences(); onClose?.(); }}><Scissors size={14} aria-hidden />{t("Cut out silences…")}</ContextMenuItem>}
+      {(isAudio || isVideoWithAudio) && <ContextMenuItem data-testid="cut-fillers" disabled={editingDisabled} onSelect={() => { cutFillers(); onClose?.(); }}><Scissors size={14} aria-hidden />{t("Cut out filler words…")}</ContextMenuItem>}
       {isVideoWithAudio && <ContextMenuItem disabled={editingDisabled} onSelect={() => void handleSeparateAudio()}><Music size={14} aria-hidden />{t("Separate Audio")}</ContextMenuItem>}
       {isVideo && mediaItem?.type === "video" && <ContextMenuSub>
         <ContextMenuSubTrigger data-testid="clip-time-interpolation-menu" disabled={editingDisabled}><Sparkles size={14} aria-hidden />{t("Time Interpolation")}</ContextMenuSubTrigger>
