@@ -7362,5 +7362,7 @@
   "Open Group": "打开编组",
   "Group {n}": "编组 {n}",
   "Ungrouped": "已取消编组",
-  "Effects and animations on the group itself were removed. Undo brings them back.": "应用在编组本身上的效果和动画已移除。撤销可恢复。"
+  "Effects and animations on the group itself were removed. Undo brings them back.": "应用在编组本身上的效果和动画已移除。撤销可恢复。",
+  "Some media was not saved with the project": "部分媒体未随项目保存",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "无法将 {names} 写入项目旁边的 Media 文件夹。请检查磁盘是否有足够空间。"
 }

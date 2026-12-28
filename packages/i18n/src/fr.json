@@ -7362,5 +7362,7 @@
   "Open Group": "Ouvrir le groupe",
   "Group {n}": "Groupe {n}",
   "Ungrouped": "Groupe dissocié",
-  "Effects and animations on the group itself were removed. Undo brings them back.": "Les effets et animations du groupe lui-même ont été supprimés. Annuler les rétablit."
+  "Effects and animations on the group itself were removed. Undo brings them back.": "Les effets et animations du groupe lui-même ont été supprimés. Annuler les rétablit.",
+  "Some media was not saved with the project": "Certains médias n'ont pas été enregistrés avec le projet",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Impossible d'écrire {names} dans le dossier Media à côté du projet. Vérifiez qu'il reste de la place sur le disque."
 }

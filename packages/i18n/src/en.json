@@ -7362,5 +7362,7 @@
   "Open Group": "Open Group",
   "Group {n}": "Group {n}",
   "Ungrouped": "Ungrouped",
-  "Effects and animations on the group itself were removed. Undo brings them back.": "Effects and animations on the group itself were removed. Undo brings them back."
+  "Effects and animations on the group itself were removed. Undo brings them back.": "Effects and animations on the group itself were removed. Undo brings them back.",
+  "Some media was not saved with the project": "Some media was not saved with the project",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Could not write {names} into the Media folder beside the project. Check that the drive has space."
 }

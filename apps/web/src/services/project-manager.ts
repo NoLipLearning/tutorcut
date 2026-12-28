@@ -2,6 +2,9 @@ import { assertCanWriteProject, trackProjectFile } from "./project-lock";
 import type { Project, ProjectSettings } from "@openreel/core";
 import { loadEngineModules } from "./lazy-engines";
 import { v4 as uuidv4 } from "uuid";
+import { keepMediaBeside } from "./kept-media";
+import { toast } from "../stores/notification-store";
+import { translateNow } from "@openreel/i18n/translate";
 
 interface FilePickerAcceptType {
   description: string;
@@ -399,6 +402,18 @@ class ProjectManager {
     return this.saveNativeProjectAs(filePath, project, resolveProject, this.fileSession);
   }
 
+  /** Media made in the app goes beside the project file first, so the file written names where it is. */
+  private async writeNative(path: string, snapshot: Project): Promise<void> {
+    const { project, failed } = await keepMediaBeside(path, snapshot);
+    await window.openreel!.fs.writeFile(path, JSON.stringify(project, null, 2));
+    if (failed.length) {
+      toast.warning(
+        translateNow("Some media was not saved with the project"),
+        translateNow("Could not write {names} into the Media folder beside the project. Check that the drive has space.", { names: failed.slice(0, 3).join(", ") }),
+      );
+    }
+  }
+
   private async saveNativeProjectAs(
     filePath: string,
     project: Project,
@@ -407,7 +422,7 @@ class ProjectManager {
   ): Promise<Project> {
     await assertCanWriteProject(filePath);
     const snapshot = resolveProject ? await resolveProject() : project;
-    await window.openreel!.fs.writeFile(filePath, JSON.stringify(snapshot, null, 2));
+    await this.writeNative(filePath, snapshot);
     const handle: NativeFileRef = { kind: "native", path: filePath };
     if (session === this.fileSession) this.currentFileHandle = handle;
     await this.addToRecent(snapshot, handle);
@@ -420,14 +435,14 @@ class ProjectManager {
     handle: ProjectFileRef,
     resolveProject?: () => Project | Promise<Project>,
   ): Promise<Project> {
-    const data = resolveProject ? undefined : JSON.stringify(project, null, 2);
     if (isNativeRef(handle)) {
       await assertCanWriteProject(handle.path);
       const snapshot = resolveProject ? await resolveProject() : project;
-      await window.openreel!.fs.writeFile(handle.path, data ?? JSON.stringify(snapshot, null, 2));
+      await this.writeNative(handle.path, snapshot);
       this.emit("projectSaved", { project: snapshot });
       return snapshot;
     }
+    const data = resolveProject ? undefined : JSON.stringify(project, null, 2);
 
     const writable = await handle.createWritable();
     let snapshot = project;
