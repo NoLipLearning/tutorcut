@@ -8068,5 +8068,7 @@
   "Ambient floor": "Mức sáng nền tối thiểu",
   "Shadow depth": "Độ đậm của bóng",
   "Glow energy": "Năng lượng phát sáng",
-  "Keep surface color": "Giữ màu bề mặt"
+  "Keep surface color": "Giữ màu bề mặt",
+  "Some media was not saved with the project": "Một số nội dung chưa được lưu cùng dự án",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "Không thể ghi {names} vào thư mục Media bên cạnh dự án. Hãy kiểm tra xem ổ đĩa còn chỗ trống không."
 }

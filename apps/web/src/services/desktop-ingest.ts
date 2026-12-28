@@ -617,7 +617,18 @@ function siblingMediaPath(item: MediaItem): string | null {
 }
 
 /** Offline media that remember where they came from: reconnect the ones whose file is back (or sits in the project's own Media folder). */
-export async function reconnectKnownPaths(): Promise<number> {
+export function reconnectKnownPaths(): Promise<number> {
+  // Opening a project asks twice (here and while its placeholders are restored); both wait for the same run.
+  const id = project().id;
+  if (reconnecting?.id !== id) {
+    const run = reconnectOffline().finally(() => { if (reconnecting?.run === run) reconnecting = null; });
+    reconnecting = { id, run };
+  }
+  return reconnecting!.run;
+}
+let reconnecting: { id: string; run: Promise<number> } | null = null;
+
+async function reconnectOffline(): Promise<number> {
   const api = bridge();
   if (!api) return 0;
   const offline = project().mediaLibrary.items.filter((item) => item.isPlaceholder && item.sourceFile?.path);

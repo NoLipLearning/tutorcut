@@ -8068,5 +8068,7 @@
   "Ambient floor": "最低环境光",
   "Shadow depth": "阴影深度",
   "Glow energy": "发光能量",
-  "Keep surface color": "保留表面颜色"
+  "Keep surface color": "保留表面颜色",
+  "Some media was not saved with the project": "部分媒体未随项目保存",
+  "Could not write {names} into the Media folder beside the project. Check that the drive has space.": "无法将 {names} 写入项目旁边的 Media 文件夹。请检查磁盘是否有足够空间。"
 }
