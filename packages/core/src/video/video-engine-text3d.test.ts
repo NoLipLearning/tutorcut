@@ -70,7 +70,7 @@ describe("VideoEngine 3D title export", () => {
       { id: "blur-start", property: "blur", time: 0, value: 20, easing: "linear" },
       { id: "blur-end", property: "blur", time: 4, value: 0, easing: "linear" },
     ] });
-    expect(s.renderTextClip).toHaveBeenCalledWith(expect.objectContaining({ transform: expect.objectContaining({ rotate3d: clip.transform.rotate3d }) }), 1920, 1080);
+    expect(s.renderTextClip).toHaveBeenCalledWith(expect.objectContaining({ transform: expect.objectContaining({ rotate3d: clip.transform.rotate3d }) }), 1920, 1080, 1);
     expect(drawEffects).toHaveBeenCalledWith(expect.anything(), s.canvas, [expect.objectContaining({ type: "blur", params: { radius: 15 } })], 1280, 720);
   });
 
@@ -81,7 +81,7 @@ describe("VideoEngine 3D title export", () => {
     expect(s.resize).toHaveBeenCalledWith(1280, 720, 1920, 1080);
     expect(s.renderTextClip).toHaveBeenCalledWith(expect.objectContaining({
       text: clip.text, text3d: clip.text3d, transform: clip.transform,
-    }), 1920, 1080);
+    }), 1920, 1080, 1);
     expect(s.renderText).not.toHaveBeenCalled();
     expect(s.drawImage).toHaveBeenCalledWith(s.canvas, 0, 0);
   });
@@ -153,6 +153,6 @@ describe("VideoEngine 3D title export", () => {
     ] });
     expect(s.renderTextClip).toHaveBeenCalledWith(expect.objectContaining({
       transform: expect.objectContaining({ opacity: 0.5 }),
-    }), 1920, 1080);
+    }), 1920, 1080, 1);
   });
 });
