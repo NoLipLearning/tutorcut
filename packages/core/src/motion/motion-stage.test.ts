@@ -1,12 +1,33 @@
 import { describe, expect, it } from "vitest";
 import type { MotionAsset } from "./types";
 import { stageFoldAngles, stageFoldPage, stageLetters, stagePulled, stageSwarmAt, stageVisitAt } from "./motion-stage-acts";
-import { buildStage, createStageComposition, rebuildStage, STAGE_PRESETS, stageBend, stageCameraAt, stageItemAt, stageLightAt, stageOf, stagePick, stageRandom, type StageIngredients, type StagePresetId } from "./motion-stage";
+import { buildStage, createStageComposition, rebuildStage, STAGE_DETAIL_LOOKS, STAGE_LOOKS, STAGE_PRESETS, stageBend, stageCameraAt, stageDetailAt, stageItemAt, stageLightAt, stageOf, stagePick, stageRandom, stageTypeAt, type StageIngredients, type StagePresetId } from "./motion-stage";
 
 const asset = (id: string, width = 600, height = 900): MotionAsset => ({ id, type: "image", name: id, mediaId: id, width, height });
 const given = (extra: Partial<StageIngredients> = {}): StageIngredients => ({ cast: [asset("a"), asset("b")], pictures: [asset("p", 1600, 900), asset("q", 1600, 900)], words: "late night show", seed: 7, duration: 4, width: 1920, height: 1080, ...extra });
 
 describe("ready-made 3D scenes", () => {
+  it("every look changes its scene, is remembered, and leaves nothing behind when it is taken off", () => {
+    for (const [preset, looks] of Object.entries(STAGE_LOOKS) as [StagePresetId, readonly { id: string }[]][]) {
+      const plain = buildStage(preset, given());
+      for (const { id } of looks) {
+        const stage = buildStage(preset, given({ look: id }));
+        expect({ ...stage, recipe: null }, id).not.toEqual({ ...plain, recipe: null });
+        expect(stage.recipe?.look).toBe(id);
+        expect(JSON.stringify(stage)).not.toMatch(/NaN|null/);
+      }
+    }
+    for (const { id } of STAGE_DETAIL_LOOKS) expect(stageDetailAt(buildStage("deep-collage", given({ detail: id })), 1)?.level).toBe(1);
+    expect(stageDetailAt(buildStage("deep-collage", given()), 1)).toBeNull();
+  });
+
+  it("solid letters build themselves, stand still in time, and go", () => {
+    const item = { id: "x", words: "NOW", position: [0, 0, 0], height: 1, bend: 120, depth: 0.4, type: { lines: 5, enter: 1, leave: 3 } } as const;
+    expect(stageTypeAt(item, 0.5).now).toBeLessThan(0);
+    expect(stageTypeAt(item, 2)).toMatchObject({ bend: 120, depth: 0.4, fall: 0, out: 0 });
+    expect(stageTypeAt(item, 3.46).fall).toBe(1);
+  });
+
   it.each(STAGE_PRESETS.map((one) => one.id))("%s is the same for the same seed, and is built from whatever there is", (preset) => {
     expect(buildStage(preset, given())).toEqual(buildStage(preset, given()));
     for (const some of [given({ cast: [], pictures: [], words: "" }), given({ cast: [asset("a")], pictures: [] }), given({ width: 1080, height: 1920 })]) {

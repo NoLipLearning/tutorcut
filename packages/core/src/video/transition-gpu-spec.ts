@@ -133,7 +133,7 @@ export function buildGpuTransitionSpec(
     }
     case "tornSmear": {
       const smear = tornSmearAt(params, p, w, h);
-      return pixel("tornSmear", [smear.front, smear.cell, smear.keep, smear.start, smear.soft, smear.rows.length / 2, smear.vertical ? 1 : 0, smear.side], 0, { aux: smear.rows });
+      return pixel("tornSmear", [smear.front, smear.cell, smear.keep, smear.start, smear.soft, smear.rows.length / 3, smear.vertical ? 1 : 0, smear.side], smear.split, { aux: smear.rows });
     }
     case "lightBurst": {
       const { amount, incoming } = lightBurstAt(params, p);

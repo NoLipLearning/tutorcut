@@ -105,7 +105,7 @@ describe("compound timeline composition", () => {
       ],
     };
     await engine.renderFrame(project, 1, 640, 360);
-    expect(nested).toHaveBeenCalledWith(project, "nested", 1, 640, 360);
+    expect(nested).toHaveBeenCalledWith(project, "nested", 1, 640, 360, 1);
     expect(draw).toHaveBeenCalledOnce();
   });
 });

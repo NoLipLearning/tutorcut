@@ -391,7 +391,7 @@ export async function runGpuTransitionParity(page: Page): Promise<{ rows: GpuPar
     const refEngine = new t.engine.TransitionEngine({ width: W, height: H, useGPU: false });
     const types: string[] = gpuEngine.getAvailableTransitionTypes().filter((type: string) => type !== "morphCut");
     const variants: Record<string, Record<string, unknown>[]> = {
-      tornSmear: [{}, { direction: "right", tear: 1, length: 1 }, { direction: "down", patch: 0.2 }, { direction: "up", patch: 0.9 }],
+      tornSmear: [{}, { direction: "right", tear: 1, length: 1 }, { direction: "down", patch: 0.2 }, { direction: "up", patch: 0.9 }, { size: 0.3, length: 0, patch: 0.2, tear: 0.25, pieces: 0.4, paper: 0.9, seed: 4 }, { direction: "up", size: 0.85, length: 1, tear: 0.95, pieces: 0.7, colors: 0.6 }],
       wipe: [{}, { direction: "right" }, { direction: "up" }, { direction: "down" }, { direction: "diagonal" }, { direction: "left", softness: 0.5 }, { direction: "down", softness: 0.4 }],
       slide: [{}, { direction: "right" }, { direction: "up", pushOut: true }, { direction: "down" }],
       push: [{}, { direction: "right" }, { direction: "up" }, { direction: "down" }],

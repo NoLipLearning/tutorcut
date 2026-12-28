@@ -52,6 +52,7 @@ Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `b
 - `words`, `color` (`"#ff2a14"`), `every` (a new picture every so many frames), `seed` (another arrangement).
 - `light`, `blur`, `shake`: 1 is as designed, 0 is none.
 - `add` puts more things next to the scene's own: `[{ "gem": { "spin": 0.2, "clear": 0.5, "glints": 0.8 }, "color": "#17b56c", "position": [0, 1.2, 1], "rotation": [10, 0, 8], "height": 0.9 }]`. A thing has `words`, `assets`, a `gem`, or none of them (a board or wall, with `surface` `plaster`, `brick` or `planks` and `relief` 0 to 1).
+- `look` is another way the scene can look: `attic`, `cinema`, `heaven`, `dream`, `haunted` for `projector-stage`; `emerald`, `crystal`, `diamond`, `prison` for `glass-gem`; `inscription`, `sermon`, `scripture` for `bent-words`. `detail` (`museum`, `cathedral`, `interrogation`) is strong light that keeps drawings readable, in any scene. `"opening": true` starts the scene with the light coming on.
 - `bent-words` also takes `letters` (their color) and `lines` (how many lines the words make, 0 is automatic).
 - `pieces` (how many panels, layers, shards, rooms or photos; 1 is as designed) works in all of the last six but `magnetic-alphabet`; `moment` (0 to 1, when it happens) in all but `impossible-room`. `gravity-collapse` also takes `pointX` and `pointY`, the point everything falls into, from 0 (left, top) to 1.
 - `magnetic-alphabet` turns one phrase into another when `words` has a slash: `"LISTEN / SILENT"`.

@@ -3,6 +3,7 @@
  * order. Every uniform comes from hyperEffectUniforms. Alpha is left alone, except by the cut-out.
  */
 import { HYPER_EFFECT_SPECS, HYPER_EFFECT_TYPES, hyperEffectUniforms, type HyperEffectType } from "./hyper-effects";
+import { HYPER_LIGHT, HYPER_LIGHT_TYPES, type HyperLightType } from "./hyper-light-effects";
 import { PRELUDE } from "./pro-effect-prelude";
 
 export const HYPER_HELPERS = `
@@ -303,10 +304,14 @@ const BODY: Record<HyperEffectType, string> = {
   "hyper-projector": `
   float halfH = h * u_size / 2.0;
   vec2 m = p + 0.5 - u_resolution / 2.0;
-  float d = length(m / vec2(halfH * 1.28, halfH)), zoom = max(halfH * 2.56 / w, halfH * 2.0 / h);
-  vec3 c = px(u_resolution / 2.0 + m / zoom - 0.5);
+  float d = length(m / vec2(halfH * 1.28, halfH)), zoom = mix(1.0, max(halfH * 2.56 / w, halfH * 2.0 / h), u_oval);
+  // A dark bar that the shutter leaves behind, soft at both ends.
+  float shade = 1.0 - u_rolling * 0.85 * (1.0 - smoothT(0.04, 0.26, abs(mod(mod((p.y + 0.5) / h - u_roll, 1.0) + 0.5, 1.0) - 0.5)));
+  vec2 at0 = u_resolution / 2.0 + m / zoom - 0.5 + vec2(u_jx, u_jy);
+  vec3 c = px(at0);
+  if (u_double > 0.0) c = mix(c, px(at0 + vec2(u_dx * w, u_dy * h)), u_double);
   float l = lum(c), wall = 0.012 * noise(p / (h * 0.01), u_seed);
-  float lit = 1.0 - smoothT(0.25, 1.12, d), spot = 0.0;
+  float lit = mix(1.0, 1.0 - smoothT(0.25, 1.12, d), u_oval), spot = 0.0;
   for (int i = 0; i < 10; i++) {
     float k = u_seed + float(i), r = h * (0.0015 + 0.006 * hashF(k, u_frame, 43));
     vec2 at = vec2(hashF(k, u_frame, 41) * w, hashF(k, u_frame, 42) * h);
@@ -316,7 +321,7 @@ const BODY: Record<HyperEffectType, string> = {
   // Dark pictures stay dark: the contrast is always there, and more of it the warmer it is. The bright start is rolled off.
   raw = max(vec3(0.0), mix(raw, (raw - 0.4) * 1.45 + 0.4, mix(0.5, 1.0, min(1.0, u_warmth)))) * tint * u_gain;
   vec3 pic = 1.0 - exp(-raw * 1.7);
-  vec3 v = (pic * (1.0 - spot * 0.85) + 0.03 * min(1.5, u_gain) * tint) * lit + wall * tint;
+  vec3 v = (pic * (1.0 - spot * 0.85) * shade + 0.03 * u_oval * min(1.5, u_gain) * tint) * lit + wall * u_oval * tint;
   return mix(own, clamp(v, 0.0, 1.0), u_amount);`,
   "hyper-quick": `
   return own;`,
@@ -359,6 +364,9 @@ const BODY: Record<HyperEffectType, string> = {
     c = clamp(c + mix(vec3(1.0, 0.03, 0.14), vec3(0.52, 0.08, 1.0), kind) * ring, 0.0, 1.0);
   }
   return mix(own, c, u_amount);`,
+  "hyper-detail-light": HYPER_LIGHT["hyper-detail-light"].body,
+  "hyper-plaster": HYPER_LIGHT["hyper-plaster"].body,
+  "hyper-gem": HYPER_LIGHT["hyper-gem"].body,
   "hyper-cutout": `
   return own;`,
   "spot-hide": `${SPOT}
@@ -392,6 +400,7 @@ export const HYPER_UNIFORMS = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) =
 export const HYPER_GLSL = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) => [type, `${PRELUDE}
 ${HYPER_HELPERS}
 ${HYPER_UNIFORMS[type].map((name) => `uniform float u_${name};`).join("\n")}
+${(HYPER_LIGHT_TYPES as readonly string[]).includes(type) ? HYPER_LIGHT[type as HyperLightType].functions ?? "" : ""}
 vec3 shade(vec2 p, vec3 own, float w, float h) {${BODY[type]}
 }
 void main() {

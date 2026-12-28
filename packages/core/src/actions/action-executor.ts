@@ -1797,6 +1797,8 @@ export class ActionExecutor {
           clipId: string;
           effectId: string;
           params: Record<string, unknown>;
+          /** Undo: these are all the settings, so one that the edit added goes away again. */
+          replace?: boolean;
         };
         timeline.tracks = timeline.tracks.map((track: MutableTrack) => ({
           ...track,
@@ -1806,7 +1808,7 @@ export class ActionExecutor {
                   ...clip,
                   effects: clip.effects.map((e: Effect) =>
                     e.id === params.effectId
-                      ? { ...e, params: { ...e.params, ...params.params } }
+                      ? { ...e, params: params.replace ? { ...params.params } : { ...e.params, ...params.params } }
                       : e,
                   ),
                 }

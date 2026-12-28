@@ -41,6 +41,6 @@ describe("effect pixel scale", () => {
 
   it("also converts the pixel settings an effect leaves at their usual value", () => {
     const [outline] = scaleEffectPixels([{ type: "hyper-outline", params: { width: 10 } }], 0.5);
-    expect(outline.params).toEqual({ width: 5, glow: 27.5 });
+    expect(outline.params).toMatchObject({ width: 5, glow: 27.5, lineLength: 32.5, travel: 190 });
   });
 });

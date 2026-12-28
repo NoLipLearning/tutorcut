@@ -28,6 +28,10 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
 - Tracking (`docs/tracking.md`): text, pictures, a blur, a spotlight and the camera follow a person or thing, and a
   picture covers a screen. Preview and exported file are compared with the known path. Also tried on real videos of
   faces, a car, a computer screen and a fast-moving ball.
+- Media made inside the app (cut-outs, layers, drawings) is saved in a `Media` folder beside the project (desktop app, on Linux):
+  the project folder was moved and opened in a fresh profile, and everything was there.
+- Detail Light, Living Plaster, Broken Shutter, Electric Contour, Prism Gem, solid bent letters and the projector's light:
+  ten cases on a real interview look the same in the preview and in the exported file.
 - Transitions work on 3D scenes and groups, and a zoomed or moved clip keeps its place during one (preview and export
   compared).
 

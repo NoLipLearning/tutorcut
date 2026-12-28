@@ -18,7 +18,7 @@ import {
   proEffectGpuUniforms,
   type ProEffectType,
 } from "./pro-effects";
-import { applyScopedEffects, effectScope, type MaskSource } from "./effect-scope";
+import { applyScopedEffects, needsPerson, type MaskSource } from "./effect-scope";
 import { buildLabSheet, needsLabSheet } from "./lab-pictures";
 import type { LabSheet } from "./lab-effects";
 import { isTemporalEffectType } from "./temporal-effects";
@@ -708,7 +708,7 @@ export class VideoEffectsEngine {
       return { image: drawn, processingTime: performance.now() - startTime, gpuAccelerated: false };
     }
 
-    if (enabledEffects.some((effect) => effectScope(effect))) {
+    if (enabledEffects.some(needsPerson)) {
       const scoped = await applyScopedEffects(image, enabledEffects, (input, group) => this.applyEffectsCPU(input, group));
       return { image: scoped, processingTime: performance.now() - startTime, gpuAccelerated: false };
     }

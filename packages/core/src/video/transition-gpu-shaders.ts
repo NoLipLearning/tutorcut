@@ -233,7 +233,7 @@ fn shade(pos: vec2f) -> vec4f {
 }`,
 
   // a.x where the shots meet px, a.y patch length px, a.z share of a patch that is really its own picture, a.w start of the first patch px,
-  // b.x softness across px, b.y rows, b.z 1 = up or down, b.w 1 = the new shot comes from the end; aux: per row [tear px, step px]
+  // b.x softness across px, b.y rows, b.z 1 = up or down, b.w 1 = the new shot comes from the end; flag: how far red and blue come apart px; aux: per row [tear px, step px, torn paper px]
   tornSmear: /* wgsl */ `
 fn shade(pos: vec2f) -> vec4f {
   let v = u.b.z > 0.5;
@@ -242,16 +242,28 @@ fn shade(pos: vec2f) -> vec4f {
   let span = select(u.size.x, u.size.y, v);
   let wide = select(u.size.y, u.size.x, v);
   let row = i32(clamp(ceil(across / wide * u.b.y - 0.001) - 1.0, 0.0, u.b.y - 1.0));
-  let tear = aux[row * 2];
+  let tear = aux[row * 3];
   let first = u.a.w + tear;
   let start = first + floor((along - first) / u.a.y) * u.a.y;
-  let source = clamp(start + (along - start) * u.a.z + aux[row * 2 + 1], 0.5, span - 0.5);
-  let fresh = (along - u.a.x - tear) * u.b.w >= 0.0;
+  let source = clamp(start + (along - start) * u.a.z + aux[row * 3 + 1], 0.5, span - 0.5);
+  let past = (along - u.a.x - tear) * u.b.w;
+  let fresh = past >= 0.0;
+  if (past < 0.0 && past > -aux[row * 3 + 2]) { return vec4f(0.95686, 0.93725, 0.89412, 1.0); }
+  let apart = f32(u.flag);
   var acc = vec4f(0.0);
   for (var i = 0; i < 8; i = i + 1) {
     let y = clamp(across + u.b.x * ((f32(i) + 0.5) / 8.0 - 0.5), 0.5, wide - 0.5);
     let at = select(vec2f(source, y), vec2f(y, source), v);
-    acc = acc + select(sa(at), sb(at), fresh);
+    var c = select(sa(at), sb(at), fresh);
+    if (apart > 0.0) {
+      let red = clamp(source + apart, 0.5, span - 0.5);
+      let blue = clamp(source - apart, 0.5, span - 0.5);
+      let ar = select(vec2f(red, y), vec2f(y, red), v);
+      let ab = select(vec2f(blue, y), vec2f(y, blue), v);
+      c.r = select(sa(ar), sb(ar), fresh).r;
+      c.b = select(sa(ab), sb(ab), fresh).b;
+    }
+    acc = acc + c;
   }
   return acc / 8.0;
 }`,

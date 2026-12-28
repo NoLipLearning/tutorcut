@@ -72,4 +72,18 @@ describe("executeAction keeps the effects bridge in step with the project", () =
     await useProjectStore.getState().executeAction(action("clip/move", { clipId: "clip-1", startTime: 1 }));
     expect(bridge.deserialize).not.toHaveBeenCalled();
   });
+
+  it("gives a duplicated and a pasted clip their effects", async () => {
+    const store = useProjectStore.getState();
+    const { project } = store;
+    store.loadProject({ ...project, mediaLibrary: { items: [{ id: "source", name: "a.mp4", type: "video", metadata: { duration: 5 } } as never] } });
+    await useProjectStore.getState().executeAction(action("effect/add", { clipId: "clip-1", effectType: "saturation", params: { value: 0 }, effectId: "fx-1" }));
+    const shown = (): string[] => bridge.deserialize.mock.calls.filter(([, look]) => look.effects.length === 1).map(([id]) => id);
+    expect((await useProjectStore.getState().duplicateClip("clip-1")).success).toBe(true);
+    useProjectStore.getState().copyClips(["clip-1"]);
+    expect((await useProjectStore.getState().pasteClips("main", 20)).every((one) => one.success)).toBe(true);
+    const clips = useProjectStore.getState().project.timeline.tracks.flatMap((track) => track.clips);
+    expect(clips).toHaveLength(3);
+    for (const clip of clips) expect(shown()).toContain(clip.id);
+  });
 });

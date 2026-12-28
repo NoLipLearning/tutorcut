@@ -4,7 +4,9 @@
  */
 import type { Effect } from "../types/timeline";
 import { getPersonSegmentationEngine } from "../ai/person-segmentation-engine";
+import { drawElectric, isElectric } from "./electric-contour";
 import { labHandlesPerson } from "./lab-types";
+import { cleanMask } from "./person-mask";
 import { isTemporalEffectType } from "./temporal-effects";
 
 export type EffectScope = "subject" | "background";
@@ -21,16 +23,41 @@ export function effectScope(effect: { readonly type: string; readonly params: Re
   return (scope === "subject" || scope === "background") && canScopeEffect(effect.type) ? scope : null;
 }
 
+/** Effects that need to know where the person is, to stay on or off them or to run along their edge. */
+export const needsPerson = (effect: { readonly type: string; readonly params: Record<string, unknown> }): boolean => effectScope(effect) !== null || isElectric(effect);
+
+/** A picture that is itself a cut-out, or null when it fills its frame. */
+function cutOutOf(image: ImageBitmap): OffscreenCanvas | null {
+  const { ctx } = canvasOf(64, 64);
+  ctx.drawImage(image, 0, 0, 64, 64);
+  const data = ctx.getImageData(0, 0, 64, 64).data;
+  let clear = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 100) clear++;
+  if (clear < 40) return null;
+  const full = canvasOf(image.width, image.height);
+  full.ctx.drawImage(image, 0, 0);
+  return full.canvas;
+}
+
 export type MaskSource = (image: ImageBitmap) => Promise<ImageData | null>;
 
+const LOOK = 640;
 let clock = 0;
 /** Every frame is looked at on its own: an export that starts in the middle must cut out the same shape as a full one. */
 export const findPerson: MaskSource = async (image) => {
   const engine = getPersonSegmentationEngine();
   if (!engine.isInitialized()) await engine.initialize();
   clock += 60_000;
-  const result = await engine.getPersonMask(image, { streamId: "effect-scope", timestampMs: clock });
-  return result?.mask ?? null;
+  // Always looked at in the same size, or a bigger export could find somebody the preview did not.
+  const scale = LOOK / Math.max(image.width, image.height), { canvas, ctx } = canvasOf(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)));
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const small = canvas.transferToImageBitmap(), result = await engine.getPersonMask(small, { streamId: "effect-scope", timestampMs: clock });
+  small.close();
+  if (!result?.mask) return null;
+  const mask = new ImageData(new Uint8ClampedArray(result.mask.data), result.mask.width, result.mask.height);
+  cleanMask(mask);
+  return mask;
 };
 
 const canvasOf = (width: number, height: number) => {
@@ -46,7 +73,8 @@ export async function applyScopedEffects(
   person: MaskSource = findPerson,
 ): Promise<ImageBitmap> {
   const { width, height } = image;
-  const mask = await person(image);
+  const own = effects.some(isElectric) ? cutOutOf(image) : null;
+  const mask = own && !effects.some(effectScope) ? null : await person(image);
   let shape: OffscreenCanvas | null = null;
   if (mask) {
     const small = canvasOf(mask.width, mask.height);
@@ -62,9 +90,15 @@ export async function applyScopedEffects(
     current = next;
   };
   for (let i = 0; i < effects.length; ) {
+    if (isElectric(effects[i])) {
+      const { canvas, ctx } = canvasOf(width, height);
+      drawElectric(ctx, current, own ?? shape, width, height, effects[i++].params);
+      adopt(canvas.transferToImageBitmap());
+      continue;
+    }
     const scope = effectScope(effects[i]);
     let end = i + 1;
-    while (end < effects.length && effectScope(effects[end]) === scope) end++;
+    while (end < effects.length && !isElectric(effects[end]) && effectScope(effects[end]) === scope) end++;
     const group = effects.slice(i, end);
     i = end;
     if (!scope) {
