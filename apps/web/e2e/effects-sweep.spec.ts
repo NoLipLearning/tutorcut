@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { W7_LABELS, effectSweepFixture, makeAddedEffectNonNeutral } from "./sweep-lib";
+import { FRAMES, W7_LABELS, effectSweepFixture, makeAddedEffectNonNeutral } from "./sweep-lib";
 import {
   clickClip,
   clipsOf,
@@ -17,12 +17,9 @@ import {
 // Stabilize opens the inspector's analysis flow instead of adding a pixel effect.
 const NON_PIXEL = new Set(["Stabilize"]);
 const CARD_SUFFIX = ". Drag onto a clip to apply, or double-click to apply to selected clip.";
-// Frames to try: testsrc2 (detailed, saturated), then smptebars (has grey/low-saturation bars).
-const FRAMES = [0.5, 5];
-
 // Swept in CHUNKS independent tests (card i is in chunk i % CHUNKS): one test is the unit CI shards by, and
 // a single 7-minute sweep on a CPU-only runner could not be spread over machines. Every chunk opens a fresh editor.
-const CHUNKS = 3;
+const CHUNKS = 6;
 test.describe.configure({ mode: "parallel" });
 
 for (let chunk = 0; chunk < CHUNKS; chunk++) {
