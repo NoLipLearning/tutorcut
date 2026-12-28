@@ -212,6 +212,27 @@ export const DEFAULT_FILLER_PHRASES: readonly string[] = [
   "you know",
 ];
 
+/** Sounds that are never a word of their own, per language. The other fillers can also be meant ("I like it"). */
+const HESITATION_WORDS: Record<string, readonly string[]> = {
+  en: ["um", "umm", "uh", "uhh", "uhm", "er", "erm", "hmm", "hm", "mm"],
+  fr: ["euh", "euhh", "hum", "heu", "hmm"],
+  de: ["äh", "ähm", "öh", "öhm", "hm", "hmm"],
+  es: ["eh", "em", "ehm", "mmm"],
+  it: ["ehm", "eh", "uhm", "mmm"],
+  pt: ["hum", "hmm", "ahn", "hã"],
+  tr: ["ııı", "eee", "ıı", "hmm"],
+  pl: ["yyy", "eee", "yy", "hmm"],
+  ru: ["эм", "ээ", "эээ", "ммм", "хм"],
+};
+const LOOSE_WORDS: Record<string, readonly string[]> = {
+  en: ["like", "you know"], fr: ["ben", "voilà"], de: ["also", "halt"], es: ["este", "pues"], it: ["cioè"], pt: ["tipo", "né"], tr: ["şey", "yani"], pl: ["no"], ru: ["ну", "короче"],
+};
+
+/** Filler words of a language. `sure`: nothing but hesitation, so cutting it never changes what is said. */
+export function fillerWords(language = "en"): { sure: readonly string[]; loose: readonly string[] } {
+  return { sure: HESITATION_WORDS[language] ?? HESITATION_WORDS.en, loose: LOOSE_WORDS[language] ?? [] };
+}
+
 export interface FillerMatch extends TranscriptMatch, TimeRange {
   /** The phrase that matched, as spoken. */
   text: string;

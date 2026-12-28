@@ -31,10 +31,8 @@ import {
   Mic,
   SlidersHorizontal,
 } from "lucide-react";
-import {
-  DEFAULT_SILENCE_SETTINGS,
-  getSilenceCutBridge,
-} from "../../../bridges/silence-cut-bridge";
+import { countPauses } from "../../../services/cut-review";
+import { useCutReviewStore } from "../../../stores/cut-review-store";
 import { WorkspaceTabs, workspaceTabPanel } from "../WorkspacePrimitives";
 import { RecipesTab } from "./RecipesTab";
 import {
@@ -104,10 +102,7 @@ export function useSilencePreview(clipId: string | undefined): number | null {
     const run = () => {
       void Promise.resolve()
         .then(() =>
-          getSilenceCutBridge().countSilences(clipId, {
-            ...DEFAULT_SILENCE_SETTINGS,
-            minSilenceDuration: 0.6,
-          }),
+          countPauses(clipId),
         )
         .then((n) => {
           if (alive && typeof n === "number") setCount(n);
@@ -183,7 +178,10 @@ export function WorkspaceRecipesPanel() {
         );
     } else {
       setActive(id);
-      if (id === "silence") setSilenceActivity(null);
+      if (id === "silence") {
+        setSilenceActivity(null);
+        useCutReviewStore.setState({ ended: null });
+      }
     }
   };
   const browseClipLibrary = () => {
@@ -266,7 +264,6 @@ export function WorkspaceRecipesPanel() {
                       <AutoCutSilenceSection
                         key={clipId}
                         clipId={clipId}
-                        initialSettings={{ minSilenceDuration: 0.6 }}
                       />
                     ) : active === "dialogue" ? (
                       <div className="space-y-4">
@@ -462,7 +459,6 @@ export function WorkspaceRecipesPanel() {
                               <AutoCutSilenceSection
                                 key={clipId}
                                 clipId={clipId}
-                                initialSettings={{ minSilenceDuration: 0.6 }}
                                 onActivity={setSilenceActivity}
                               />
                             </>

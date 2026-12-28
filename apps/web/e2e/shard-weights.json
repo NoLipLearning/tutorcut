@@ -70,6 +70,8 @@
  "gpu|color-secondary.spec.ts matte view colour / gray / bypass render and never touch the project": 22,
  "gpu|color-secondary.spec.ts scopes read the secondary result: program saturation stats drop": 19,
  "gpu|color-secondary.spec.ts shader and CPU reference agree on synthetic gradients (WebGL2 path vs software path)": 2,
+ "gpu|cut-review.spec.ts silences are shown first, can be kept or moved, and are gone from the file after one step": 40,
+ "gpu|cut-review.spec.ts filler words are cut out whole, words that can be meant are kept, and the text cuts the video": 40,
  "gpu|edit-commands.spec.ts Premiere-parity: three-point edit commands Add Edit to All Tracks (Cmd+Shift+K) splits every unlocked track at the playhead": 20,
  "gpu|edit-commands.spec.ts Premiere-parity: three-point edit commands Extract (') removes the range and closes the gap; undo restores clips and In/Out": 18,
  "gpu|edit-commands.spec.ts Premiere-parity: three-point edit commands Insert (,) places the selected media on the targeted Main track and ripples; one undo": 16,

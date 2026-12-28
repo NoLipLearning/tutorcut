@@ -366,6 +366,7 @@ export {
   assignSpeaker,
   parseTranscriptJson,
   DEFAULT_FILLER_PHRASES,
+  fillerWords,
 } from "./captions/transcript";
 export type {
   Transcript,
@@ -378,6 +379,7 @@ export type {
 } from "./captions/transcript";
 export {
   planTranscriptCut,
+  tracksUnderCuts,
   cutDuration,
   registerTranscriptionProvider,
   getTranscriptionProviders,

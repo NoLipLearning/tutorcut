@@ -28,6 +28,7 @@ import { CaptionStyleCards } from "./inspector/CaptionStyleCards";
 import { CaptionWorkspace } from "./CaptionWorkspace";
 import { CaptionQcPanel } from "./CaptionQcPanel";
 import { createCaptionSourceSummarySelector } from "../../services/caption-source";
+import { getSpeechSettings } from "../../services/speech-settings";
 import { usePhoneEditor } from "../../hooks/usePhoneEditor";
 import { TextPresetPreview, type PreviewLine } from "./TextPresetPreview";
 import {
@@ -111,7 +112,7 @@ export function WorkspaceTextPanel({
   const mobileCaptionsOpen = useEditorWorkspaceStore(s => s.mobileCaptionsOpen);
   const [captionMounted, setCaptionMounted] = useState(tab === "captions" || mobileCaptionsOpen);
   useEffect(() => { if (tab === "captions" || mobileCaptionsOpen) setCaptionMounted(true); }, [tab, mobileCaptionsOpen]);
-  const [language, setLanguage] = useState("en");
+  const [language, setLanguage] = useState(() => getSpeechSettings().language);
   const [captionStyle, setCaptionStyle] = useState("pop-words");
   const [addingLowerThird, setAddingLowerThird] = useState(false);
   const projectId = useProjectStore((s) => s.project.id);

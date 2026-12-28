@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Clip, Project, Track } from "../types";
 import type { Subtitle } from "../types/timeline";
 import { applyTimelineToolEdits, invertTimelineToolEdits } from "../editing/timeline-tool-edit";
-import { planTranscriptCut } from "./transcript-edit";
+import { planTranscriptCut, tracksUnderCuts } from "./transcript-edit";
 import { buildTranscript, findFillerWords, findPauses, wordRange } from "./transcript";
 
 const transform = {
@@ -122,6 +122,41 @@ describe("planTranscriptCut", () => {
       /not sync-locked/,
     );
     expect(() => planTranscriptCut(project({ locked: true }), [{ start: 1, end: 2 }], "op")).toThrow(/locked/);
+  });
+
+  const cuts = [{ start: 1, end: 1.5 }, { start: 4.2, end: 4.8 }];
+  const withMusic = (extra: Partial<Clip> = {}, tracks: Track[] = []) => {
+    const p = project();
+    return { ...p, timeline: { ...p.timeline, tracks: [...p.timeline.tracks, track("m1", "audio", [{ ...clip("m", "m1", 0, 8), mediaId: "song", ...extra }]), ...tracks] } } as Project;
+  };
+
+  it("lets music play on under the cuts, with captions still following the talking", () => {
+    const p = withMusic();
+    expect(tracksUnderCuts(p, cuts)).toEqual(["m1"]);
+    const after = applyTimelineToolEdits(p, planTranscriptCut(p, cuts, "op", "Remove pauses", ["m1"]).edits);
+    expect(shape(after, "m1")).toEqual([[0, 8]]);
+    expect(shape(after, "v1")).toEqual([[0, 1], [1, 2.7], [3.7, 3.2]]);
+    expect(shape(after, "a1")).toEqual(shape(after, "v1"));
+    expect(after.timeline.subtitles.find((s) => s.id === "c3")!.startTime).toBeCloseTo(3.9, 6);
+  });
+
+  it("cuts what belongs to the talking: linked sound, short sounds, and anything marked as dialogue", () => {
+    expect(tracksUnderCuts(project(), cuts)).toEqual([]);
+    expect(tracksUnderCuts(withMusic({ audioType: "dialogue" }), cuts)).toEqual([]);
+    expect(tracksUnderCuts(withMusic({ startTime: 0.9, duration: 1, outPoint: 1 }), cuts)).toEqual([]);
+    expect(tracksUnderCuts(withMusic({ startTime: 0.9, duration: 1, outPoint: 1, audioType: "music" }), cuts)).toEqual(["m1"]);
+    expect(tracksUnderCuts(withMusic(), cuts, "m1")).toEqual([]);
+  });
+
+  it("makes 400 cuts in an hour of video in a few seconds", () => {
+    const p = project();
+    const long = { ...p, timeline: { ...p.timeline, duration: 3600, subtitles: [], tracks: [track("v1", "video", [clip("v", "v1", 0, 3600)]), track("a1", "audio", [clip("a", "a1", 0, 3600, { separatedFromClipId: "v" })])] } } as unknown as Project;
+    const many = Array.from({ length: 400 }, (_, i) => ({ start: i * 9 + 1, end: i * 9 + 2 }));
+    const started = performance.now();
+    const after = applyTimelineToolEdits(long, planTranscriptCut(long, many, "op").edits);
+    expect(performance.now() - started).toBeLessThan(8000);
+    expect(after.timeline.tracks.map((t) => t.clips.length)).toEqual([401, 401]);
+    expect(after.timeline.tracks[0].clips.reduce((sum, c) => sum + c.duration, 0)).toBeCloseTo(3200, 3);
   });
 
   it("rejects an empty cut", () => {

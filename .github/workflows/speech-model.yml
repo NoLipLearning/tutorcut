@@ -1,0 +1,42 @@
+name: Speech model
+
+# The real speech model (about 100 MB) on a recording where the place of every word is known. The other tests use a
+# stand-in for it, so this one runs when something about speech changes.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/web/src/workers/**'
+      - 'apps/web/src/services/source-transcripts/**'
+      - 'apps/web/src/services/cut-review.ts'
+      - 'apps/web/e2e/speech-model/**'
+      - 'packages/core/src/audio/speech-*'
+      - '.github/workflows/speech-model.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  speech:
+    name: Real speech model
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OPENREEL_E2E_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: pnpm --filter @openreel/web exec playwright install --with-deps chrome
+      - run: pnpm build:wasm
+      - run: pnpm --filter @openreel/web exec playwright test --config playwright.speech.config.ts
