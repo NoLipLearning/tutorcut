@@ -83,11 +83,11 @@ async function phase<T>(name: string, ms: number, work: () => Promise<T>, onExpi
   }
 }
 
-// The ~70 cards are swept in CHUNKS independent tests (card i belongs to chunk i % CHUNKS) instead of one
+// The 100 or so cards are swept in CHUNKS independent tests (card i belongs to chunk i % CHUNKS) instead of one
 // 25-minute test: on a CPU-only runner a single sweep needs 12+ minutes per browser, and one test is the
 // unit CI shards by, so it could never be spread over machines. "parallel" mode makes each chunk its own
 // shardable test; every chunk still opens a fresh editor, so no state leaks between them.
-const CHUNKS = 8;
+const CHUNKS = 16;
 test.describe.configure({ mode: "parallel" });
 
 for (let chunk = 0; chunk < CHUNKS; chunk++) {
