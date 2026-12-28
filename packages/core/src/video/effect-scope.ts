@@ -6,6 +6,7 @@ import type { Effect } from "../types/timeline";
 import { getPersonSegmentationEngine } from "../ai/person-segmentation-engine";
 import { drawElectric, isElectric } from "./electric-contour";
 import { labHandlesPerson } from "./lab-types";
+import { cleanMask } from "./person-mask";
 import { isTemporalEffectType } from "./temporal-effects";
 
 export type EffectScope = "subject" | "background";
@@ -53,7 +54,10 @@ export const findPerson: MaskSource = async (image) => {
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
   const small = canvas.transferToImageBitmap(), result = await engine.getPersonMask(small, { streamId: "effect-scope", timestampMs: clock });
   small.close();
-  return result?.mask ?? null;
+  if (!result?.mask) return null;
+  const mask = new ImageData(new Uint8ClampedArray(result.mask.data), result.mask.width, result.mask.height);
+  cleanMask(mask);
+  return mask;
 };
 
 const canvasOf = (width: number, height: number) => {
