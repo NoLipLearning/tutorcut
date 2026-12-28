@@ -71,6 +71,8 @@ export default defineConfig({
   },
   worker: { format: "es" },
   optimizeDeps: {
+    // Only a worker imports it. Found late, the development server would reload the page and cut off the listening.
+    include: ["@huggingface/transformers"],
     exclude: ["@ffmpeg/ffmpeg", "@ffmpeg/util", "@ffmpeg/core", "@ffmpeg/core-mt"],
   },
   build: {
