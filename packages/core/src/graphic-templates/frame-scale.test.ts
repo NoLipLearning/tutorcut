@@ -51,9 +51,9 @@ describe("scaleGraphicsToFrame", () => {
     expect(shape?.transform.scale.x).toBeCloseTo(4, 4);
     const px = (frame: number, scale: number) => scale * frame * 0.15;
     expect(px(360, shape?.transform.scale.x ?? 0)).toBeCloseTo(px(1080, 4) / 3, 3);
-    // local lengths shrink with the shape base
-    expect(shape?.style.stroke.width).toBeCloseTo(8 / 3, 4);
-    expect(shape?.style.cornerRadius).toBeCloseTo(20 / 3, 4);
+    // Its lines and corners are measured in 1080-line pixels, so drawing them already follows the frame.
+    expect(shape?.style.stroke.width).toBe(8);
+    expect(shape?.style.cornerRadius).toBe(20);
   });
 
   it("keeps pixel size proportional to width when the aspect changes (16:9 to 9:16)", () => {

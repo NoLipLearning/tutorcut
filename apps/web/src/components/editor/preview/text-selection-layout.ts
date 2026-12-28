@@ -8,7 +8,7 @@ export function textSelectionLayout(
   style: Pick<
     TextStyle,
     "textAlign" | "verticalAlign" | "backgroundColor" | "strokeWidth"
-  > & Partial<Pick<TextStyle, "letterSpacing">>,
+  > & Partial<Pick<TextStyle, "letterSpacing" | "backgroundBox">>,
   transform: Pick<Transform, "scale" | "rotation">,
 ) {
   const height = Math.max(1, lineCount) * lineHeight;
@@ -33,7 +33,13 @@ export function textSelectionLayout(
   let right = textLeft + measuredWidth + stroke + overhang;
   let top = firstBaseline - lineHeight / 2 - stroke;
   let bottom = top + height + stroke * 2;
-  if (style.backgroundColor && style.backgroundColor !== "transparent") {
+  if (style.backgroundBox) {
+    const { paddingX, paddingY } = style.backgroundBox, boxTop = firstBaseline - lineHeight / 2;
+    left = Math.min(left, textLeft - paddingX);
+    right = Math.max(right, textLeft + measuredWidth + paddingX);
+    top = Math.min(top, boxTop - paddingY);
+    bottom = Math.max(bottom, boxTop + height + paddingY);
+  } else if (style.backgroundColor && style.backgroundColor !== "transparent") {
     // TitleEngine draws both the block background and individual line boxes.
     left = Math.min(left, -measuredWidth / 2 - 10);
     right = Math.max(right, measuredWidth / 2 + 10);

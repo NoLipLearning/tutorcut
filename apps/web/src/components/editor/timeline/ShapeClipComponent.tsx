@@ -11,6 +11,7 @@ import { calculateSnap } from "./utils";
 import { useProjectStore } from "../../../stores/project-store";
 import { useTimelineStore } from "../../../stores/timeline-store";
 import { useUIStore } from "../../../stores/ui-store";
+import { shapeName } from "../../../services/callouts";
 import { useT } from "@openreel/i18n/react";
 
 type GraphicClipUnion = ShapeClip | SVGClip | StickerClip;
@@ -247,11 +248,8 @@ const ShapeClipComponentImpl: React.FC<ShapeClipComponentProps> = ({
   const isShape = shapeClip.type === "shape";
   const isSticker = shapeClip.type === "sticker" || shapeClip.type === "emoji";
   const shapeLabel =
-    isShape && "visualizer" in shapeClip && shapeClip.visualizer
-      ? t("Sound visualizer")
-      : isShape && "shapeType" in shapeClip
-      ? shapeClip.shapeType.charAt(0).toUpperCase() +
-        shapeClip.shapeType.slice(1)
+    isShape && "shapeType" in shapeClip
+      ? t(shapeName(shapeClip))
       : isSticker
         ? shapeClip.type === "emoji"
           ? "Emoji"

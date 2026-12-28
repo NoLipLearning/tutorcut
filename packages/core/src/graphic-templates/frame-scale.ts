@@ -14,7 +14,7 @@
  */
 import type { Keyframe } from "../types/timeline";
 import type { Project, ProjectSettings } from "../types/project";
-import type { ShapeClip, ShapeStyle, SVGClip } from "../graphics/types";
+import type { ShapeClip, SVGClip } from "../graphics/types";
 import type { TextClip, TextStyle } from "../text/types";
 import { commitGraphicInstance } from "./instances";
 import { GRAPHIC_LAYER_MEMBER_KEY } from "./types";
@@ -37,35 +37,11 @@ function scaleTextStyle(style: TextStyle, k: number): TextStyle {
   if (style.shadowOffsetX !== undefined) next.shadowOffsetX = round(style.shadowOffsetX * k);
   if (style.shadowOffsetY !== undefined) next.shadowOffsetY = round(style.shadowOffsetY * k);
   if (style.letterSpacing) next.letterSpacing = round(style.letterSpacing * k);
+  if (style.backgroundBox) {
+    const { paddingX, paddingY, radius, tail } = style.backgroundBox;
+    next.backgroundBox = { ...style.backgroundBox, paddingX: round(paddingX * k), paddingY: round(paddingY * k), radius: round(radius * k), ...(tail ? { tail: { x: round(tail.x * k), y: round(tail.y * k) } } : {}) };
+  }
   return next;
-}
-
-/** Shape local lengths live inside the clip's transform scale; see `scale` below. */
-function scaleShapeStyle(style: ShapeStyle, m: number): ShapeStyle {
-  const shadow = (item: NonNullable<ShapeStyle["shadow"]>) => ({
-    ...item,
-    blur: round(item.blur * m),
-    offsetX: round(item.offsetX * m),
-    offsetY: round(item.offsetY * m),
-    ...(item.spread !== undefined ? { spread: round(item.spread * m) } : {}),
-  });
-  return {
-    ...style,
-    stroke: { ...style.stroke, width: round(style.stroke.width * m) },
-    ...(style.shadow ? { shadow: shadow(style.shadow) } : {}),
-    ...(style.shadows ? { shadows: style.shadows.map(shadow) } : {}),
-    ...(style.cornerRadius !== undefined ? { cornerRadius: round(style.cornerRadius * m) } : {}),
-    ...(style.cornerRadii
-      ? {
-        cornerRadii: {
-          topLeft: round(style.cornerRadii.topLeft * m),
-          topRight: round(style.cornerRadii.topRight * m),
-          bottomRight: round(style.cornerRadii.bottomRight * m),
-          bottomLeft: round(style.cornerRadii.bottomLeft * m),
-        },
-      }
-      : {}),
-  };
 }
 
 const scaleKeyframes = (keyframes: readonly Keyframe[], factor: number): Keyframe[] =>
@@ -89,7 +65,6 @@ export function scaleGraphicsToFrame(project: Project, from: FrameSize, to: Fram
   const k = to.width / from.width;
   const fromMin = Math.min(from.width, from.height);
   const toMin = Math.min(to.width, to.height);
-  const m = toMin / fromMin;
   const activeTracks = new Set(project.timeline.tracks.map((track) => track.id));
 
   // Instances own their member clips: regenerate them against the new frame.
@@ -102,11 +77,11 @@ export function scaleGraphicsToFrame(project: Project, from: FrameSize, to: Fram
       : clip;
   const shape = (clip: ShapeClip): ShapeClip => {
     if (!activeTracks.has(clip.trackId) || isMember(clip, owned)) return clip;
-    // Rendered size = scale * (0.15 * min(frame)): keep the pixel size proportional to the width.
+    // Rendered size = scale * (0.15 * min(frame)): keep the pixel size proportional to the width. Lines, corners and
+    // shadows of a shape are pixels of a 1080-line frame, so they follow by themselves.
     const f = (k * fromMin) / toMin;
     return {
       ...clip,
-      style: scaleShapeStyle(clip.style, m),
       transform: { ...clip.transform, scale: { x: round(clip.transform.scale.x * f), y: round(clip.transform.scale.y * f) } },
       keyframes: scaleKeyframes(clip.keyframes, f),
     };

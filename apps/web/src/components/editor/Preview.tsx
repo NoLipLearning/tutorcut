@@ -175,6 +175,8 @@ import { blendPlaybackTransitions, type PlaybackLayer } from "./preview/playback
 import { snapCanvasPosition } from "./preview/canvas-snapping";
 import { textSelectionLayout } from "./preview/text-selection-layout";
 import { previewFrameSize as fitPreviewFrame, previewViewportSize } from "./preview/preview-frame-layout";
+import { EndHandles } from "./preview/EndHandles";
+import { graphicBetween, graphicEnds, resizedGraphic } from "./preview/graphic-handles";
 import { PreviewTransformControls } from "./preview/PreviewTransformControls";
 import { TextInPlaceEditor } from "./preview/TextInPlaceEditor";
 import { MaskPenButton } from "./preview/MaskPenButton";
@@ -7441,6 +7443,9 @@ export const Preview: React.FC = () => {
       centerX,
       centerY,
       displayScale,
+      base: { width: baseWidth, height: baseHeight },
+      left: canvasOffsetX,
+      top: canvasOffsetY,
       isShapeClip: true,
     };
   }, [selectedShapeClip, programWidth, settings.height, canvasSize]);
@@ -7995,40 +8000,11 @@ export const Preview: React.FC = () => {
           newTransform = { position: { x: snapped.x, y: snapped.y } };
         } else if (interactionMode === "resize" && activeHandle) {
           setCanvasSnapGuides({ x: null, y: null });
-          const startTransform = interactionStartRef.current.transform;
-          let newScaleX = startTransform.scaleX;
-          let newScaleY = startTransform.scaleY;
-
-          const scaleDeltaX = deltaX / displayScale / 100;
-          const scaleDeltaY = deltaY / displayScale / 100;
-
-          switch (activeHandle) {
-            case "e":
-            case "se":
-            case "ne":
-              newScaleX = Math.max(0.1, startTransform.scaleX + scaleDeltaX);
-              if (lockAspectRatio) newScaleY = newScaleX;
-              break;
-            case "w":
-            case "sw":
-            case "nw":
-              newScaleX = Math.max(0.1, startTransform.scaleX - scaleDeltaX);
-              if (lockAspectRatio) newScaleY = newScaleX;
-              break;
-            case "s":
-              newScaleY = Math.max(0.1, startTransform.scaleY + scaleDeltaY);
-              if (lockAspectRatio) newScaleX = newScaleY;
-              break;
-            case "n":
-              newScaleY = Math.max(0.1, startTransform.scaleY - scaleDeltaY);
-              if (lockAspectRatio) newScaleX = newScaleY;
-              break;
-          }
-
-          newTransform = {
-            position: { x: startTransform.x, y: startTransform.y },
-            scale: { x: newScaleX, y: newScaleY },
-          };
+          const start = interactionStartRef.current.transform, { rotation, anchor } = activeShapeClip.transform;
+          newTransform = resizedGraphic(
+            { position: { x: start.x, y: start.y }, scale: { x: start.scaleX, y: start.scaleY }, rotation, anchor, base: shapeClipBounds.base },
+            activeHandle, { x: deltaX / displayScale, y: deltaY / displayScale }, { width: programWidth, height: settings.height }, lockAspectRatio && !arrowBox,
+          );
         }
 
         pendingOverlayTransformRef.current = { kind: "shape", clipId: activeShapeClip.id, transform: newTransform };
@@ -8415,6 +8391,41 @@ export const Preview: React.FC = () => {
     !isPlaying &&
     selectedShapeClip &&
     shapeClipBounds;
+
+  const bubble = showTextClipHandles && !editingTextClip ? selectedTextClip.style.backgroundBox : undefined;
+  // The middle of the text box, which a speech bubble's tip is measured from, in pixels of the overlay.
+  const bubblePlace = (() => {
+    if (!bubble?.tail || !selectedTextClip || !textClipBounds) return null;
+    const { x, y, width, height, originX, originY, displayScale } = textClipBounds, { rotation, scale } = selectedTextClip.transform, angle = (rotation * Math.PI) / 180;
+    const cos = Math.cos(angle), sin = Math.sin(angle), dx = width / 2 - originX, dy = height / 2 - originY;
+    return { cx: x + originX + dx * cos - dy * sin, cy: y + originY + dx * sin + dy * cos, cos, sin, sx: scale.x * displayScale, sy: scale.y * displayScale };
+  })();
+  const bubbleTip = bubblePlace && bubble?.tail ? (() => {
+    const { cx, cy, cos, sin, sx, sy } = bubblePlace, dx = bubble.tail.x * sx, dy = bubble.tail.y * sy;
+    return { id: "tip", label: t("Drag the tip"), x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+  })() : null;
+  const dragBubbleTip = (_id: string, x: number, y: number) => {
+    if (!bubblePlace || !bubble || !selectedTextClip || !bubblePlace.sx || !bubblePlace.sy) return;
+    const { cx, cy, cos, sin, sx, sy } = bubblePlace, dx = x - cx, dy = y - cy;
+    useProjectStore.getState().updateTextStyle(selectedTextClip.id, { backgroundBox: { ...bubble, tail: { x: (dx * cos + dy * sin) / sx, y: (dy * cos - dx * sin) / sy } } });
+  };
+  const arrowBox = showShapeClipHandles && selectedShapeClip.type === "shape" && ["arrow", "line"].includes((selectedShapeClip as ShapeClip).shapeType) && shapeHasBox(selectedShapeClip as ShapeClip)
+    ? { ...selectedShapeClip.transform, base: shapeClipBounds.base } : null;
+  const programFrame = { width: programWidth, height: settings.height };
+  const arrowEnds = arrowBox && shapeClipBounds ? (() => {
+    const { from, to } = graphicEnds(arrowBox, programFrame), { left, top, displayScale } = shapeClipBounds;
+    return [{ id: "from", label: t("Drag the start"), at: from }, { id: "to", label: t("Drag the tip"), at: to }].map(({ id, label, at }) => ({ id, label, x: left + at.x * displayScale, y: top + at.y * displayScale }));
+  })() : null;
+  const dragArrowEnd = (id: string, x: number, y: number, { shiftKey }: { readonly shiftKey: boolean }) => {
+    if (!arrowBox || !shapeClipBounds || !selectedShapeClip) return;
+    const ends = graphicEnds(arrowBox, programFrame), still = id === "from" ? ends.to : ends.from;
+    let point = { x: (x - shapeClipBounds.left) / shapeClipBounds.displayScale, y: (y - shapeClipBounds.top) / shapeClipBounds.displayScale };
+    if (shiftKey) {
+      const step = Math.PI / 4, angle = Math.round(Math.atan2(point.y - still.y, point.x - still.x) / step) * step, length = Math.hypot(point.x - still.x, point.y - still.y);
+      point = { x: still.x + Math.cos(angle) * length, y: still.y + Math.sin(angle) * length };
+    }
+    updateShapeTransform(selectedShapeClip.id, id === "from" ? graphicBetween(arrowBox, point, still, programFrame) : graphicBetween(arrowBox, still, point, programFrame));
+  };
 
   const showSubtitleOverlay =
     !isPlaying && selectedSubtitleObj && subtitleBounds;
@@ -8866,14 +8877,16 @@ export const Preview: React.FC = () => {
           )}
 
           {/* Shape Clip Resize/Transform Overlay */}
+          {bubbleTip && <EndHandles handles={[bubbleTip]} onStart={beginCanvasGesture} onDrag={dragBubbleTip} onEnd={finishCanvasGesture} />}
+          {arrowEnds && <EndHandles handles={arrowEnds} onStart={beginCanvasGesture} onDrag={dragArrowEnd} onEnd={finishCanvasGesture} />}
           {showShapeClipHandles && shapeClipBounds && (
             <div data-shape-transform-handles className="absolute pointer-events-none"
-              style={{ left: shapeClipBounds.x, top: shapeClipBounds.y, width: shapeClipBounds.width, height: shapeClipBounds.height }}>
+              style={{ left: shapeClipBounds.x, top: shapeClipBounds.y, width: shapeClipBounds.width, height: shapeClipBounds.height, transform: `rotate(${selectedShapeClip.transform.rotation}deg)` }}>
               <PreviewTransformControls kind="graphic" aspectLocked={lockAspectRatio}
                 onToggleAspect={() => setLockAspectRatio(value => !value)}
                 onMove={handleShapeClipMouseDown} onResize={handleShapeHandleMouseDown}
                 onFocusCanvas={() => containerRef.current?.focus({ preventScroll: true })}
-                showBorder={selectedShapeClip.type !== "svg"} />
+                showBorder={selectedShapeClip.type !== "svg" && !arrowBox} thicknessOnly={!!arrowBox} />
             </div>
           )}
 

@@ -2443,6 +2443,22 @@ button.workspace-track-badge:hover {
   padding: 0 9px;
   font: 400 12px Inter, sans-serif;
 }
+.end-handle {
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  min-width: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: #fff;
+  cursor: crosshair;
+  touch-action: none;
+}
+.end-handle:hover {
+  background: var(--accent);
+}
 .point-at-tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
