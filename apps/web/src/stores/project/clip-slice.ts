@@ -8,6 +8,7 @@ import { useTimelineStore } from "../timeline-store";
 import { planCloseGapBeforeClip, planRippleDelete, prepareClipSplit } from "@openreel/core";
 import type { ProjectState } from "../project-store";
 import { calculateTimelineDuration } from "./index";
+import { useScreenStore } from "../screen-store";
 import { extractAudioTracks } from "../../services/separate-audio";
 import { saveMediaBlob, deleteMediaBlob } from "../../services/media-storage";
 
@@ -352,7 +353,7 @@ export function createClipSlice(set: Set, get: Get): ClipSlice {
       try {
         const state = get();
         return state.commitTimelineToolEdit(
-          planRippleDelete(state.getFullProject(), clipIds, uuidv4()),
+          planRippleDelete(state.getFullProject(), clipIds, uuidv4(), useScreenStore.getState().mode === "simple"),
         );
       } catch (error) {
         return { success: false, error: { code: "INVALID_PARAMS", message: error instanceof Error ? error.message : "The clips could not be deleted." } };

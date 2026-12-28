@@ -181,6 +181,11 @@ export type {
 export { prepareClipSplit } from "./editing/clip-fragments";
 export { planTrackSelect, type TrackSelectItem, type TrackSelectKind, type TrackSelectOptions } from "./editing/track-select";
 export { zoomAtPoint, zoomToRange, type ViewState, type ZoomLimits } from "./editing/timeline-view";
+export { clipHold, clipPlayDuration, planExtendFrame, planHoldFrameAt, resizeHold, withHold } from "./editing/clip-hold";
+export { planReplaceMedia } from "./editing/replace-media";
+export { planStitch } from "./editing/stitch";
+export { captureProperties, planPasteProperties, type CopiedProperties } from "./editing/clip-properties";
+export { planMagneticLayout, MagneticTrackBlockedError } from "./editing/magnetic-track";
 export { planRippleDelete, planCloseGap, planCloseGapBeforeClip, planRemoveGaps, planSilenceCut } from "./editing/ripple-delete";
 export { planClipDropResolution, clipDropOptionsFromModifiers, snapshotClipOrigins, type ClipDropMode, type ClipDropOptions, type ClipOrigin } from "./editing/clip-drop";
 export { planClipSpeedEdit, prepareMultiRateStretch, type MultiRateStretch, resolveClipRate, type ClipSpeedEdit, type ClipSpeedOptions } from "./editing/clip-speed-edit";

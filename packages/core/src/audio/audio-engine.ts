@@ -1,3 +1,4 @@
+import { clipPlayDuration } from "../editing/clip-hold";
 import type { Timeline, Track, Clip, Effect } from "../types/timeline";
 import { hasAnySoloedTrack, isTrackAudible } from "./track-audibility";
 import type { AudioEffectParams } from "../types/effects";
@@ -525,7 +526,7 @@ export class AudioEngine {
     endTime: number,
   ): Clip[] {
     return track.clips.filter((clip) => {
-      const clipEnd = clip.startTime + clip.duration;
+      const clipEnd = clip.startTime + clipPlayDuration(clip);
       return clip.startTime < endTime && clipEnd > startTime;
     });
   }
@@ -541,7 +542,7 @@ export class AudioEngine {
     channelMap?: ClipChannelMap,
   ): AudioClipRenderInfo {
     const clipStart = Math.max(clip.startTime, rangeStart);
-    const clipEnd = Math.min(clip.startTime + clip.duration, rangeEnd);
+    const clipEnd = Math.min(clip.startTime + clipPlayDuration(clip), rangeEnd);
     const offsetInClip = clipStart - clip.startTime;
     const speed = Number.isFinite(clip.speed) && clip.speed !== 0 ? Math.abs(clip.speed!) : 1;
     const reversed = clip.reversed === true || (clip.speed ?? 1) < 0;
@@ -561,7 +562,7 @@ export class AudioEngine {
       clipOffset: offsetInClip,
       timelineStartTime: clipStart,
       duration: clipEnd - clipStart,
-      clipDuration: clip.duration,
+      clipDuration: clipPlayDuration(clip),
       volume: clip.volume,
       volumeAutomation: resolveClipVolumeAutomation(clip, timeline),
       pan,

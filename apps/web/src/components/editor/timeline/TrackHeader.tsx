@@ -7,7 +7,7 @@ import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
   DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from "@openreel/ui";
-import { Eye, EyeOff, Lock, LockOpen, Volume2, VolumeX } from "lucide-react";
+import { Eye, EyeOff, Lock, LockOpen, Magnet, Volume2, VolumeX } from "lucide-react";
 import { useSimpleScreen } from "../../../stores/screen-store";
 import type { Track } from "@openreel/core";
 import { useT } from "@openreel/i18n/react";
@@ -27,6 +27,7 @@ import { useSourceMonitorStore } from "../../../stores/source-monitor-store";
 import { useCompactEditor } from "../../../hooks/useCompactEditor";
 import { getTrackInfo } from "./utils";
 import { getTrackBadge } from "./track-badge";
+import { toggleTrackMagnetic } from "../../../services/clip-commands";
 import { translateNow } from "@openreel/i18n/translate";
 
 interface TrackHeaderProps {
@@ -430,6 +431,20 @@ export const TrackHeader: React.FC<TrackHeaderProps> = React.memo(function Track
                 </Button>}
               </>
             )}
+            {(simple || track.magnetic) && <Button variant="ghost" size="sm"
+              type="button"
+              data-magnetic={track.magnetic ? "on" : "off"}
+              aria-label={t("Magnet {name}", { name: track.name })}
+              aria-pressed={Boolean(track.magnetic)}
+              title={track.magnetic ? t("Magnetic: everything on this track stays end to end. Click to turn off.") : t("Make this track magnetic: no gaps between its items")}
+              className={`h-auto w-auto p-0 text-xs font-normal leading-[1.4] transition-colors ${track.magnetic ? "text-accent" : "text-fg-muted hover:text-fg-2"} [&_svg]:size-[13px]`}
+              onClick={(e) => {
+                e.stopPropagation();
+                void toggleTrackMagnetic(track.id);
+              }}
+            >
+              <Magnet aria-hidden />
+            </Button>}
             {!simple && <Button variant="ghost" size="sm"
               type="button"
               data-sync-lock={syncLocked ? "on" : "off"}

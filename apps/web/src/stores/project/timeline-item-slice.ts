@@ -4,6 +4,8 @@ import { v4 as uuidv4 } from "uuid";
 import type { StoreApi } from "zustand";
 import type { Action, ActionResult } from "@openreel/core";
 import {
+  getTrackItems,
+  planMagneticLayout,
   resolveTimelineItem,
   resolveTimelinePlacement,
   withUniversalTracksCapability,
@@ -76,6 +78,22 @@ export function createTimelineItemSlice(
       const mediaLength = mediaDisplayDuration(mediaItem);
       const duration = mediaLength > 0 ? mediaLength : 5;
       const newTrackId = uuidv4();
+      const magnetic = project.timeline.tracks.find((track) => track.id === targetTrackId && track.magnetic);
+      if (magnetic && !magnetic.locked) {
+        // Make room on a magnetic track: added at its end, then put where it was dropped, as one undo step.
+        const clipId = uuidv4();
+        const end = Math.max(0, ...getTrackItems(get().getFullProject(), magnetic.id).map((item) => item.startTime + item.duration));
+        get().beginHistoryGroup("Place media");
+        try {
+          const added = await executePlacement([{ type: "clip/add", id: uuidv4(), timestamp: Date.now(), params: { clipId, trackId: magnetic.id, mediaId, startTime: end, duration } }], "Place media");
+          if (!added.success) return added;
+          return get().commitTimelineToolEdit(planMagneticLayout(get().getFullProject(), magnetic.id, { movedIds: [clipId], at: startTime, label: "Place media" }));
+        } catch (error) {
+          return failure("INVALID_PARAMS", error instanceof Error ? error.message : "Could not place the media");
+        } finally {
+          get().endHistoryGroup();
+        }
+      }
       const placement = targetTrackId
         ? resolveTimelinePlacement(project, {
             targetTrackId,

@@ -21,6 +21,7 @@ type TrackSlice = Pick<
   | "muteTrack"
   | "soloTrack"
   | "setTrackSyncLock"
+  | "setTrackMagnetic"
   | "setTrackSoloSafe"
   | "setAudioRack"
   | "applyAudioRouting"
@@ -188,6 +189,14 @@ export function createTrackSlice(set: Set, get: Get): TrackSlice {
       if (result.success) {
         set({ project: { ...project } });
       }
+      return result;
+    },
+
+    setTrackMagnetic: async (trackId, magnetic) => {
+      const { project, actionExecutor } = get();
+      const action: Action = { type: "track/setMagnetic", id: uuidv4(), timestamp: Date.now(), params: { trackId, magnetic } };
+      const result = await actionExecutor.execute(action, project);
+      if (result.success) set({ project: { ...project } });
       return result;
     },
 

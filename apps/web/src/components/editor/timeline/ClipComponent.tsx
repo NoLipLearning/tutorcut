@@ -11,7 +11,8 @@ import React, { useRef, useState, useEffect, useCallback } from "react";
 import { flushSync } from "react-dom";
 import { ContextMenu, ContextMenuTrigger } from "@openreel/ui";
 import { Box, Group, Image, Layers } from "@/icons/lucide-compat";
-import { getCompoundClipId, type Clip, type Track, type TransitionType } from "@openreel/core";
+import { Snowflake } from "lucide-react";
+import { clipHold, getCompoundClipId, type Clip, type Track, type TransitionType } from "@openreel/core";
 import { computeLaneInfos, type ClipLaneInfo } from "./clip-lane-info";
 import { useProjectStore } from "../../../stores/project-store";
 import { ClipMarkerFlags } from "./ClipMarkerFlags";
@@ -39,6 +40,9 @@ import { getVisibleRepeatRange } from "./visible-repeat-range";
 import { AudioClipFade } from "./AudioClipFade";
 import { ClipGainLine } from "./ClipGainLine";
 import { GAIN_LINE_MIN_TRACK_HEIGHT } from "./clip-gain-geometry";
+import { settleMagneticDrop } from "../../../services/magnetic-tracks";
+import { useScreenStore } from "../../../stores/screen-store";
+import { askReplaceOrAdd } from "./ReplaceDropMenu";
 import { openNestClip } from "../../../services/sequence-commands";
 import { SplitEditBadge } from "./SplitEditBadge";
 import { beginClipDragActivity, endClipDragActivity } from "./clip-drag-activity";
@@ -326,7 +330,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
       if(time>clip.startTime && time<clip.startTime+clip.duration) void editTimelineSelection([clip.id], "split", time);
       return;
     }
-    onSelect(clip.id, e.shiftKey || e.metaKey);
+    onSelect(clip.id, e.shiftKey || e.metaKey || e.ctrlKey);
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -551,6 +555,14 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
         (isTransitionByText ? (text.slice(11) as TransitionType) : null);
 
       if (!effectType && !transitionType) {
+        const media = tryParse<{ mediaId?: unknown; sourceMonitor?: unknown }>(e.dataTransfer.getData("application/json") || null);
+        const laneRect = clipRef.current?.parentElement?.getBoundingClientRect();
+        if (laneRect && !track.locked && typeof media?.mediaId === "string" && media.mediaId && !media.sourceMonitor && useScreenStore.getState().mode === "simple") {
+          e.preventDefault();
+          e.stopPropagation();
+          askReplaceOrAdd({ clipId: clip.id, trackId: track.id, mediaId: media.mediaId, time: Math.max(0, (e.clientX - laneRect.left) / pixelsPerSecond), x: e.clientX, y: e.clientY });
+          return;
+        }
         // Not for us — let the timeline's outer drop handler take it.
         return;
       }
@@ -587,7 +599,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
         );
       }
     },
-    [clip.id, applyTransitionAt, computeTransitionEdge],
+    [clip.id, track.id, track.locked, pixelsPerSecond, applyTransitionAt, computeTransitionEdge],
   );
 
   const handleTrimMouseDown =
@@ -639,7 +651,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
     const handlePendingMouseUp = (e: MouseEvent) => {
       dragPendingRef.current.active = false;
       setIsPendingDrag(false);
-      onSelect(clip.id, e.shiftKey || e.metaKey);
+      onSelect(clip.id, e.shiftKey || e.metaKey || e.ctrlKey);
     };
 
     const stopListening = listenTimelineGesture(touchGesture.pointerId, handlePendingMouseMove, handlePendingMouseUp, () => {
@@ -829,10 +841,13 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
         };
         try {
           const store = useProjectStore.getState();
+          // A magnetic track makes room for what is dropped on it, so nothing there is replaced.
+          const settled = settleMagneticDrop(origins);
+          if (settled && !settled.success) await revertDrop(settled.error?.message ?? "The drop could not be resolved.");
           const plan = planClipDropResolution(
             store.getFullProject(),
             origins,
-            clipDropOptionsFromModifiers(dropModifiersRef.current),
+            settled ? { mode: "overwrite" } : clipDropOptionsFromModifiers(dropModifiersRef.current),
             uuidv4(),
           );
           if (plan.edits.length) {
@@ -958,6 +973,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
     };
   }, [isTrimming, trimEdge, clip.id, pixelsPerSecond, onTrimClip, touchGesture.pointerId]);
 
+  const hold = clipHold(clip);
   const thumbnailCount = Math.max(1, Math.floor(width / 60));
   const thumbnailRange = getVisibleRepeatRange(
     left,
@@ -1094,6 +1110,11 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
       {isSelected && !track.locked && <TimelineTouchMoveHandle label={t("Move {clipName}", { clipName })} onPointerDown={(event) => touchGesture.start(event, handleMouseDown)} />}
       <RemoteClipSelection clipId={clip.id} />
       {isSelected && <span className="mobile-clip-duration">{clip.duration.toFixed(1)}s</span>}
+      {hold > 0 && (
+        <div data-testid="clip-hold" title={t("The last frame is held here, without sound")} className="clip-hold pointer-events-none absolute inset-y-0 right-0 z-10" style={{ width: Math.min(width, hold * pixelsPerSecond) }}>
+          <Snowflake size={11} aria-hidden />
+        </div>
+      )}
       {clip.groupId && (
         <span data-testid="clip-group-indicator" title={t("Grouped clip: selects, moves and deletes with its group")} className="pointer-events-none absolute right-1 top-[6px] z-20 flex h-3.5 w-3.5 items-center justify-center rounded-[3px] bg-black/55 text-white">
           <Group size={10} aria-hidden />

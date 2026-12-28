@@ -1,3 +1,4 @@
+import { clipHold, HOLD_SOURCE_SPAN, withHold } from "./clip-hold";
 import type {
   AutomationPoint,
   Clip,
@@ -106,6 +107,18 @@ function ownerMetadata<
     : metadata;
 }
 
+/** A piece of a clip whose last frame is held: its share of the footage, then its share of the held frame. */
+function holdFragment(clip: Clip, slice: TimelineSlice, id: string, project: Project, hold: number): Clip {
+  const offset = slice.fromTime - clip.startTime, end = offset + slice.duration, plays = clip.duration - hold;
+  const footage = { ...withHold(clip, 0), duration: plays };
+  const from = Math.min(offset, plays - Math.min(HOLD_SOURCE_SPAN, plays / 2));
+  const to = Math.max(Math.min(end, plays), from + Math.min(HOLD_SOURCE_SPAN, plays / 2));
+  // Keys, fades and volume points follow the real offset; only the footage window comes from the clamped one.
+  const whole = createClipFragment({ ...withHold(clip, 0) }, slice, id, project);
+  const window = createClipFragment(footage, { ...slice, fromTime: clip.startTime + from, duration: to - from }, id, project);
+  return withHold({ ...whole, inPoint: window.inPoint, outPoint: window.outPoint }, slice.duration - (to - from));
+}
+
 /** Build one media piece without serializing any project/media library data.
  * Keyframe curves keep their complete handles, including off-piece keys needed
  * to interpolate correctly. Existing nonlinear source records are retained;
@@ -149,6 +162,8 @@ export function createClipFragment(
         mediaDuration > 0
       ? mediaDuration
       : sourceEnd;
+  const hold = nonlinear || generated ? 0 : clipHold(clip);
+  if (hold > 0) return holdFragment(clip, slice, id, project, hold);
   const sample = (time: number) => {
     if (time === 0) return reversed ? sourceEnd : clip.inPoint;
     if (time === clip.duration) return reversed ? clip.inPoint : sourceEnd;

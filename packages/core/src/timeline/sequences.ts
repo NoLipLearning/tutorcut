@@ -661,6 +661,87 @@ function shiftSubtitle(cue: Subtitle, delta: number): Subtitle {
   };
 }
 
+const SAME_LOOK: readonly (keyof Track)[] = ["type", "hidden", "muted"];
+
+/**
+ * The way back from {@link nestClips}: the nest clip goes, and everything inside it returns to the timeline at the
+ * same times. Each inner track goes back to the track it came from when there is room, otherwise it gets a track of
+ * its own. A group that was moved to another track comes apart there. A nest that is used elsewhere too stays there: this one is taken apart as a copy.
+ */
+export function unnestClip(input: Project, clipId: string): SequenceEditResult {
+  let project = syncActiveSequence(ensureSequences(input));
+  const nest = project.timeline.tracks.flatMap((track) => track.clips).find((clip) => clip.id === clipId);
+  let sequence = nest && sequenceForNestClip(project, nest);
+  if (!nest || !sequence) return fail("Select a group first.");
+  const parentTrack = project.timeline.tracks.find((track) => track.id === nest.trackId) as Track;
+  if (parentTrack.locked) return fail("Unlock the track of the group first.");
+  const length = sequenceContentDuration(sequence.timeline);
+  if (nest.inPoint > 1e-3 || Math.abs(nest.duration - length) > 0.05 || Math.abs(nest.speed ?? 1) !== 1 || nest.reversed || nest.speedKeyframes?.length || nest.freezeFrames?.length || nest.holdTail)
+    return fail("This group was trimmed or its speed was changed. Put it back to its full length and normal speed, then ungroup it.");
+  if (countSequenceInstances(project, sequence.id) > 1) {
+    const copy = duplicateSequence(project, sequence.id);
+    if (!copy.ok) return copy;
+    project = copy.project;
+    sequence = getSequence(project, copy.sequenceId as string) as Sequence;
+  }
+  const shift = nest.startTime;
+  const inner = sequence.timeline;
+  const outer = project.timeline.tracks.map((track) => ({
+    ...track,
+    clips: track.clips.filter((clip) => clip.id !== nest.id),
+    transitions: track.transitions.filter((t) => t.clipAId !== nest.id && t.clipBId !== nest.id),
+  }));
+  const homes = new Map<string, string>();
+  const tracks: Track[] = [...outer];
+  const taken = new Set<string>();
+  const origins = sequence.sourceTrackIds ?? {};
+  const movedAway = !Object.values(origins).includes(parentTrack.id);
+  const lowest = [...inner.tracks].reverse().find((track) => track.type === parentTrack.type)?.id;
+  for (const track of inner.tracks) {
+    const items = [
+      ...track.clips,
+      ...OVERLAY_FIELDS.flatMap((field) => overlaysOf(project, field).filter((item) => item.trackId === track.id)),
+    ];
+    const clips = track.clips.map((clip) => ({ ...clip, startTime: clip.startTime + shift }));
+    const from = movedAway ? (track.id === lowest ? parentTrack.id : undefined) : origins[track.id];
+    const old = tracks.find((candidate) => candidate.id === from);
+    const room = old && !old.locked && !taken.has(old.id) && SAME_LOOK.every((key) => old[key] === track[key]) && items.every((item) => {
+      const others = [...old.clips, ...OVERLAY_FIELDS.flatMap((field) => overlaysOf(project, field).filter((other) => other.trackId === old.id))];
+      return !overlaps(others as Clip[], item.startTime + shift, item.duration);
+    });
+    if (!items.length) continue;
+    const home = room ? old.id : newId("track");
+    homes.set(track.id, home);
+    taken.add(home);
+    const placed = clips.map((clip) => ({ ...clip, trackId: home }));
+    if (room) {
+      const at = tracks.indexOf(old);
+      tracks[at] = { ...old, clips: [...old.clips, ...placed], transitions: [...old.transitions, ...track.transitions] };
+    } else {
+      const beside = tracks.findIndex((candidate) => candidate.id === (old?.id ?? parentTrack.id));
+      tracks.splice(beside, 0, { ...track, id: home, locked: false, clips: placed });
+    }
+  }
+  const byTime = <T extends { startTime?: number; time?: number }>(items: readonly T[]) => [...items].sort((a, b) => (a.startTime ?? a.time ?? 0) - (b.startTime ?? b.time ?? 0));
+  const timeline: Timeline = {
+    ...project.timeline,
+    tracks,
+    subtitles: byTime([...(project.timeline.subtitles ?? []), ...(inner.subtitles ?? []).map((cue) => shiftSubtitle(cue, shift))]),
+    markers: byTime([...(project.timeline.markers ?? []), ...(inner.markers ?? []).map((marker) => ({ ...marker, time: marker.time + shift }))]),
+  };
+  const gone = sequence.id;
+  const patch: Partial<Project> = {
+    nestedInstances: (project.nestedInstances ?? []).filter((instance) => instance.id !== nest.id),
+    openSequenceIds: (project.openSequenceIds ?? []).filter((id) => id !== gone),
+  };
+  for (const field of OVERLAY_FIELDS) {
+    if (!overlaysOf(project, field).some((item) => homes.has(item.trackId))) continue;
+    (patch as Record<string, unknown>)[field] = overlaysOf(project, field).map((item) =>
+      homes.has(item.trackId) ? { ...item, trackId: homes.get(item.trackId), startTime: item.startTime + shift } : item);
+  }
+  return { ok: true, sequenceId: project.activeSequenceId as string, project: replaceSequences({ ...project, timeline }, project.sequences!.filter((item) => item.id !== gone), patch) };
+}
+
 function nextNestName(project: Project): string {
   const names = new Set((project.sequences ?? []).map((sequence) => sequence.name));
   let n = 1;

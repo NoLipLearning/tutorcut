@@ -172,6 +172,7 @@ export function audioClipTouchedReason(track: Track, clip: Clip, media: MediaIte
   if ((clip.speed ?? 1) !== 1 || clip.reversed) return "speed";
   if ((clip.speedKeyframes?.length ?? 0) > 0) return "speed ramp";
   if ((clip.freezeFrames?.length ?? 0) > 0) return "freeze frame";
+  if (clip.holdTail) return "held last frame";
   if (clip.metadata?.liveDucking) return "ducking";
   if (clip.channelMap || clip.surroundPan) return "channel mapping";
   if ((clip.audioTrackIndex ?? 0) > 0) return "alternate audio track";

@@ -11,6 +11,7 @@ import {
   splitAt,
   type ShiftStep,
 } from "./premiere-edits";
+import { clipHold } from "./clip-hold";
 import { assertRangeEmptyOnTracks, syncFollowerTrackIds } from "./sync-lock";
 import { resizeKeys, type Item, type TimelineToolPlan, type TimelineToolPreview } from "./timeline-tool-edit";
 
@@ -53,9 +54,9 @@ export function resolveClipRate(clip: Clip, edit: ClipSpeedEdit): number | null 
   const span = clip.outPoint - clip.inPoint;
   if (!(span > EPS)) return null;
   if (edit.speed != null) return clampSpeed(edit.speed);
-  if (edit.duration != null) return clampSpeed(span / Math.max(MIN_DURATION, edit.duration));
+  if (edit.duration != null) return clampSpeed(span / Math.max(MIN_DURATION, edit.duration - clipHold(clip)));
   if (edit.durationScale != null)
-    return clampSpeed(span / Math.max(MIN_DURATION, clip.duration * edit.durationScale));
+    return clampSpeed(span / Math.max(MIN_DURATION, clip.duration * edit.durationScale - clipHold(clip)));
   return null;
 }
 
@@ -89,7 +90,7 @@ export function planClipSpeedEdit(
       const retimes = rate != null;
       if (retimes && (clip.speedKeyframes?.length || clip.freezeFrames?.length))
         throw new Error("Remove speed ramps and freeze frames before changing speed or duration.");
-      const duration = retimes ? (clip.outPoint - clip.inPoint) / rate : clip.duration;
+      const duration = retimes ? (clip.outPoint - clip.inPoint) / rate + clipHold(clip) : clip.duration;
       const next: Clip = {
         ...(resizeKeys(clip as Item, duration) as Clip),
         ...(retimes ? { speed: rate } : {}),

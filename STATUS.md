@@ -15,6 +15,10 @@ Last checked 2026-12-27, on Linux, against OpenReel Video 2.0.5 (`c9616e8`) plus
   app stays flat during a long export.
 - The simple screen: every tab opens, and titles can be added, split, deleted and undone from its timeline toolbar.
   Every advanced panel is under More > Show every panel (View > Simple screen goes back).
+- The timeline works Camtasia's way on the simple screen, and Camtasia's shortcuts are the default (`docs/timeline.md`).
+  Checked: 100 mixed edits undone and redone five times over with nothing left behind, held frames that stay still
+  in the preview, during playback and in the exported file, groups, chapters, and 500 clips scrolling, zooming and
+  dragging smoothly (built app, no graphics card: usually 60 frames a second, slowest frames about 1/20 second).
 - Every effect looks the same in the preview and in the export, while paused.
 
 ## Not checked yet

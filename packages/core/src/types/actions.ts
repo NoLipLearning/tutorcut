@@ -158,6 +158,7 @@ export type TrackAction =
   | { type: "track/reorder"; params: { trackId: string; newPosition: number } }
   | { type: "track/lock"; params: { trackId: string; locked: boolean } }
   | { type: "track/setSyncLock"; params: { trackId: string; syncLock: boolean } }
+  | { type: "track/setMagnetic"; params: { trackId: string; magnetic: boolean } }
   | { type: "track/hide"; params: { trackId: string; hidden: boolean } }
   | { type: "track/mute"; params: { trackId: string; muted: boolean } }
   | { type: "track/solo"; params: { trackId: string; solo: boolean } }

@@ -56,6 +56,7 @@ import {
   pickPasteTrack,
   runWithToast,
 } from "../services/premiere-edit-commands";
+import { copyProperties, extendFrameAtPlayhead, pasteProperties, stitchClips } from "../services/clip-commands";
 import { fitToFillFromSource, replaceFromSource } from "../services/source-monitor-commands";
 import {
   toggleSyncLockOnSelectedTrack,
@@ -483,6 +484,10 @@ export function useKeyboardShortcuts() {
       ["editing.addEdit", () => runWithToast("Add edit", addEditToTargetedTracks)],
       ["editing.group", () => void groupSelectedClips()],
       ["editing.ungroup", () => void ungroupSelectedClips()],
+      ["editing.stitch", () => stitchClips()],
+      ["editing.extendFrame", () => extendFrameAtPlayhead()],
+      ["editing.copyProperties", () => copyProperties()],
+      ["editing.pasteProperties", () => pasteProperties()],
       ["editing.applyDefaultTransition", () => void runEdit("Apply default transition", async () => {
         // Lazy: the transition engine and preset service stay out of the entry chunk.
         const { applyDefaultTransition } = await import("../services/transition-presets");

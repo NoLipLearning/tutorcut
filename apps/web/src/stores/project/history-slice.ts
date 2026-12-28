@@ -70,6 +70,8 @@ export function createHistorySlice(
 
     endHistoryGroup: () => {
       get().actionExecutor.getHistory().endGroup();
+      // Magnetic tracks wait for a gesture to finish before they close up: tell their listener that it has.
+      if (get().project.timeline.tracks.some((track) => track.magnetic)) set({});
     },
 
     undo: async () => {

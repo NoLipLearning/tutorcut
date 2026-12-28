@@ -156,3 +156,6 @@
   & span:has(> span > [role="slider"]) > span:first-child > span { background: var(--accent); }
   & [role="slider"] { display: block; opacity: 1; width: 14px; height: 14px; border: 1px solid rgb(0 0 0 / 35%); border-radius: 50%; background: #fff; }
 }
+/* The part of a clip where its last frame is held. */
+.clip-hold { display: flex; align-items: end; justify-content: end; padding: 2px; color: #fff; border-left: 1px dashed rgb(255 255 255 / .75);
+  background: repeating-linear-gradient(135deg, rgb(0 0 0 / .38) 0 5px, rgb(0 0 0 / .2) 5px 10px); }

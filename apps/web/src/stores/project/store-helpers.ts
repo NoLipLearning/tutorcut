@@ -247,11 +247,21 @@ export function createProjectStoreHelpers(
       graphicsEngine.loadStickerClips(project.stickerClips ?? []);
     }
     const speedEngine = engines.getSpeedEngine();
-    for (const track of project.timeline.tracks) {
+    // Clips inside groups and other sequences are drawn too. The open timeline comes last: it is the newest copy.
+    const timelines = [...(project.sequences ?? []).map((sequence) => sequence.timeline), project.timeline];
+    for (const track of timelines.flatMap((timeline) => timeline.tracks)) {
       for (const c of track.clips) {
         const sourceSpan = c.outPoint - c.inPoint;
         speedEngine.setClipSpeed(c.id, Math.abs(c.speed ?? 1), sourceSpan);
         speedEngine.setReverse(c.id, c.reversed === true || (c.speed ?? 1) < 0, sourceSpan);
+        // Speed ramps and freeze frames live in the project; without this they were lost after reopening it.
+        const data = speedEngine.getClipSpeedData(c.id);
+        if (data) {
+          data.keyframes = (c.speedKeyframes ?? []).map((key) => ({ ...key }));
+          data.freezeFrames = (c.freezeFrames ?? []).map((frame) => ({ ...frame }));
+          data.pitchCorrection = c.pitchCorrection ?? true;
+          data.holdsLastFrame = Boolean(c.holdTail);
+        }
       }
     }
     const chromaClips = project.timeline.tracks

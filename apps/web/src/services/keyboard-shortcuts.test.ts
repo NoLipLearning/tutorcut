@@ -330,7 +330,7 @@ describe("whole-registry collision audit", () => {
     const mods = parts.map((m) => (m === "ctrl" || m === "meta" || m === "cmd" ? "mod" : m)).sort();
     return [...mods, main].join("+");
   };
-  const presetIds = ["openreel", "capcut", "premiere", "finalcut", "davinci"];
+  const presetIds = ["openreel", "camtasia", "capcut", "premiere", "finalcut", "davinci"];
   afterEach(() => keyboardShortcuts.applyPreset("openreel"));
 
   it("audits every preset the app ships (a new preset must be added to this list)", () => {

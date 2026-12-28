@@ -917,6 +917,14 @@ export class ActionExecutor {
         break;
       }
 
+      case "track/setMagnetic": {
+        const params = action.params as { trackId: string; magnetic: boolean };
+        timeline.tracks = timeline.tracks.map((t: MutableTrack) =>
+          t.id === params.trackId ? { ...t, magnetic: params.magnetic } : t,
+        );
+        break;
+      }
+
       case "track/hide": {
         const params = action.params as { trackId: string; hidden: boolean };
         timeline.tracks = timeline.tracks.map((t: MutableTrack) =>
@@ -1292,7 +1300,7 @@ export class ActionExecutor {
                 ...clip,
                 inPoint,
                 outPoint,
-                duration: outPoint - inPoint,
+                duration: outPoint - inPoint + (clip.holdTail ?? 0),
               };
             }
             return clip;

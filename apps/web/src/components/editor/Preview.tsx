@@ -50,6 +50,7 @@ import { useEditPointStore } from "../../stores/edit-point-store";
 import { getMonitorProject } from "../../services/dynamic-trim";
 import { startLiveDuckingSync } from "../../services/live-ducking-sync";
 import { previewProxyCache, usePreviewProxyStore } from "../../stores/preview-proxy-store";
+import { useShallow } from "zustand/react/shallow";
 import { useTimelineStore } from "../../stores/timeline-store";
 import { useScrubAudio } from "../../hooks/useScrubAudio";
 import { useUIStore } from "../../stores/ui-store";
@@ -115,6 +116,8 @@ import {
   mediaImageVersion,
   frameIndexAt,
   frameSampleTime,
+  clipHold,
+  clipPlayDuration,
 } from "@openreel/core";
 import { useEngineStore } from "../../stores/engine-store";
 import { getPluginRackPreview } from "../../services/plugin-rack-preview";
@@ -1619,7 +1622,25 @@ export const Preview: React.FC = () => {
     seekTo,
     seekRelative,
     setPlayheadPosition,
-  } = useTimelineStore();
+  } = useTimelineStore(
+    // Only what is used here: scrolling or zooming the timeline must not redraw the preview.
+    useShallow((state) => ({
+      playheadPosition: state.playheadPosition,
+      playbackState: state.playbackState,
+      playbackLockedReason: state.playbackLockedReason,
+      playbackRate: state.playbackRate,
+      loopEnabled: state.loopEnabled,
+      loopStart: state.loopStart,
+      loopEnd: state.loopEnd,
+      isScrubbing: state.isScrubbing,
+      scrubPosition: state.scrubPosition,
+      pause: state.pause,
+      togglePlayback: state.togglePlayback,
+      seekTo: state.seekTo,
+      seekRelative: state.seekRelative,
+      setPlayheadPosition: state.setPlayheadPosition,
+    })),
+  );
 
   useEffect(() => {
     isScrubbingRef.current = isScrubbing;
@@ -2213,7 +2234,7 @@ export const Preview: React.FC = () => {
           if (!mediaClipHasAudio(audioClip) || requiresComposedAudio(audioClip)) {
             continue;
           }
-          const clipEnd = audioClip.startTime + audioClip.duration;
+          const clipEnd = audioClip.startTime + clipPlayDuration(audioClip);
 
           if (
             timelinePosition >= audioClip.startTime &&
@@ -2468,7 +2489,7 @@ export const Preview: React.FC = () => {
           if (!mediaClipHasAudio(clip) || requiresComposedAudio(clip)) {
             continue;
           }
-          const clipEnd = clip.startTime + clip.duration;
+          const clipEnd = clip.startTime + clipPlayDuration(clip);
           if (clipEnd <= time || clip.startTime > time + AUDIO_PREFETCH_SECONDS) {
             continue;
           }
@@ -4320,11 +4341,23 @@ export const Preview: React.FC = () => {
         });
       };
 
+      // A held last frame or a freeze frame: the picture stands still while the timeline runs on. The element has to
+      // stand on exactly that frame, or it runs past the cut and is pulled back, over and over.
+      const standsStill = (clip: Clip, time: number): boolean => {
+        const localTime = time - clip.startTime;
+        return (
+          (clipHold(clip) > 0 && localTime >= clipPlayDuration(clip) - 1e-3) ||
+          getSpeedEngine().getFreezeFrameAtTime(clip.id, localTime) !== null
+        );
+      };
+
       const syncVideoToClipTime = async (
         video: HTMLVideoElement,
         clip: (typeof clips)[0]["clip"],
         time: number,
       ): Promise<void> => {
+        const still = standsStill(clip, time);
+        if (still && !video.paused) video.pause();
         const speedEngine = getSpeedEngine();
         const localTime = Math.max(
           0,
@@ -4344,7 +4377,7 @@ export const Preview: React.FC = () => {
           : sourceTime;
 
         let needsDrawableWait = video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA;
-        if (Math.abs(video.currentTime - videoTime) > 0.1) {
+        if (Math.abs(video.currentTime - videoTime) > (still ? 5e-4 : 0.1)) {
           needsDrawableWait = true;
           await new Promise<void>((resolve) => {
             let settled = false;
@@ -4476,8 +4509,8 @@ export const Preview: React.FC = () => {
                   : Promise.resolve(),
               ]);
               if (!isActive || !nativePlaybackActiveRef.current) return;
-              if (!outgoingHeld) await playVideoElement(clipAVideo);
-              if (!incomingHeld && clipBVideo) {
+              if (!outgoingHeld && !standsStill(clipARecord.clip, currentPlayhead)) await playVideoElement(clipAVideo);
+              if (!incomingHeld && clipBVideo && clipBRecord && !standsStill(clipBRecord.clip, currentPlayhead)) {
                 await playVideoElement(clipBVideo);
               }
 
@@ -4720,7 +4753,7 @@ export const Preview: React.FC = () => {
         );
         await syncVideoToClipTime(video, latestClip, currentPlayhead);
         if (!isActive || !nativePlaybackActiveRef.current) return;
-        await playVideoElement(video);
+        if (!standsStill(latestClip, currentPlayhead)) await playVideoElement(video);
 
         const timeUntilClipEnd =
           latestClip.startTime + latestClip.duration - currentPlayhead;
@@ -5007,7 +5040,7 @@ export const Preview: React.FC = () => {
             cleanup(true);
             return () => {};
           }
-          await playVideoElement(startupVideo);
+          if (!standsStill(activeStartClip.clip, startPosition)) await playVideoElement(startupVideo);
         }
       }
 

@@ -18,6 +18,7 @@ import {
   renameSequence,
   reorderOpenSequences,
   ungroupClips,
+  unnestClip,
   type NewSequenceOptions,
   type Project,
   type SequenceEditResult,
@@ -25,8 +26,10 @@ import {
 import { editSnapshot } from "@openreel/core/actions/handlers/edit-snapshot";
 import { useProjectStore } from "../stores/project-store";
 import { useTimelineStore } from "../stores/timeline-store";
+import { useScreenStore } from "../stores/screen-store";
 import { useUIStore } from "../stores/ui-store";
 import { toast } from "../stores/notification-store";
+import { translateNow } from "@openreel/i18n/translate";
 
 /**
  * Sequence commands. Each one computes the next project with the pure functions
@@ -166,13 +169,43 @@ export async function makeSubsequenceCommand(name?: string): Promise<SequenceCom
 /** Group (Cmd+G): the selected clips select, move and delete together. One undo step. */
 export async function groupSelectedClips(): Promise<SequenceCommandResult> {
   const ids = useUIStore.getState().getSelectedClipIds();
+  if (useScreenStore.getState().mode === "simple") {
+    // As in Camtasia: a group is one item on the timeline, and opens in a tab of its own.
+    return selectAfter(await run("Group", "Group clips", (p) => nestClips(p, ids, nextGroupName(p))));
+  }
   return run("Group", "Group clips", (p) => groupClips(p, ids, uuidv4()));
 }
 
 /** Ungroup (Shift+Cmd+G): every group the selection touches dissolves. One undo step. */
 export async function ungroupSelectedClips(): Promise<SequenceCommandResult> {
   const ids = useUIStore.getState().getSelectedClipIds();
+  const nests = useProjectStore.getState().project.timeline.tracks.flatMap((track) => track.clips).filter((clip) => ids.includes(clip.id) && getCompoundClipId(clip));
+  if (useScreenStore.getState().mode === "simple" && nests.length) {
+    const lost = nests.some((clip) => clip.effects.length || clip.keyframes.length);
+    const result = await run("Ungroup", "Ungroup clips", (p) => {
+      let next: SequenceEditResult = { ok: true, project: p };
+      for (const nest of nests) {
+        next = unnestClip(next.project, nest.id);
+        if (!next.ok) return next;
+      }
+      return next;
+    });
+    if (result.ok && lost) toast.info(translateNow("Ungrouped"), translateNow("Effects and animations on the group itself were removed. Undo brings them back."));
+    return result;
+  }
   return run("Ungroup", "Ungroup clips", (p) => ungroupClips(p, ids));
+}
+
+function nextGroupName(project: Project): string {
+  const names = new Set((project.sequences ?? []).map((sequence) => sequence.name));
+  for (let n = 1; ; n += 1) if (!names.has(translateNow("Group {n}", { n }))) return translateNow("Group {n}", { n });
+}
+
+function selectAfter(result: SequenceCommandResult): SequenceCommandResult {
+  if (!result.ok || !result.clipId) return result;
+  const track = useProjectStore.getState().project.timeline.tracks.find((item) => item.clips.some((clip) => clip.id === result.clipId));
+  if (track) useUIStore.getState().select({ type: "clip", id: result.clipId, trackId: track.id });
+  return result;
 }
 
 /** Drop a sequence from the Project panel onto a timeline lane. */

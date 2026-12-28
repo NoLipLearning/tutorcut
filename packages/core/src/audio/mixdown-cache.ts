@@ -76,7 +76,7 @@ function audioClipHash(clip: Clip): string {
   return hashOf(clip, () => [
     clip.mediaId, clip.startTime, clip.duration, clip.inPoint, clip.outPoint,
     clip.volume, clip.fade, clip.automation, clip.speed, clip.reversed,
-    clip.pitchCorrection, clip.audioTrackIndex, clip.speedKeyframes, clip.freezeFrames,
+    clip.pitchCorrection, clip.audioTrackIndex, clip.speedKeyframes, clip.freezeFrames, clip.holdTail,
     clip.audioEffects, clip.effects, clip.keyframes, clip.metadata, clip.surroundPan, clip.channelMap,
   ]);
 }

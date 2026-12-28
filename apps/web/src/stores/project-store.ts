@@ -245,6 +245,8 @@ export interface ProjectState {
   /** Solo Safe: keep the track audible while other tracks are soloed (live and in the export mixdown). */
   setTrackSoloSafe: (trackId: string, soloSafe: boolean) => Promise<ActionResult>;
   setTrackSyncLock: (trackId: string, syncLock: boolean) => Promise<ActionResult>;
+  /** Magnetic: the track's items always sit end to end (services/magnetic-tracks.ts keeps them so). */
+  setTrackMagnetic: (trackId: string, magnetic: boolean) => Promise<ActionResult>;
   /** Replace a track's (or the master bus's, target "master") effect rack: one undo step. */
   setAudioRack: (target: string, rack: AudioRack | null) => Promise<ActionResult>;
   /** Commit one routing plan (bus/output/send edit) as ONE undo step. */

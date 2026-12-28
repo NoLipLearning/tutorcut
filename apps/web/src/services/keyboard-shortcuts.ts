@@ -24,6 +24,8 @@ interface ShortcutPreset {
   name: string;
   description: string;
   shortcuts: Record<string, string>;
+  /** Second keys for commands the preset moved. They only work while nothing else uses them. */
+  also?: Record<string, string>;
 }
 
 export type ShortcutHandler = (e: KeyboardEvent) => void;
@@ -705,6 +707,46 @@ const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
     enabled: true,
   },
   {
+    id: "editing.stitch",
+    name: "Stitch",
+    description: "Join pieces that were cut apart",
+    category: "editing",
+    defaultKey: "cmd+alt+i",
+    currentKey: "cmd+alt+i",
+    action: "editing.stitch",
+    enabled: true,
+  },
+  {
+    id: "editing.extendFrame",
+    name: "Extend Frame",
+    description: "Hold the frame at the playhead for a second",
+    category: "editing",
+    defaultKey: "cmd+alt+e",
+    currentKey: "cmd+alt+e",
+    action: "editing.extendFrame",
+    enabled: true,
+  },
+  {
+    id: "editing.copyProperties",
+    name: "Copy Properties",
+    description: "Copy the size, position, look and sound of the selected item",
+    category: "editing",
+    defaultKey: "cmd+alt+c",
+    currentKey: "cmd+alt+c",
+    action: "editing.copyProperties",
+    enabled: true,
+  },
+  {
+    id: "editing.pasteProperties",
+    name: "Paste Properties",
+    description: "Give the copied properties to the selected items",
+    category: "editing",
+    defaultKey: "cmd+alt+v",
+    currentKey: "cmd+alt+v",
+    action: "editing.pasteProperties",
+    enabled: true,
+  },
+  {
     id: "editing.applyDefaultTransition",
     name: "Apply Default Transition",
     description: "Add the default transition to the selected cut",
@@ -1104,7 +1146,51 @@ const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
  * so they are not repeated. Entries apply in order: a key is freed before another command takes it, and
  * a command displaced by a preset is moved to Alt+<its default> (see computePresetBindings).
  */
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+
 const PRESETS: ShortcutPreset[] = [
+  {
+    id: "camtasia",
+    name: "Camtasia",
+    description: "Camtasia-style shortcuts",
+    shortcuts: {
+      "playback.playPause": "space",
+      "playback.frameBack": ",",
+      "playback.frameForward": ".",
+      "playback.goToStart": IS_MAC ? "cmd+enter" : "cmd+home",
+      "playback.goToEnd": IS_MAC ? "cmd+shift+enter" : "cmd+end",
+      "playback.prevClip": IS_MAC ? "cmd+," : "cmd+alt+,",
+      "playback.nextClip": IS_MAC ? "cmd+." : "cmd+alt+.",
+      "editing.redo": IS_MAC ? "cmd+shift+z" : "cmd+y",
+      "editing.split": IS_MAC ? "cmd+t" : "s",
+      "editing.addEditAllTracks": IS_MAC ? "cmd+shift+t" : "cmd+shift+s",
+      "editing.stitch": "cmd+alt+i",
+      // Camtasia has no keys for these two; the comma and the full stop step through frames.
+      "editing.insert": "f9",
+      "editing.overwrite": "f10",
+      "editing.extendFrame": "shift+e",
+      "editing.rippleDelete": "cmd+delete",
+      "editing.duplicate": "cmd+d",
+      "editing.group": "cmd+g",
+      "editing.ungroup": "cmd+u",
+      "editing.copyProperties": "cmd+shift+c",
+      "editing.pasteProperties": "cmd+shift+v",
+      "selection.deselect": IS_MAC ? "cmd+shift+a" : "cmd+shift+d",
+      "timeline.zoomIn": "cmd+shift+=",
+      "timeline.zoomOut": "cmd+shift+-",
+      "timeline.fitTimeline": IS_MAC ? "cmd+shift+0" : "cmd+shift+7",
+      "tools.addMarker": "shift+m",
+      "tools.nextMarker": "cmd+]",
+      "tools.prevMarker": "cmd+[",
+    },
+    also: {
+      arrowleft: "playback.frameBack",
+      arrowright: "playback.frameForward",
+      home: "playback.goToStart",
+      end: "playback.goToEnd",
+      escape: "selection.deselect",
+    },
+  },
   {
     id: "openreel",
     name: "TutorCut Default",
@@ -1180,7 +1266,9 @@ function eventMatchesCombo(e: KeyboardEvent, key: string): boolean {
   const eventKey = normalizeKey(e.key);
   const keyMatches =
     eventKey === combo.key || e.code.toLowerCase() === combo.key ||
-    (e.altKey && PHYSICAL_PUNCTUATION[e.code] === combo.key) ||
+    ((e.altKey || combo.shift) && PHYSICAL_PUNCTUATION[e.code] === combo.key) ||
+    // Shift turns 7 into & (or something else, depending on the keyboard).
+    (combo.shift && /^[0-9]$/.test(combo.key) && e.code === `Digit${combo.key}`) ||
     // Option+letter types a dead/accented character on macOS; match the key.
     (e.altKey && /^[a-z]$/.test(combo.key) && e.code === `Key${combo.key.toUpperCase()}`) ||
     (eventKey === "backspace" && combo.key === "delete");
@@ -1296,6 +1384,8 @@ class KeyboardShortcutsManager {
     try {
       const saved = localStorage.getItem(PRESET_KEY);
       if (PRESETS.some((preset) => preset.id === saved)) this.activePreset = saved!;
+      // A new installation starts with Camtasia's keys. The older tests press the original ones.
+      else if (saved === null && localStorage.getItem(STORAGE_KEY) === null && import.meta.env.VITE_OPENREEL_E2E !== "1" && import.meta.env.MODE !== "test") this.applyPreset("camtasia");
     } catch { /* In-memory shortcuts still work when storage is unavailable. */ }
   }
 
@@ -1362,6 +1452,8 @@ class KeyboardShortcutsManager {
 
       if (eventMatchesCombo(e, shortcut.currentKey)) return shortcut;
     }
+    const also = PRESETS.find((preset) => preset.id === this.activePreset)?.also ?? {};
+    for (const [key, id] of Object.entries(also)) if (eventMatchesCombo(e, key)) return this.shortcuts.get(id) ?? null;
 
     return null;
   }

@@ -329,6 +329,27 @@ export class ActionHistory {
     return this.currentGroupId;
   }
 
+  /** An edit made of several steps is still going on. */
+  isGrouping(): boolean {
+    return this.groupDepth > 0;
+  }
+
+  /** Run `edit` so that whatever it pushes belongs to the newest undo step (housekeeping that an edit causes). */
+  joinLast<T>(edit: () => T): T {
+    this.endBurst();
+    const last = this.undoStack[this.undoStack.length - 1];
+    if (!last || this.currentGroupId) return edit();
+    const groupId = last.groupId ?? `group-${Date.now()}-${++this.groupSequence}`;
+    if (!last.groupId) this.undoStack[this.undoStack.length - 1] = { ...last, groupId };
+    this.currentGroupId = groupId;
+    this.groupDepth = 1;
+    try {
+      return edit();
+    } finally {
+      this.endGroup();
+    }
+  }
+
   /** Open a group that only pushes tagged `params.burstKey === key` may join. */
   beginBurst(key: string): void {
     if (this.burstKey === key) return;
