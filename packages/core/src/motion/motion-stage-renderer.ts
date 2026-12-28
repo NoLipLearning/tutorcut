@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { isBent, stageBend, stageCameraAt, stageDetailAt, stageFrame, stageItemAt, stageLightAt, stagePick, stageRandom, stageTypeAt, type MotionStage, type StageDebris, type StageItem, type StageLight } from "./motion-stage";
+import { isBent, stageBend, stageCameraAt, stageDetailAt, stageFrame, stageHitAt, stageItemAt, stageLightAt, stagePick, stageRandom, stageTypeAt, type MotionStage, type StageDebris, type StageItem, type StageLight } from "./motion-stage";
 import { LETTER_BOX, LETTER_FOOT, stageAmountAt, stageFoldPage, stagePulled } from "./motion-stage-acts";
 import { beamOpening, beamWaver, StageBeams } from "./motion-stage-beam";
 import { gemMaterial, gemPass, gemShape, gemSides, gemSparkles, SPARKLES } from "./motion-stage-gem";
@@ -40,6 +40,7 @@ const sizeOf = (image: CanvasImageSource): [number, number] => {
 const stageHash = (text: string) => Array.from(text).reduce((sum, one) => (sum * 31 + one.charCodeAt(0)) % 9973, 7);
 const lampShows = (lamp: THREE.SpotLight) => lamp.intensity > 1e-3;
 const MIRROR = new THREE.Matrix4().makeScale(1, -1, 1);
+const WHITE = new THREE.Color("#ffffff");
 const isTint = (color: string | undefined) => color !== undefined && !/^#f{3,8}$/i.test(color);
 
 const SCREEN = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -238,7 +239,9 @@ export class MotionStageRenderer {
     const renderer = this.ensure(input.width, input.height);
     if (!renderer || !this.canvas) return false;
     const detail = stageDetailAt(stage, time), power = detail ? 2 ** detail.power * detail.level : 1;
-    const built = this.scene(stage), turn = (stage.rainbow ?? 0) * time;
+    const built = this.scene(stage), turn = (stage.rainbow ?? 0) * time, hit = stageHitAt(stage, time);
+    // A yellow room would be far brighter than a violet one.
+    const tone = new THREE.Color(hit?.color), even = Math.max(0.4, Math.min(1.3, 0.42 / (0.12 + tone.r * 0.2126 + tone.g * 0.7152 + tone.b * 0.0722)));
     const view = stageCameraAt(stage, time), camera = this.camera;
     camera.fov = view.fov; camera.aspect = input.width / input.height;
     camera.position.set(...view.position); camera.up.set(0, 1, 0); camera.lookAt(...view.target); camera.rotateZ(view.roll * DEG);
@@ -289,14 +292,16 @@ export class MotionStageRenderer {
         const material = mesh.material as THREE.MeshBasicMaterial;
         if (skin && material.map !== skin.texture) material.map = skin.texture;
         if (stage.rainbow && item.words !== undefined && mesh !== piece.sides) material.color.set(item.color ?? "#ffffff").lerp(new THREE.Color().setHSL((turn + 0.5) % 1, 1, 0.6), 0.7).multiplyScalar(item.strength ?? 1);
+        if (hit && item.words !== undefined && item.look !== "lit" && mesh !== piece.sides) material.color.set(hit.color).lerp(WHITE, hit.fresh * 0.6).multiplyScalar(item.strength ?? 1);
       }
     });
     stage.lights.forEach((light, i) => {
       const lamp = built.lights[i];
       lamp.color.set(light.color);
       if (stage.rainbow) lamp.color.setHSL((turn + i * 0.33) % 1, 1, 0.55);
+      if (hit) lamp.color.set(hit.color).lerp(WHITE, i === 1 ? 0.3 : hit.fresh * 0.25);
       if (detail) { const gray = lamp.color.r * 0.299 + lamp.color.g * 0.587 + lamp.color.b * 0.114; lamp.color.lerp(new THREE.Color(gray, gray, gray), detail.keep); }
-      lamp.intensity = (openings[i] ? light.strength * openings[i].level : stageLightAt(stage, i, frame)) * power;
+      lamp.intensity = (openings[i] ? light.strength * openings[i].level : stageLightAt(stage, i, frame)) * power * (hit ? (1 + hit.fresh * 0.6) * even : 1);
       lamp.shadow.intensity = detail ? detail.shadow : 1;
       lamp.map = thrown[i];
       const [aside, up] = beamWaver(light, time, stage.seed + i);
@@ -312,6 +317,12 @@ export class MotionStageRenderer {
       stage.lights.forEach((light, i) => { built.lights[i].penumbra = THREE.MathUtils.lerp(penumbraOf(light), 1, wash); built.lights[i].shadow.radius = 3 + wash * 6; });
     }
     if (stage.rainbow) built.ambient.color.setHSL((turn + 0.15) % 1, 0.7, 0.6);
+    if (hit) {
+      built.ambient.color.copy(tone);
+      const air = built.scene.background as THREE.Color;
+      air.set(stage.background).lerp(tone, (stage.mist ?? 0) * (0.5 + hit.fresh) * even);
+      (built.scene.fog as THREE.FogExp2 | null)?.color.copy(air);
+    }
     if (built.floor && stage.floor?.kind === "tiles") this.tiles(built.floor, stage, frame, turn);
     (stage.debris ?? []).forEach((debris, i) => this.scatter(built.debris[i], debris, stage, stage.seed + i * 101, time));
 
@@ -570,7 +581,7 @@ export class MotionStageRenderer {
   private async skin(item: StageItem, assetId: string | undefined, input: MotionStageRenderInput): Promise<Skin | null> {
     if (item.type && item.words !== undefined) item = { ...item, words: undefined, look: "lit", color: undefined };
     if (item.words === undefined && !assetId) return null;
-    const flat = item.look === "shape", gray = !flat && item.words === undefined && isTint(item.color), cover = item.cover && item.words === undefined ? [item.aspect ?? 1, item.border] : undefined, key = JSON.stringify([item.words, assetId, flat, gray, item.letter, cover]);
+    const flat = item.look === "shape", gray = !flat && item.words === undefined && isTint(item.color), cover = item.cover && item.words === undefined ? [item.aspect ?? 1, item.border] : undefined, key = JSON.stringify([item.words, assetId, flat, gray, item.letter, item.window, cover]);
     const moment = assetId && input.moving?.(assetId) ? input.time : undefined, kept = this.keep(key, moment);
     if (kept) return kept;
     const image = assetId ? await input.picture(assetId) : null;
@@ -583,6 +594,12 @@ export class MotionStageRenderer {
       if (item.letter) {
         const size = 400, letter = canvasOf(Math.ceil(box.width) + pad * 2, Math.round(size * LETTER_BOX)), ink = context(letter);
         ink.font = FONT; ink.fillStyle = "#fff"; ink.fillText(item.words, pad, letter.height * (1 - LETTER_FOOT));
+        if (image && !flat) {
+          const [from, to] = item.window ?? [0, 1], whole = letter.width / Math.max(0.01, to - from), [w, h] = sizeOf(image), fit = Math.max(whole / w, letter.height / h);
+          ink.globalCompositeOperation = "source-in";
+          ink.drawImage(image, (whole - w * fit) / 2 - from * whole, (letter.height - h * fit) / 2, w * fit, h * fit);
+          if (moment !== undefined) (image as Partial<ImageBitmap>).close?.();
+        }
         return this.store(key, letter, moment);
       }
       const width = Math.max(8, Math.ceil(box.actualBoundingBoxLeft + box.actualBoundingBoxRight)) + pad * 2, height = Math.max(8, Math.ceil(box.actualBoundingBoxAscent + box.actualBoundingBoxDescent)) + pad * 2;

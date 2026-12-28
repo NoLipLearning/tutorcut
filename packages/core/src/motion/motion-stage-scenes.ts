@@ -1,6 +1,7 @@
 import type { MotionAsset } from "./types";
 import type { MotionStage, StageCameraKey, StageIngredients, StageItem, StageVector } from "./motion-stage";
-import { actMix, actSmooth, stageLetters, type StageAmountKey } from "./motion-stage-acts";
+import { actMix, actSmooth, stageLetters, stageLetterWidth, type StageAmountKey } from "./motion-stage-acts";
+import { sceneHits } from "./motion-stage-cameras";
 
 /** The scenes where the picture itself comes apart, folds or gathers. `buildStage` in motion-stage.ts calls these. */
 export interface SceneTools {
@@ -150,10 +151,67 @@ const magnets: Build = (given, { base, side, wide, back, words, roll, every }) =
   };
 };
 
-export const PIECE_SCENES = { "reality-accordion": accordion, "frame-anatomy": anatomy, "gravity-collapse": collapse, "impossible-room": room, "memory-carousel": carousel, "magnetic-alphabet": magnets } as const satisfies Record<string, Build>;
+const flight: Build = (given, { base, side, wide, back, words, roll }) => {
+  const { duration } = given, ids = pagesOf(given), said = words.split(/\s+/).slice(0, 12), gap = 13, fov = 58, read = 8.6, slot = duration / said.length;
+  const tones = given.color ? [given.color] : ["#ff2a3c", "#19c8ff", "#ffc21f", "#a43bff", "#2fe37a"], fit = 2 * read * Math.tan((fov / 2) * DEG) * wide * 0.92;
+  // Each word is read first; then the camera shoots through it, and its letters jump out of the way.
+  const through = (k: number) => (k + 1) * slot - slot * 0.12, camera: StageCameraKey[] = [];
+  said.forEach((_, k) => {
+    const z = -k * gap, tilt = (k % 2 ? 1 : -1) * side, last = k === said.length - 1, from = k * slot;
+    camera.push({ time: from + (k ? slot * 0.1 : 0), position: [0.5 * tilt, 1.7, z + read], target: [0, 2, z - 2], fov, roll: 5 * tilt, focus: read, ease: "out" },
+      { time: last ? duration : from + slot * 0.62, position: [-0.3 * tilt, 1.95, z + read * (last ? 0.72 : 0.84)], target: [0, 2, z - 4], fov, roll: -3 * tilt, focus: read * 0.8, ease: "linear" });
+    if (!last) camera.push({ time: through(k), position: [0, 2, z + 0.4], target: [0, 2, z - 9], fov: 74, roll: 12 * tilt, focus: 7, ease: "in" });
+  });
+  const items = said.flatMap((word, k): StageItem[] => {
+    const letters = stageLetters(word, fit, 5.4 * Math.min(1.5, back), 2), z = -k * gap, last = k === said.length - 1, tone = tones[k % tones.length], own = letters.map((one) => (stageLetterWidth(one.letter) * one.height) / 2), from = Math.min(...letters.map((one, i) => one.x - own[i])), whole = Math.max(...letters.map((one, i) => one.x + own[i])) - from;
+    return letters.map((one, i) => {
+      const middle = Math.abs(one.x) < one.height * 0.2, to = middle ? 0 : Math.sign(one.x), id = `letter-${k}-${i}`, at: StageVector = [one.x, one.y, z], open: StageVector = [one.x * 1.25 + to * 3.4, one.y + (middle ? (roll(40 + k) < 0.5 ? -7 : 7) : (roll(60 + k * 20 + i) - 0.5) * 1.6), z + 1.2];
+      return { id, name: one.letter, words: one.letter, letter: true, ...(ids.length ? { assets: [ids[k % ids.length]], window: [(one.x - own[i] - from) / whole, (one.x + own[i] - from) / whole] as const } : {}), position: at, height: one.height, depth: 1.5, edge: [tone, tone, "#08080c"], look: "glow", strength: 0.96, color: ids.length ? "#ffffff" : given.letters || "#ffffff", shadow: false,
+        ...(last ? {} : { keys: [{ time: through(k) - Math.min(0.55, slot * 0.34), position: at, rotation: [0, 0, 0] as StageVector }, { time: through(k), position: open, rotation: [0, -to * 38, to * -9] as StageVector, ease: "in" as const }] }) };
+    });
+  });
+  const deep = -(said.length - 1) * gap;
+  return {
+    ...base, background: "#020206", mist: 0.14, mistColor: given.color ?? "#1a2350", ambient: 0.5, items, lights: [],
+    debris: [{ kind: "lines", amount: 0.35, speed: 26, colors: ["#ffffff", ...tones] }, { kind: "dust", amount: 0.5, speed: 1, colors: ["#ffffff"] }],
+    camera, blur: 0.12, glow: 0.35, rays: 0.35, raysFrom: [0, 5, deep - 14], shake: 0.4,
+  };
+};
+
+const mirror: Build = (given, { base, side, back, wide, words, stand }) => {
+  const { cast, duration } = given, fit = Math.min(8.4, 5.2 * wide * back), letters = stageLetters(words, fit, 3.6, 0), rows = [...new Set(letters.map((one) => one.y))].sort((a, b) => b - a), said = words.trim().split(/\s+/);
+  // The rows as `stageLetters` split them, each one solid piece of letters standing on the one below.
+  let next = 0;
+  const lines = rows.map((y) => { let left = letters.filter((one) => one.y === y).length; const line: string[] = []; while (left > 0 && next < said.length) { left -= [...said[next]].length; line.push(said[next++].toUpperCase()); } return line.join(" "); }).filter(Boolean);
+  const long = Math.max(...lines.map((line) => line.length)), tall = Math.min(1.75, 3.5 / lines.length, fit / (long * 0.72)), centre = lines.length * tall * 0.52;
+  const wheel = given.color ? [given.color, "#ffffff"] : ["#ff1f6b", "#16d5ff", "#ffd400", "#7a2bff", "#24ff7a", "#ff5a12"], turn = Math.floor(stageStart(given.seed) * wheel.length), colors = given.color ? wheel : [...wheel.slice(turn), ...wheel.slice(0, turn)];
+  return {
+    ...base, background: "#020203", mist: 0.16, ambient: 0.22, floor: { kind: "mirror", color: "#08080a" },
+    hits: { colors, ...(given.tempo || !given.beats?.length ? { every: Math.max(0.1, given.tempo || 0.5) } : { times: sceneHits(given) }) },
+    items: [
+      ...lines.map((line, i): StageItem => ({ id: `row-${i}`, name: line, words: line, position: [0, 0.02 + (lines.length - 1 - i) * tall * 1.02, 0], height: tall, depth: 0.75, look: "lit", color: given.letters || "#ffffff", shadow: true,
+        type: { shape: "crown", lines: 1, twist: 0, wave: 0, bevel: 0.03, side: "#d8d8e0", edge: "#ffffff", metal: 0.25, glow: 0.35, sparks: 0 } })),
+      ...cast.slice(0, 2).map((asset, i) => stand(asset, i, [(i ? 1 : -1) * side * (fit / 2 + 0.7), 0, 0.9], 2.5, { sway: 3 })),
+    ],
+    lights: [
+      { color: "#ffffff", strength: 230, position: [-5 * side, 6, 7], target: [0, 0.8, 0], angle: 36, shadow: true },
+      { color: "#ffffff", strength: 130, position: [6 * side, 3, 4], target: [0, 0.8, 0], angle: 40 },
+      { color: "#ffffff", strength: 420, position: [0, 6, -7], target: [0, 0.6, 0], angle: 46 },
+    ],
+    debris: [{ kind: "dust", amount: 0.35, speed: 0.25, colors: ["#ffffff"] }],
+    camera: [
+      { time: 0, position: [-3.4 * side, 0.55, 7.2 * back], target: [0, centre, 0], fov: 48, roll: -7 * side },
+      { time: duration, position: [3 * side, 1.5, 6.2 * back], target: [0, centre, 0], fov: 48, roll: 6 * side, ease: "linear" },
+    ],
+    blur: 0.12, glow: 0.5, rays: 0.12, raysFrom: [0, 3, -8], shake: 0.4,
+  };
+};
+const stageStart = (seed: number) => { const x = Math.sin(seed * 12.9898) * 43758.5453; return x - Math.floor(x); };
+
+export const PIECE_SCENES = { "reality-accordion": accordion, "frame-anatomy": anatomy, "gravity-collapse": collapse, "impossible-room": room, "memory-carousel": carousel, "magnetic-alphabet": magnets, "letter-flight": flight, "mirror-stage": mirror } as const satisfies Record<string, Build>;
 export type PieceSceneId = keyof typeof PIECE_SCENES;
 /** The extra controls each of them has. */
-export type SceneExtra = "pieces" | "moment" | "point";
+export type SceneExtra = "pieces" | "moment" | "point" | "tempo";
 export const SCENE_EXTRAS: Readonly<Record<string, readonly SceneExtra[]>> = {
-  "reality-accordion": ["pieces", "moment"], "frame-anatomy": ["pieces", "moment"], "gravity-collapse": ["pieces", "moment", "point"], "impossible-room": ["pieces"], "memory-carousel": ["pieces", "moment"], "magnetic-alphabet": ["moment"],
+  "reality-accordion": ["pieces", "moment"], "frame-anatomy": ["pieces", "moment"], "gravity-collapse": ["pieces", "moment", "point"], "impossible-room": ["pieces"], "memory-carousel": ["pieces", "moment"], "magnetic-alphabet": ["moment"], "mirror-stage": ["tempo"],
 };

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { MotionAsset } from "./types";
-import { stageFoldAngles, stageFoldPage, stageLetters, stagePulled, stageSwarmAt, stageVisitAt } from "./motion-stage-acts";
-import { buildStage, createStageComposition, rebuildStage, stageAssetIds, STAGE_DETAIL_LOOKS, STAGE_LOOKS, STAGE_PRESETS, stageBend, stageCameraAt, stageDetailAt, stageItemAt, stageLightAt, stageOf, stagePick, stageRandom, stageTypeAt, type StageIngredients, type StagePresetId } from "./motion-stage";
+import { sceneHits, STAGE_CAMERA_MOVES } from "./motion-stage-cameras";
+import { stageFoldAngles, stageFoldPage, stageLetters, stageLetterWidth, stagePulled, stageSwarmAt, stageVisitAt } from "./motion-stage-acts";
+import { buildStage, createStageComposition, rebuildStage, stageAssetIds, STAGE_DETAIL_LOOKS, STAGE_LOOKS, STAGE_PRESETS, stageBend, stageCameraAt, stageDetailAt, stageHitAt, stageItemAt, stageLightAt, stageOf, stagePick, stageRandom, stageTypeAt, type StageIngredients, type StagePresetId } from "./motion-stage";
 
 const asset = (id: string, width = 600, height = 900): MotionAsset => ({ id, type: "image", name: id, mediaId: id, width, height });
 const given = (extra: Partial<StageIngredients> = {}): StageIngredients => ({ cast: [asset("a"), asset("b")], pictures: [asset("p", 1600, 900), asset("q", 1600, 900)], words: "late night show", seed: 7, duration: 4, width: 1920, height: 1080, ...extra });
@@ -208,5 +209,45 @@ describe("pictures and soft light of a scene", () => {
     const soft = createStageComposition("projector-stage", { ...given, wash: 0.6 });
     expect(stageOf(rebuildStage(soft, { seed: 9 }))?.wash).toBe(0.6);
     expect(stageOf(rebuildStage(soft, { wash: 0 }))?.wash).toBeUndefined();
+  });
+
+  it("gives the room a new color at every hit: on the beats, or steadily without any", () => {
+    const on = buildStage("mirror-stage", given({ beats: [0.4, 1, 1.6] })), colors = on.hits!.colors, at = (time: number) => stageHitAt(on, time)!;
+    expect([0, 0.39, 0.4, 0.99, 1, 3].map((time) => colors.indexOf(at(time).color))).toEqual([0, 0, 1, 1, 2, 3]);
+    expect([at(0.2).fresh, at(0.4).fresh, at(3.9).fresh].map((value) => Math.round(value * 10) / 10)).toEqual([0, 1, 0]);
+    const steady = buildStage("mirror-stage", given({ beats: [0.4, 1, 1.6], tempo: 0.25 }));
+    expect([0, 0.25, 0.5].map((time) => colors.indexOf(stageHitAt(steady, time)!.color))).toEqual([0, 1, 2]);
+    expect(stageHitAt(buildStage("disco-title", given()), 1)).toBeNull();
+    expect(sceneHits({ duration: 2, beats: [-1, 0.5, 5] })).toEqual([0.5]);
+    expect(sceneHits({ duration: 1 })).toEqual([0, 0.5, 1]);
+  });
+
+  it.each(STAGE_CAMERA_MOVES.map((one) => one.id))("camera move %s fits a scene, stays above the floor, and is remembered", (camera) => {
+    for (const some of [given(), given({ beats: [0, 0.03, 0.5, 1.2, 4] }), given({ duration: 0.2 }), given({ width: 1080, height: 1920 })]) {
+      const own = buildStage("mirror-stage", some), stage = buildStage("mirror-stage", { ...some, camera }), times = stage.camera.map((key) => key.time);
+      expect(stage.camera).not.toEqual(own.camera);
+      expect(JSON.stringify(stage)).not.toMatch(/NaN|null/);
+      expect(times).toEqual([...times].sort((a, b) => a - b));
+      expect([times[0], Math.max(...times) >= some.duration]).toEqual([0, true]);
+      for (const key of stage.camera) expect(key.position[1]).toBeGreaterThan(0.3);
+      expect(stage.recipe?.camera).toBe(camera);
+    }
+    const made = createStageComposition("mirror-stage", { ...given({ camera, tempo: 0.7 }), frameRate: 30 });
+    expect(stageOf(rebuildStage(made, { words: "other" }))?.recipe).toMatchObject({ camera, tempo: 0.7, words: "other" });
+    expect(stageOf(rebuildStage(made, { camera: "" }))?.camera).toEqual(buildStage("mirror-stage", given({ tempo: 0.7 })).camera);
+  });
+
+  it("flies through one word after another, with one picture running across the letters of a word", () => {
+    const stage = buildStage("letter-flight", given()), first = stage.items.filter((item) => item.id.startsWith("letter-0-")), second = stage.items.filter((item) => item.id.startsWith("letter-1-"));
+    expect([first, second].map((items) => items.map((item) => item.name).join(""))).toEqual(["LATE", "NIGHT"]);
+    expect([first[0].assets, second[0].assets]).toEqual([["p"], ["q"]]);
+    expect(first[0].window![0]).toBeCloseTo(0);
+    expect(first[3].window![1]).toBeCloseTo(1);
+    for (let i = 1; i < 4; i++) expect(first[i].window![0]).toBeCloseTo(first[i - 1].window![1], 5);
+    expect(stageLetterWidth("I")).toBeLessThan(stageLetterWidth("W"));
+    // When the camera is at a word, no letter of it is in the way.
+    const through = first[0].keys![1].time, camera = stageCameraAt({ ...stage, shake: 0 }, through);
+    for (const item of first) { const [x, y] = item.keys![1].position!; expect(Math.hypot(x - camera.position[0], y + item.height / 2 - camera.position[1])).toBeGreaterThan(2.5); }
+    expect(stage.items.filter((item) => item.id.startsWith("letter-2-")).every((item) => !item.keys)).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 import { createMotionScene3DLayer } from "./motion-scene3d";
 import type { StageItemKey, StageOrbit, StagePull, StageSheet, StageSwarm, StageVisit } from "./motion-stage-acts";
+import { STAGE_CAMERA_MOVES } from "./motion-stage-cameras";
 import { PIECE_SCENES, type PieceSceneId } from "./motion-stage-scenes";
 import type { MotionAsset, MotionComposition } from "./types";
 
@@ -108,6 +109,8 @@ export interface StageItem {
   readonly border?: string;
   /** `words` is one letter that keeps its own size next to others: a comma stays small. */
   readonly letter?: boolean;
+  /** For a letter with a picture inside: the part of the picture's width it shows, 0 to 1, so that a word shows one picture. */
+  readonly window?: readonly [from: number, to: number];
   /** Turns about its bottom edge first and is then rolled into place, like the flap of a box. */
   readonly hinged?: boolean;
   readonly keys?: readonly StageItemKey[];
@@ -312,6 +315,20 @@ export interface StageRecipe {
   readonly pointY?: number;
   /** As `MotionStage.wash`. */
   readonly wash?: number;
+  /** One of `STAGE_CAMERA_MOVES`. Empty: the scene's own. */
+  readonly camera?: string;
+  /** Seconds between two hits. 0: on the beats in `beats`, or twice a second without any. */
+  readonly tempo?: number;
+  /** Beats of the music, in seconds from the start of the scene. */
+  readonly beats?: readonly number[];
+}
+/** A new color for the whole room at every hit, with a short flash. */
+export interface StageHits {
+  readonly colors: readonly string[];
+  /** Seconds, in order. */
+  readonly times?: readonly number[];
+  /** Or steadily, this many seconds apart. */
+  readonly every?: number;
 }
 
 export interface MotionStage {
@@ -349,6 +366,8 @@ export interface MotionStage {
   readonly vignette?: number;
   /** Turns of the color wheel per second for every light. */
   readonly rainbow?: number;
+  /** Every light, the haze and flat words take the color of the last hit. */
+  readonly hits?: StageHits;
   readonly pull?: StagePull;
 }
 
@@ -430,6 +449,16 @@ export function stageItemAt(stage: MotionStage, item: StageItem, time: number): 
   };
 }
 
+/** The color of the room at a moment and how fresh it is: 1 right at the hit, soon 0. */
+export function stageHitAt(stage: Pick<MotionStage, "hits">, time: number): { readonly color: string; readonly fresh: number } | null {
+  const hits = stage.hits;
+  if (!hits?.colors.length) return null;
+  const at = time + 1e-4, every = Math.max(0.05, hits.every ?? 0.5);
+  let count = 0, last = 0;
+  if (hits.times?.length) for (const one of hits.times) { if (one > at) break; count++; last = one; }
+  else { count = Math.floor(at / every); last = count * every; }
+  return { color: hits.colors[count % hits.colors.length], fresh: count || !hits.times?.length ? Math.exp(-(at - last) * 7) : 0 };
+}
 /** What is left of a light at this frame, 0 to a bit over 1. */
 export function stageLightAt(stage: MotionStage, index: number, frame: number): number {
   const light = stage.lights[index], flicker = light.flicker ?? 0;
@@ -493,6 +522,8 @@ export const STAGE_PRESETS = [
   { id: "impossible-room", label: "Impossible Room", description: "Walls, floors and ceilings fold open into the next room while the camera keeps moving", pictures: true, words: false },
   { id: "memory-carousel", label: "Memory Carousel", description: "Photos circle a person, and one after another comes forward and fills the screen", pictures: true, words: false },
   { id: "magnetic-alphabet", label: "Magnetic Alphabet", description: "Letters swarm, collide and snap together. Write FIRST / SECOND to turn one phrase into another", pictures: true, words: true },
+  { id: "letter-flight", label: "Letter Flight", description: "The camera shoots through one giant word after another, with your clips playing inside the letters", pictures: true, words: true },
+  { id: "mirror-stage", label: "Mirror Stage", description: "Chunky solid words on a wide black mirror, and the whole room changes color on every beat", pictures: false, words: true },
 ] as const;
 export type StagePresetId = (typeof STAGE_PRESETS)[number]["id"];
 
@@ -523,6 +554,9 @@ export interface StageIngredients {
   readonly pointX?: number;
   readonly pointY?: number;
   readonly wash?: number;
+  readonly camera?: string;
+  readonly tempo?: number;
+  readonly beats?: readonly number[];
 }
 
 const shape = (asset: MotionAsset | undefined) => (asset?.width && asset.height ? asset.width / asset.height : undefined);
@@ -564,7 +598,7 @@ function dressed(stage: MotionStage, { look, detail: asked, opening, words = "",
 
 /** Builds one of the ready-made scenes. Anything missing (no cut-out, no picture) is left out or replaced, never an error. */
 export function buildStage(preset: StagePresetId, given: StageIngredients): MotionStage {
-  const stage = dressed(plainStage(preset, given), given), light = given.light ?? 1, blur = given.blur ?? 1, shake = given.shake ?? 1;
+  const own = dressed(plainStage(preset, given), given), move = STAGE_CAMERA_MOVES.find(({ id }) => id === given.camera), stage = move ? { ...own, camera: move.path(own, given) } : own, light = given.light ?? 1, blur = given.blur ?? 1, shake = given.shake ?? 1;
   return {
     ...stage,
     lights: stage.lights.map((one) => ({ ...one, strength: one.strength * light })),
@@ -576,6 +610,7 @@ export function buildStage(preset: StagePresetId, given: StageIngredients): Moti
       letters: given.letters ?? "", lines: Math.max(0, Math.round(given.lines ?? 0)),
       ...(given.look ? { look: given.look } : {}), ...(given.detail ? { detail: given.detail } : {}), ...(given.opening ? { opening: true } : {}),
       ...(given.pieces !== undefined ? { pieces: given.pieces } : {}), ...(given.moment !== undefined ? { moment: given.moment } : {}), ...(given.pointX !== undefined ? { pointX: given.pointX } : {}), ...(given.pointY !== undefined ? { pointY: given.pointY } : {}), ...(given.wash ? { wash: given.wash } : {}),
+      ...(given.camera ? { camera: given.camera } : {}), ...(given.tempo ? { tempo: given.tempo } : {}), ...(given.beats?.length ? { beats: given.beats } : {}),
     },
   };
 }

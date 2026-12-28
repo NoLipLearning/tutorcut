@@ -175,6 +175,8 @@ const wideOf = (letter: string) => { const plain = letter.normalize("NFD")[0]; r
 export const LETTER_BOX = 1.24, LETTER_FOOT = 0.18;
 
 export interface StageLetter { readonly letter: string; /** Middle of the bottom edge. */ readonly x: number; readonly y: number; readonly height: number }
+/** Width of a letter as a share of its item's height. */
+export const stageLetterWidth = (letter: string) => wideOf(letter) / LETTER_BOX;
 /** Sets words in rows of loose letters around x = 0, `middle` high, as large as fits. */
 export function stageLetters(words: string, wide: number, tall: number, middle: number): StageLetter[] {
   const said = words.toUpperCase().trim().split(/\s+/).filter(Boolean), long = (text: string) => [...text].reduce((sum, letter) => sum + wideOf(letter), 0);
