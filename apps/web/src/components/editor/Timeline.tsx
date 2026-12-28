@@ -1767,6 +1767,10 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
                 const rawData = e.dataTransfer.getData("application/json");
                 if (!rawData) return;
                 const data = JSON.parse(rawData);
+                if (typeof data?.libraryId === "string") {
+                  void import("../../services/my-library").then(({ placeFromLibrary }) => placeFromLibrary(data.libraryId, snappedTime));
+                  return;
+                }
                 if (typeof data?.sequenceId === "string") {
                   void placeSequenceOnTimeline(data.sequenceId, undefined, snappedTime);
                   return;

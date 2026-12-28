@@ -1,3 +1,4 @@
+import { shapeName } from "../../services/callouts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Clip, MediaItem, PlanarTrackData, Project, Rectangle, TrackingData } from "@openreel/core";
 import { trackQualityRuns } from "@openreel/core/video/motion-track-data";
@@ -30,7 +31,7 @@ function nameOf(project: Project, id: string, t: (key: string) => string): strin
   const text = project.textClips?.find((clip) => clip.id === id);
   if (text) return `${t("Text")}: ${text.text}`;
   const shape = project.shapeClips?.find((clip) => clip.id === id);
-  if (shape) return t(shape.shapeType === "arrow" ? "Arrow" : shape.shapeType === "circle" ? "Circle" : shape.shapeType === "rectangle" ? "Frame" : "Shape");
+  if (shape) return t(shapeName(shape));
   if (project.svgClips?.some((clip) => clip.id === id) || project.stickerClips?.some((clip) => clip.id === id)) return t("Sticker");
   const clip = project.timeline.tracks.flatMap((track) => track.clips).find((one) => one.id === id);
   return project.mediaLibrary.items.find((item) => item.id === clip?.mediaId)?.name ?? t("Clip");

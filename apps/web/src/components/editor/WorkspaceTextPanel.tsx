@@ -1,3 +1,4 @@
+import { themedText } from "../../stores/theme-kit-store";
 import { useSimpleScreen } from "../../stores/screen-store";
 import { CalloutKinds } from "./SimpleRail";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
@@ -191,7 +192,7 @@ export function WorkspaceTextPanel({
                 className="workspace-add-text"
                 aria-label={t("Add plain text")}
                 onClick={() => {
-                  void add("New Title", defaultStyle);
+                  void add("New Title", { ...defaultStyle, ...themedText() });
                 }}
               >
                 <span className="workspace-add-text-icon" aria-hidden="true">T</span>

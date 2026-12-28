@@ -113,13 +113,13 @@ function renderMotion(payload: MotionPreviewPayload, input: RenderInput): Promis
         : 0;
   const localTime = offset + Math.min(progress * (seconds + LOOP_HOLD_SECONDS), seconds);
   const animated = getAnimatedTransform(target.transform, keyframes, localTime);
-  // "regular" clips keep pixel positions in project space; text, shape, svg and sticker clips keep them as canvas fractions.
+  // "regular" clips keep pixels from the middle of the frame; titles, shapes and stickers shares from its top left corner.
   const pixels = target.kind === "regular";
   const transform = {
     ...animated,
     position: {
-      x: pixels ? (animated.position.x * canvas.width) / target.canvas.width : animated.position.x * canvas.width,
-      y: pixels ? (animated.position.y * canvas.height) / target.canvas.height : animated.position.y * canvas.height,
+      x: pixels ? (animated.position.x * canvas.width) / target.canvas.width : (animated.position.x - 0.5) * canvas.width,
+      y: pixels ? (animated.position.y * canvas.height) / target.canvas.height : (animated.position.y - 0.5) * canvas.height,
     },
   };
   drawFrameWithTransform(ctx as unknown as CanvasRenderingContext2D, frame, transform, canvas.width, canvas.height);

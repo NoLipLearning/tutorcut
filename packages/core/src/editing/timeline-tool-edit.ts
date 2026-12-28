@@ -1,3 +1,4 @@
+import { isExitKey } from "./one-click-keys";
 import { clipHold, resizeHold, withHold } from "./clip-hold";
 import { clonePlain } from "./clone-plain";
 import { reconcileGraphicInstances } from "../graphic-templates/instances";
@@ -141,7 +142,7 @@ export function resizeKeys(item: Item, duration: number): Item {
     ...item,
     duration,
     keyframes: item.keyframes.map((key: Keyframe) =>
-      key.id.startsWith("kf-exit-")
+      isExitKey(key)
         ? {
             ...key,
             time: Math.max(

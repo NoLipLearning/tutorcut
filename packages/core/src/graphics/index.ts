@@ -5,3 +5,5 @@ export * from "./sticker-library";
 export * from "./svg-animation-presets";
 export * from "./svg-raster";
 export * from "./shape-path";
+export { shapeHasBox } from "./draw-shape";
+export * from "./lens";

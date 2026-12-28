@@ -23,6 +23,7 @@ import type {
   ShapeStyle,
   FillStyle,
   StrokeStyle,
+  ShapeLens,
   VisualizerSettings,
 } from "@openreel/core";
 import {
@@ -35,6 +36,7 @@ import {
   ShaderParamFields,
 } from "./ShaderControls";
 import { ColorSelector } from "../../../motion/components/primitives";
+import { shapeName } from "../../../services/callouts";
 import { useT } from "@openreel/i18n/react";
 
 const ColorField: React.FC<{
@@ -159,9 +161,33 @@ function VisualizerControls({ clipId, settings }: { clipId: string; settings: Vi
   );
 }
 
+const LENS_CHOICES: readonly [ShapeLens["kind"], string, string][] = [
+  ["blur", "Blur", "Blur strength"], ["pixels", "Pixelate", "Square size"], ["light", "Spotlight", "Darkness around it"], ["magnify", "Magnifier", "Enlarge"], ["marker", "Highlight", "Marker strength"],
+];
+
+/** What a callout does to the picture under it. */
+function LensControls({ lens, color, onChange, onColor }: { lens: ShapeLens; color: string; onChange: (lens: ShapeLens) => void; onColor: (color: string) => void }) {
+  const t = useT(), [, , amountLabel] = LENS_CHOICES.find(([kind]) => kind === lens.kind) ?? LENS_CHOICES[0];
+  return (
+    <Card className="min-w-0 space-y-3 rounded-[7px] border border-transparent bg-bg-2 p-3 text-fg shadow-none">
+      <div className="flex items-center justify-between gap-3 text-[12px] text-fg-2">
+        <span>{t("What it does")}</span>
+        <Select value={lens.kind} onValueChange={(kind) => onChange({ ...lens, kind: kind as ShapeLens["kind"] })}>
+          <SelectTrigger aria-label={t("What it does")} className="h-[30px] w-[150px] text-xs"><SelectValue /></SelectTrigger>
+          <SelectContent>{LENS_CHOICES.map(([kind, label]) => <SelectItem key={kind} value={kind}>{t(label)}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      <SliderField label={t(amountLabel)} value={lens.amount} min={lens.kind === "marker" ? 5 : 0} unit={lens.kind === "magnify" ? "" : "%"} onChange={(amount) => onChange({ ...lens, amount })} />
+      <SliderField label={t("Soft edge")} value={lens.edge ?? 0} unit="%" onChange={(edge) => onChange({ ...lens, edge })} />
+      {lens.kind === "marker" && <ColorField label={t("Color")} value={color} onChange={onColor} />}
+    </Card>
+  );
+}
+
 const ShapeTypeDisplay: React.FC<{
   shapeType: string;
-}> = ({ shapeType }) => {
+  name: string;
+}> = ({ shapeType, name }) => {
   const t = useT();
   const shapeIcons: Record<string, React.ReactNode> = {
     rectangle: <Square size={16} />,
@@ -179,8 +205,8 @@ const ShapeTypeDisplay: React.FC<{
         {shapeIcons[shapeType] || <Square size={16} />}
       </div>
       <div className="flex flex-col gap-0.5">
-        <span className="text-[12px] leading-5 text-fg font-medium capitalize">
-          {shapeType}
+        <span className="text-[12px] leading-5 text-fg font-medium">
+          {t(name)}
         </span>
         <span className="text-fg-2 font-normal text-[9px]">
           {t("Shape clip")}
@@ -238,6 +264,8 @@ export const ShapeSection: React.FC<ShapeSectionProps> = ({ clipId }) => {
     [clipId, project.id],
   );
 
+  const lens = shapeClip?.style.lens;
+
   if (!shapeClip) {
     return (
       <div className="p-4 text-center">
@@ -251,17 +279,19 @@ export const ShapeSection: React.FC<ShapeSectionProps> = ({ clipId }) => {
 
   return (
     <fieldset key={`${project.id}:${clipId}`} className="min-w-0 space-y-4 border-0 p-0" disabled={exporting || operationLocked || !project.timeline.tracks.some(track => track.id === shapeClip.trackId && !track.locked)}>
-      {shapeClip.visualizer ? <VisualizerControls clipId={clipId} settings={shapeClip.visualizer} /> : <ShapeTypeDisplay shapeType={shapeType} />}
+      {shapeClip.visualizer ? <VisualizerControls clipId={clipId} settings={shapeClip.visualizer} /> : <ShapeTypeDisplay shapeType={shapeType} name={shapeName(shapeClip)} />}
+      {lens && <LensControls lens={lens} color={style.fill?.color || "#ffe94a"} onChange={(next) => handleStyleChange({ lens: next })} onColor={(color) => handleStyleChange({ fill: { ...style.fill, type: "solid", color } })} />}
 
-      <Card className="min-w-0 rounded-[7px] border shadow-none border-transparent bg-bg-2 text-fg p-3">
+      {!lens && <Card className="min-w-0 rounded-[7px] border shadow-none border-transparent bg-bg-2 text-fg p-3">
         <div className="space-y-2">
           <span className="text-[12px] leading-5 text-fg font-medium">
             {t("Fill")}
           </span>
           {!shapeClip.visualizer && <ToggleGroup type="single"
-            aria-label={t("Fill Type")} className="grid grid-cols-2 gap-1"
-            value={style.fill?.type === "shader" ? "shader" : "solid"}
+            aria-label={t("Fill Type")} className="grid grid-cols-3 gap-1"
+            value={style.fill?.type === "shader" || style.fill?.type === "none" ? style.fill.type : "solid"}
             onValueChange={(fillType) => {
+              if (fillType === "none") handleStyleChange({ fill: { ...style.fill, type: "none" } });
               if (fillType !== "solid" && fillType !== "shader") return;
               if (fillType === "shader") {
                 const shader = createDefaultEditorShader(
@@ -288,6 +318,7 @@ export const ShapeSection: React.FC<ShapeSectionProps> = ({ clipId }) => {
               });
             }}
           >
+            <ToggleGroupItem value="none" className="h-[30px] text-xs">{t("None")}</ToggleGroupItem>
             <ToggleGroupItem value="solid" className="h-[30px] text-xs">{t("Solid")}</ToggleGroupItem>
             <ToggleGroupItem value="shader" className="h-[30px] text-xs">{t("Shader")}</ToggleGroupItem>
           </ToggleGroup>}
@@ -339,7 +370,7 @@ export const ShapeSection: React.FC<ShapeSectionProps> = ({ clipId }) => {
             unit="%"
           />
         </div>
-      </Card>
+      </Card>}
 
       {!shapeClip.visualizer && <Card className="min-w-0 rounded-[7px] border shadow-none border-transparent bg-bg-2 text-fg p-3">
         <div className="space-y-2">
@@ -412,7 +443,7 @@ export const ShapeSection: React.FC<ShapeSectionProps> = ({ clipId }) => {
         </Card>
       )}
 
-      <Card className="min-w-0 rounded-[7px] border shadow-none border-transparent bg-bg-2 text-fg p-3">
+      {!lens && <Card className="min-w-0 rounded-[7px] border shadow-none border-transparent bg-bg-2 text-fg p-3">
         <div className="space-y-2">
           <span className="text-[12px] leading-5 text-fg font-medium">
             {t("Shadow")}
@@ -484,7 +515,7 @@ export const ShapeSection: React.FC<ShapeSectionProps> = ({ clipId }) => {
             unit="px"
           />
         </div>
-      </Card>
+      </Card>}
     </fieldset>
   );
 };

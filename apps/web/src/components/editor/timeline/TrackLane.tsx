@@ -283,7 +283,8 @@ export const TrackLane: React.FC<TrackLaneProps> = React.memo(function TrackLane
           !data ||
           typeof data !== "object" ||
           ((typeof data.mediaId !== "string" || !data.mediaId.trim()) &&
-            (typeof data.sequenceId !== "string" || !data.sequenceId.trim()))
+            (typeof data.sequenceId !== "string" || !data.sequenceId.trim()) &&
+            typeof data.libraryId !== "string")
         ) {
           return;
         }
@@ -300,6 +301,11 @@ export const TrackLane: React.FC<TrackLaneProps> = React.memo(function TrackLane
             snapSettings,
             pixelsPerSecond,
           );
+          if (typeof data.libraryId === "string") {
+            // Something out of "My library" goes in front of what is there, so only the time counts.
+            void import("../../../services/my-library").then(({ placeFromLibrary }) => placeFromLibrary(data.libraryId, snapResult.time));
+            return;
+          }
           if (typeof data.sequenceId === "string") {
             // A sequence dragged from the Project panel is nested at the drop point.
             void placeSequenceOnTimeline(data.sequenceId, track.id, snapResult.time);

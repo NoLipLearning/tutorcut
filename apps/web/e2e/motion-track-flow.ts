@@ -113,7 +113,7 @@ async function pickTarget(page: Page, namePattern: RegExp): Promise<void> {
 }
 
 export async function attachToShape(page: Page, mode: "Follow motion" | "Pin to object"): Promise<void> {
-  await pickTarget(page, /Shape/);
+  await pickTarget(page, /^Rectangle/);
   await page.getByRole("radio", { name: mode }).click();
   const apply = page.getByRole("button", { name: /Apply Tracking to Clip|Update Tracking/ });
   await apply.scrollIntoViewIfNeeded();

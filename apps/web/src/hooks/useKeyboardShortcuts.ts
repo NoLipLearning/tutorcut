@@ -1,3 +1,4 @@
+import { themedText } from "../stores/theme-kit-store";
 import { addClipMarkerAtPlayhead } from "../services/clip-marker-commands";
 import { v4 as uuidv4 } from "uuid";
 import { planRippleTrimToPlayhead } from "@openreel/core";
@@ -550,7 +551,7 @@ export function useKeyboardShortcuts() {
         void runEdit("Add title", async () => {
           const created = await insertTimelineOverlay(time, 5, (trackId) =>
             useProjectStore.getState().createTextClip(trackId, time, "New Title", 5, {
-              fontSize: 96, fontWeight: 800, letterSpacing: -1,
+              fontSize: 96, fontWeight: 800, letterSpacing: -1, ...themedText(),
             }),
           );
           if (created) {

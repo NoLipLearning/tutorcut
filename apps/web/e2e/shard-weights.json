@@ -208,5 +208,8 @@
  "fallback-nowebgpu|fallback-color-wb-eyedropper.spec.ts fallback: white balance eyedropper neutralises the sampled grey as one undo step; Esc cancels": 16,
  "fallback-nowebgpu|fallback-color-wb-eyedropper.spec.ts fallback: white balance eyedropper on real footage neutralises a patch under a cast + contrast (pipeline v2)": 13,
  "fallback-software|fallback-color-wb-eyedropper.spec.ts fallback: white balance eyedropper neutralises the sampled grey as one undo step; Esc cancels": 26,
- "fallback-software|fallback-color-wb-eyedropper.spec.ts fallback: white balance eyedropper on real footage neutralises a patch under a cast + contrast (pipeline v2)": 15
+ "fallback-software|fallback-color-wb-eyedropper.spec.ts fallback: white balance eyedropper on real footage neutralises a patch under a cast + contrast (pipeline v2)": 15,
+ "gpu|callouts-library.spec.ts every callout looks the same in the preview and the export, at rest and while it comes in": 110,
+ "gpu|callouts-library.spec.ts things in the picture are picked up where they are": 20,
+ "gpu|callouts-library.spec.ts an intro and a theme saved in one project are used in another, and come back out of a file": 80
 }

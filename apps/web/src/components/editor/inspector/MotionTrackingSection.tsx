@@ -1,3 +1,4 @@
+import { shapeName } from "../../../services/callouts";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   Alert, AlertDescription, AlertTitle, Button, Card, Checkbox,
@@ -98,7 +99,7 @@ function MotionTrackingControls({ clipId }: { clipId: string }) {
   const choices = [
     ...project.timeline.tracks.filter(track => track.type !== "audio").flatMap(track => track.clips.filter(clip => project.mediaLibrary.items.find(item => item.id === clip.mediaId)?.type !== "audio").map(clip => ({ id: clip.id, label: project.mediaLibrary.items.find(item => item.id === clip.mediaId)?.name ?? track.name, locked: track.locked }))),
     ...(project.textClips ?? []).map(clip => ({ id: clip.id, label: `Title · ${clip.text}`, locked: project.timeline.tracks.find(track => track.id === clip.trackId)?.locked })),
-    ...(project.shapeClips ?? []).map(clip => ({ id: clip.id, label: `Shape · ${clip.shapeType}`, locked: project.timeline.tracks.find(track => track.id === clip.trackId)?.locked })),
+    ...(project.shapeClips ?? []).map(clip => ({ id: clip.id, label: t(shapeName(clip)), locked: project.timeline.tracks.find(track => track.id === clip.trackId)?.locked })),
     ...(project.svgClips ?? []).map(clip => ({ id: clip.id, label: "SVG", locked: project.timeline.tracks.find(track => track.id === clip.trackId)?.locked })),
     ...(project.stickerClips ?? []).map(clip => ({ id: clip.id, label: "Sticker", locked: project.timeline.tracks.find(track => track.id === clip.trackId)?.locked })),
   ];

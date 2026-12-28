@@ -298,6 +298,13 @@ const RichTextSection: React.FC<RichTextSectionProps> = ({ clipId, clip }) => {
               <Num label={t("Box padding Y")} unit="px" min={0} max={400} value={style.backgroundBox.paddingY} onChange={(paddingY) => setBox({ ...style.backgroundBox!, paddingY })} />
               <Num label={t("Box radius")} unit="px" min={0} max={400} value={style.backgroundBox.radius} onChange={(radius) => setBox({ ...style.backgroundBox!, radius })} />
             </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] text-fg-2">{t("Speech bubble tip")}</span>
+              <Toggle word label={t("Speech bubble tip")} pressed={!!style.backgroundBox.tail}
+                onClick={() => setBox({ ...style.backgroundBox!, tail: style.backgroundBox!.tail ? undefined : { x: -style.fontSize * 1.5, y: style.fontSize * 2.5 } })}>
+                {style.backgroundBox.tail ? t("On") : t("Off")}
+              </Toggle>
+            </div>
           </>
         )}
       </div>

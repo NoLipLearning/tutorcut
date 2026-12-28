@@ -1,3 +1,4 @@
+import { isOneClickKey } from "../editing/one-click-keys";
 import type {
   Action,
   TimelineAction,
@@ -702,6 +703,8 @@ export class InverseActionGenerator {
       clipId: action.params.clipId,
       transform: structuredClone(clip.transform),
       replace: true,
+      // A one-click animation comes along with the clip, so it goes back with it too.
+      ...(clip.keyframes?.some(isOneClickKey) ? { keyframes: structuredClone(clip.keyframes) } : {}),
     });
   }
 

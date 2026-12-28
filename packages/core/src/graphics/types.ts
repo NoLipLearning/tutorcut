@@ -168,6 +168,20 @@ export interface ShapeStyle {
   /** Material parameters used when ShapeType is one of the mesh-*
    *  3D primitives. Ignored for 2D shapes. */
   readonly material3d?: Material3DStyle;
+  /** Lines, corners and an arrow's head keep their size when the shape is made longer or wider (shapes with `extent`). */
+  readonly keepLines?: boolean;
+  /** The shape shows what lies under it, changed, instead of its fill. See graphics/lens.ts. */
+  readonly lens?: ShapeLens;
+}
+
+export const LENS_KINDS = ["blur", "pixels", "light", "magnify", "marker"] as const;
+
+export interface ShapeLens {
+  readonly kind: (typeof LENS_KINDS)[number];
+  /** 0 to 100: how blurred, how coarse, how dark the rest gets, how much larger, or how strong the marker. */
+  readonly amount: number;
+  /** 0 to 100: how softly the edge ends. */
+  readonly edge?: number;
 }
 
 export interface CornerRadii {

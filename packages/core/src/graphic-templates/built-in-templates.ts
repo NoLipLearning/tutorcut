@@ -194,6 +194,8 @@ const lowerThirdModern = make(
     param("tagColor", "Tag color", "color", "#ef4444", [{ layerId: "tagBg", property: "fill" }], "Tag"),
     param("tabColor", "Accent color", "color", "#2563eb", [{ layerId: "tab", property: "fill" }], "Style"),
     param("boxColor", "Box color", "color", "#ffffff", [{ layerId: "box", property: "fill" }], "Style"),
+    param("nameColor", "Name color", "color", "#0f172a", [{ layerId: "name", property: "textColor" }], "Style"),
+    param("taglineColor", "Tagline color", "color", "#475569", [{ layerId: "tagline", property: "textColor" }], "Style"),
   ],
 );
 

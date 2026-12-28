@@ -157,6 +157,19 @@ function roundedRect(ctx: Ctx, x: number, y: number, w: number, h: number, radiu
   ctx.closePath();
 }
 
+/** Adds the tip of a speech bubble to the box already on the path. It starts inside the box, so one fill covers both. */
+function bubbleTail(ctx: Ctx, cx: number, cy: number, w: number, h: number, radius: number, tail: { readonly x: number; readonly y: number }): void {
+  const wide = Math.min(w, h) * 0.22, inset = Math.max(wide, Math.min(radius, w / 2, h / 2) * 0.5), reachX = Math.max(0, w / 2 - inset), reachY = Math.max(0, h / 2 - inset);
+  const rootX = Math.max(-reachX, Math.min(reachX, tail.x)), rootY = Math.max(-reachY, Math.min(reachY, tail.y)), dx = tail.x - rootX, dy = tail.y - rootY, length = Math.hypot(dx, dy);
+  if (length < 1) return;
+  // The same way round as the box: the other way would cut a hole where they overlap.
+  const sideX = (-dy / length) * wide, sideY = (dx / length) * wide;
+  ctx.moveTo(cx + rootX - sideX, cy + rootY - sideY);
+  ctx.lineTo(cx + tail.x, cy + tail.y);
+  ctx.lineTo(cx + rootX + sideX, cy + rootY + sideY);
+  ctx.closePath();
+}
+
 export interface RichDrawOptions {
   readonly layout: RichLayout;
   readonly style: TextStyle;
@@ -208,6 +221,7 @@ export function drawRichText(ctx: Ctx, options: RichDrawOptions): void {
     const h = layout.height + box.paddingY * 2;
     const x = legacy ? -((bounds.right - bounds.left) / 2) - box.paddingX : bounds.left - box.paddingX;
     roundedRect(ctx, x, bounds.top - box.paddingY, w, h, box.radius);
+    if (box.tail) bubbleTail(ctx, x + w / 2, bounds.top - box.paddingY + h / 2, w, h, box.radius, box.tail);
     ctx.fill();
   }
   ctx.restore();

@@ -31,12 +31,12 @@ import {
   SVG_RASTER_PAD,
   type Clip,
   applyInputTransformToBitmap,
-  drawShapePathCentered,
+  graphicsEngine,
 } from "@openreel/core";
 import type { SubtitleStyle } from "@openreel/core";
 import { applyObjectRemovalToBitmap, clipHasObjectRemoval } from "@openreel/core/video/content-aware-fill/apply";
 import { drawOverlayLayerWithBlend, overlayBlendAlpha, clipHasWarp, applyWarpStabilizer, getSpeedEngine, type BlendMode } from "@openreel/core";
-import { drawVisualizer, visualizerLevelsAt } from "@openreel/core/audio/visualizer";
+import { visualizerLevelsAt } from "@openreel/core/audio/visualizer";
 import { samplePositionPath } from "@openreel/core/animation/spatial-path";
 import { displayLayoutWidth, normalizeSequencePar, withDisplaySpace } from "@openreel/core/video/sequence-par";
 import {
@@ -1275,147 +1275,12 @@ const renderShapeOnly = (
   canvasHeight: number,
   time: number,
 ): void => {
-  const { shapeType, style, transform } = shapeClip;
-
-  ctx.save();
-
-  const posX = transform.position.x * canvasWidth;
-  const posY = transform.position.y * canvasHeight;
-
-  ctx.translate(posX, posY);
-  ctx.rotate((transform.rotation * Math.PI) / 180);
-  ctx.scale(transform.scale.x, transform.scale.y);
-  const alpha = transform.opacity * overlayBlendAlpha(shapeClip);
-  ctx.globalAlpha = alpha;
-
-  if (style.shadow?.blur && style.shadow.blur > 0) {
-    ctx.shadowColor = style.shadow.color || "#000000";
-    ctx.shadowBlur = style.shadow.blur;
-    ctx.shadowOffsetX = style.shadow.offsetX || 0;
-    ctx.shadowOffsetY = style.shadow.offsetY || 0;
-  }
-
-  const baseSize = Math.min(canvasWidth, canvasHeight);
-  const shapeSize = baseSize * 0.15;
-  const halfSize = shapeSize / 2;
-  // An authored extent (editing-template overlays) sizes the box in 1080-line units; the anchor sits on the position.
-  const box =
-    shapeClip.extent && (shapeType === "rectangle" || shapeType === "circle" || shapeType === "ellipse" || shapeType === "line")
-      ? { w: (shapeClip.extent.width * baseSize) / 1080, h: (shapeClip.extent.height * baseSize) / 1080 }
-      : null;
-  const boxX = box ? (0.5 - (transform.anchor?.x ?? 0.5)) * box.w : 0;
-  const boxY = box ? (0.5 - (transform.anchor?.y ?? 0.5)) * box.h : 0;
-
-  if (shapeClip.visualizer) {
-    if (box) {
-      ctx.globalAlpha = alpha * (style.fill?.opacity ?? 1);
-      const levels = visualizerLevelsAt(useProjectStore.getState().project, shapeClip.visualizer, time);
-      drawVisualizer(ctx, shapeClip.visualizer.kind, levels, boxX, boxY, box.w, box.h, style.fill?.color ?? "#ffffff");
-    }
-    ctx.restore();
-    return;
-  }
-
-  const strokeScale = baseSize / 1080;
-  ctx.fillStyle = style.fill?.color || "#3b82f6";
-  ctx.strokeStyle = style.stroke?.color || "#1d4ed8";
-  ctx.lineWidth = (style.stroke?.width || 2) * strokeScale;
-
-  if (style.stroke?.dashArray && style.stroke.dashArray.length > 0) {
-    ctx.setLineDash(style.stroke.dashArray);
-  }
-
-  ctx.beginPath();
-
-  switch (shapeType) {
-    case "rectangle": {
-      const radius = style.cornerRadius || 0;
-      if (box) {
-        if (radius > 0) ctx.roundRect(boxX - box.w / 2, boxY - box.h / 2, box.w, box.h, Math.min(radius, box.w / 2, box.h / 2));
-        else ctx.rect(boxX - box.w / 2, boxY - box.h / 2, box.w, box.h);
-      } else if (radius > 0) {
-        ctx.roundRect(-halfSize, -halfSize, shapeSize, shapeSize, Math.min(radius, halfSize));
-      } else {
-        ctx.rect(-halfSize, -halfSize, shapeSize, shapeSize);
-      }
-      break;
-    }
-    case "circle":
-    case "ellipse": {
-      if (box) ctx.ellipse(boxX, boxY, box.w / 2, box.h / 2, 0, 0, Math.PI * 2);
-      else ctx.ellipse(0, 0, halfSize, halfSize, 0, 0, Math.PI * 2);
-      break;
-    }
-    case "triangle": {
-      ctx.moveTo(0, -halfSize);
-      ctx.lineTo(halfSize, halfSize);
-      ctx.lineTo(-halfSize, halfSize);
-      ctx.closePath();
-      break;
-    }
-    case "star": {
-      const points = style.points || 5;
-      const innerRadius = (style.innerRadius || 0.5) * halfSize;
-      for (let i = 0; i < points * 2; i++) {
-        const radius = i % 2 === 0 ? halfSize : innerRadius;
-        const angle = (i * Math.PI) / points - Math.PI / 2;
-        const x = Math.cos(angle) * radius;
-        const y = Math.sin(angle) * radius;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
-      break;
-    }
-    case "arrow": {
-      ctx.moveTo(-halfSize, 0);
-      ctx.lineTo(halfSize * 0.3, 0);
-      ctx.lineTo(halfSize * 0.3, -halfSize * 0.4);
-      ctx.lineTo(halfSize, 0);
-      ctx.lineTo(halfSize * 0.3, halfSize * 0.4);
-      ctx.lineTo(halfSize * 0.3, 0);
-      ctx.closePath();
-      break;
-    }
-    case "line": {
-      if (box) {
-        ctx.moveTo(boxX - box.w / 2, boxY);
-        ctx.lineTo(boxX + box.w / 2, boxY);
-      } else {
-        ctx.moveTo(-halfSize, 0);
-        ctx.lineTo(halfSize, 0);
-      }
-      break;
-    }
-    case "path": {
-      drawShapePathCentered(ctx, shapeClip, shapeSize);
-      break;
-    }
-    default: {
-      ctx.rect(-halfSize, -halfSize, shapeSize, shapeSize);
-    }
-  }
-
-  ctx.globalAlpha = alpha * (style.fill?.opacity ?? 1);
-  ctx.fill();
-
-  if (style.stroke?.width && style.stroke.width > 0) {
-    ctx.globalAlpha = alpha * (style.stroke?.opacity ?? 1);
-    ctx.stroke();
-  }
-
-  ctx.restore();
+  const levels = shapeClip.visualizer ? visualizerLevelsAt(useProjectStore.getState().project, shapeClip.visualizer, time) : undefined;
+  graphicsEngine.drawShapeOn(ctx, shapeClip, canvasWidth, canvasHeight, time - shapeClip.startTime, levels);
 };
 
-export const renderShapeClipToCanvas = (
-  ctx: CanvasRenderingContext2D,
-  clip: GraphicClipUnion,
-  storedWidth: number,
-  canvasHeight: number,
-  time: number,
-): void | Promise<void> => {
-  // Lay out in display space (stored width x PAR), then squeeze into the stored canvas.
-  const canvasWidth = displayLayoutWidth(storedWidth, previewSequencePar);
+/** A graphic with its keyframes and emphasis of this moment applied. */
+const graphicAt = (clip: GraphicClipUnion, time: number): GraphicClipUnion => {
   const clipLocalTime = time - clip.startTime;
 
   let baseTransform = clip.transform;
@@ -1449,7 +1314,25 @@ export const renderShapeClipToCanvas = (
       },
     } as GraphicClipUnion;
   }
+  return transformedClip;
+};
 
+/** Where a graphic is at this moment, as shares of the frame, and how visible. */
+export const graphicPlaceAt = (clip: GraphicClipUnion, time: number): { x: number; y: number; opacity: number } => {
+  const shown = graphicAt(clip, time);
+  return { ...shown.transform.position, opacity: shown.transform.opacity * overlayBlendAlpha(shown) };
+};
+
+export const renderShapeClipToCanvas = (
+  ctx: CanvasRenderingContext2D,
+  clip: GraphicClipUnion,
+  storedWidth: number,
+  canvasHeight: number,
+  time: number,
+): void | Promise<void> => {
+  // Lay out in display space (stored width x PAR), then squeeze into the stored canvas.
+  const canvasWidth = displayLayoutWidth(storedWidth, previewSequencePar);
+  const transformedClip = graphicAt(clip, time);
   const has3DTransforms =
     transformedClip.transform.rotate3d &&
     (transformedClip.transform.rotate3d.x !== 0 ||

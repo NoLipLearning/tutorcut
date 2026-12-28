@@ -69,6 +69,8 @@ export interface TextBackgroundBox {
   readonly paddingX: number;
   readonly paddingY: number;
   readonly radius: number;
+  /** Makes it a speech bubble: where its tip is, in pixels from the middle of the box. */
+  readonly tail?: { readonly x: number; readonly y: number };
 }
 
 /** Style overrides of one run; an absent field inherits from the clip style. */

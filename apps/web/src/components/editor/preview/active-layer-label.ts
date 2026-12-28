@@ -1,3 +1,5 @@
+import { translateNow } from "@openreel/i18n/translate";
+import { shapeName } from "../../../services/callouts";
 import { getCompoundClipId, getMediaItemCapabilities, type Project, type TextClip, type ShapeClip, type SVGClip, type StickerClip } from "@openreel/core";
 
 interface LayerLabel {
@@ -42,7 +44,7 @@ export function buildPreviewLabelIndex(
   }
   for (const clip of graphics) {
     const name = typeof clip.metadata?.name === "string" ? clip.metadata.name
-      : clip.type === "shape" ? clip.shapeType
+      : clip.type === "shape" ? translateNow(shapeName(clip))
       : clip.type === "svg" ? "SVG" : clip.name ?? "Sticker";
     add(clip.trackId, clip, name);
   }

@@ -105,6 +105,10 @@ import {
   drawImageWithBlend,
   needsPerson,
   overlayBlendAlpha,
+  drawLens,
+  lensOf,
+  lensParts,
+  shapeHasBox,
   type MediaItem,
   getTrackTransitionAudioFades,
   resolveCanvasFitDimensions,
@@ -137,6 +141,7 @@ import {
   getActiveTextClips,
   getActiveShapeClips,
   renderShapeClipToCanvas,
+  graphicPlaceAt,
   getActiveSubtitles,
   renderSubtitleToCanvas,
   setPreviewSequencePar,
@@ -170,6 +175,9 @@ import { blendPlaybackTransitions, type PlaybackLayer } from "./preview/playback
 import { snapCanvasPosition } from "./preview/canvas-snapping";
 import { textSelectionLayout } from "./preview/text-selection-layout";
 import { previewFrameSize as fitPreviewFrame, previewViewportSize } from "./preview/preview-frame-layout";
+import { EndHandles } from "./preview/EndHandles";
+import { graphicBaseSize, graphicBetween, graphicEnds, resizedGraphic } from "./preview/graphic-handles";
+import { itemAtPoint, type PickedItem } from "./preview/item-at-point";
 import { PreviewTransformControls } from "./preview/PreviewTransformControls";
 import { TextInPlaceEditor } from "./preview/TextInPlaceEditor";
 import { MaskPenButton } from "./preview/MaskPenButton";
@@ -235,16 +243,6 @@ import type {
 } from "@openreel/core";
 
 // Immersive video UI: loaded the first time the VR view is switched on or the VR Properties dialog is opened.
-/** Unscaled size in project pixels, as canvas-renderers draws it, so the selection box fits the shape. */
-const graphicBaseSize = (clip: ShapeClip | SVGClip | StickerClip, canvasWidth: number, canvasHeight: number) => {
-  if (!("shapeType" in clip)) return { width: 200, height: 200 };
-  const base = Math.min(canvasWidth, canvasHeight);
-  const box = clip.extent && ["rectangle", "circle", "ellipse", "line"].includes(clip.shapeType) ? clip.extent : null;
-  return box
-    ? { width: (box.width * base) / 1080, height: (box.height * base) / 1080 }
-    : { width: base * 0.15, height: base * 0.15 };
-};
-
 const VrMonitorOverlay = React.lazy(() => import("./preview/VrMonitorOverlay").then((m) => ({ default: m.VrMonitorOverlay })));
 const VrPropertiesDialog = React.lazy(() => import("./VrPropertiesDialog").then((m) => ({ default: m.VrPropertiesDialog })));
 const SpatialPathOverlay = React.lazy(() => import("./preview/SpatialPathOverlay").then((m) => ({ default: m.SpatialPathOverlay })));
@@ -732,6 +730,18 @@ const renderShapeClipWithEffects = async (
   canvasHeight: number,
   time: number,
 ): Promise<void> => {
+  const lens = lensOf(shapeClip);
+  if (lens) {
+    const { mask, outline } = lensParts(shapeClip as ShapeClip), layer = document.createElement("canvas"), place = graphicPlaceAt(mask, time);
+    layer.width = canvasWidth;
+    layer.height = canvasHeight;
+    const layerCtx = layer.getContext("2d");
+    if (!layerCtx) return;
+    await renderShapeClipWithEffects(layerCtx, mask, canvasWidth, canvasHeight, time);
+    drawLens(ctx, layer, lens, { ...place, color: (shapeClip as ShapeClip).style.fill.color });
+    if (outline) await renderShapeClipWithEffects(ctx, outline, canvasWidth, canvasHeight, time);
+    return;
+  }
   await renderOverlayLayerWithEffects(
     ctx,
     shapeClip.id,
@@ -7344,12 +7354,7 @@ export const Preview: React.FC = () => {
     ],
   );
 
-  const [hoveredGraphicClipId, setHoveredGraphicClipId] = useState<string | null>(null);
-
-  const activeGraphicClips = useMemo(() => {
-    // getActiveShapeClips returns all graphic clip types (shapes, SVGs, and stickers)
-    return getActiveShapeClips(allShapeClips, playheadPosition);
-  }, [allShapeClips, playheadPosition]);
+  const [pickable, setPickable] = useState(false);
 
   const shapeClipBounds = useMemo(() => {
     if (!selectedShapeClip || !canvasRef.current || !overlayRef.current)
@@ -7424,112 +7429,25 @@ export const Preview: React.FC = () => {
       centerX,
       centerY,
       displayScale,
+      base: { width: baseWidth, height: baseHeight },
+      left: canvasOffsetX,
+      top: canvasOffsetY,
       isShapeClip: true,
     };
   }, [selectedShapeClip, programWidth, settings.height, canvasSize]);
 
-  const getGraphicClipDisplayBounds = useCallback(
-    (clip: ShapeClip | SVGClip | StickerClip) => {
-      if (!canvasRef.current || !overlayRef.current) return null;
-
-      const canvas = canvasRef.current;
-      const overlay = overlayRef.current;
-      const overlayRect = overlay.getBoundingClientRect();
-      const canvasRect = canvas.getBoundingClientRect();
-
-      const { transform } = clip;
-
-      const canvasWidth = programWidth;
-      const canvasHeight = settings.height;
-
-      const canvasAspect = canvasWidth / canvasHeight;
-      const elementAspect = canvasRect.width / canvasRect.height;
-
-      let actualWidth: number;
-      let actualHeight: number;
-      let letterboxOffsetX = 0;
-      let letterboxOffsetY = 0;
-
-      if (elementAspect > canvasAspect) {
-        actualHeight = canvasRect.height;
-        actualWidth = actualHeight * canvasAspect;
-        letterboxOffsetX = (canvasRect.width - actualWidth) / 2;
-      } else {
-        actualWidth = canvasRect.width;
-        actualHeight = actualWidth / canvasAspect;
-        letterboxOffsetY = (canvasRect.height - actualHeight) / 2;
-      }
-
-      const displayScale = actualWidth / canvasWidth;
-
-      let baseWidth: number;
-      let baseHeight: number;
-
-      if (clip.type === "svg") {
-        const svgClip = clip as SVGClip;
-        const svgW = svgClip.viewBox?.width || 200;
-        const svgH = svgClip.viewBox?.height || 200;
-        const svgAspect = svgW / svgH;
-        if (svgAspect > 1) {
-          baseWidth = canvasWidth;
-          baseHeight = canvasWidth / svgAspect;
-        } else {
-          baseHeight = canvasHeight;
-          baseWidth = canvasHeight * svgAspect;
-        }
-      } else {
-        ({ width: baseWidth, height: baseHeight } = graphicBaseSize(clip, canvasWidth, canvasHeight));
-      }
-
-      const shapeWidth = baseWidth * transform.scale.x * displayScale;
-      const shapeHeight = baseHeight * transform.scale.y * displayScale;
-
-      const posX = transform.position.x * canvasWidth * displayScale;
-      const posY = transform.position.y * canvasHeight * displayScale;
-
-      const canvasOffsetX = canvasRect.left - overlayRect.left + letterboxOffsetX;
-      const canvasOffsetY = canvasRect.top - overlayRect.top + letterboxOffsetY;
-
-      const centerX = canvasOffsetX + posX;
-      const centerY = canvasOffsetY + posY;
-
-      return {
-        x: centerX - shapeWidth / 2,
-        y: centerY - shapeHeight / 2,
-        width: shapeWidth,
-        height: shapeHeight,
-        centerX,
-        centerY,
-      };
-    },
-    [programWidth, settings.height],
-  );
-
-  const findGraphicClipAtPoint = useCallback(
-    (clientX: number, clientY: number): ShapeClip | SVGClip | StickerClip | null => {
-      if (!overlayRef.current) return null;
-      const overlayRect = overlayRef.current.getBoundingClientRect();
-      const pointX = clientX - overlayRect.left;
-      const pointY = clientY - overlayRect.top;
-
-      for (let i = activeGraphicClips.length - 1; i >= 0; i--) {
-        const clip = activeGraphicClips[i];
-        const bounds = getGraphicClipDisplayBounds(clip);
-        if (!bounds) continue;
-
-        if (
-          pointX >= bounds.x &&
-          pointX <= bounds.x + bounds.width &&
-          pointY >= bounds.y &&
-          pointY <= bounds.y + bounds.height
-        ) {
-          return clip;
-        }
-      }
-      return null;
-    },
-    [activeGraphicClips, getGraphicClipDisplayBounds],
-  );
+  /** What is on top under the pointer: anything in the picture can be picked up where it is, as in Camtasia. */
+  const pickAt = useCallback((clientX: number, clientY: number): PickedItem | null => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect?.width || !rect.height) return null;
+    const scale = Math.min(rect.width / programWidth, rect.height / settings.height), titles = getTitleEngine();
+    const point = { x: (clientX - rect.left - (rect.width - programWidth * scale) / 2) / scale, y: (clientY - rect.top - (rect.height - settings.height * scale) / 2) / scale };
+    if (point.x < 0 || point.y < 0 || point.x > programWidth || point.y > settings.height) return null;
+    return itemAtPoint(useProjectStore.getState().project, playheadPosition, point, (clip) => {
+      const measured = titles?.measureText(clip.text, clip.style, getCaptionWrapWidth(clip, programWidth)), lines = clip.text.split("\n");
+      return { width: measured?.width ?? clip.style.fontSize * Math.max(...lines.map((line) => line.length)) * 0.6, lines: measured?.lines.length ?? lines.length };
+    }, { width: programWidth, height: settings.height, par: programPar });
+  }, [programWidth, programPar, settings.height, getTitleEngine, playheadPosition]);
 
   const selectedSubtitleId = useMemo(() => {
     const subtitleSelection = selectedItems.find(
@@ -7802,31 +7720,49 @@ export const Preview: React.FC = () => {
     [activeShapeClip, beginCanvasGesture],
   );
 
-  const handleGraphicsMouseMove = useCallback(
-    (e: React.MouseEvent) => {
-      if (interactionMode !== "none") {
-        setHoveredGraphicClipId(null);
-        return;
-      }
+  const handlePictureMouseMove = (e: React.MouseEvent) => setPickable(interactionMode === "none" && e.target === canvasRef.current && !!pickAt(e.clientX, e.clientY));
 
-      const clip = findGraphicClipAtPoint(e.clientX, e.clientY);
-      setHoveredGraphicClipId(clip ? clip.id : null);
-    },
-    [interactionMode, findGraphicClipAtPoint],
-  );
+  const handlePictureMouseDown = (e: React.MouseEvent) => {
+    const onPicture = e.target === canvasRef.current || (e.target as Element).hasAttribute?.("data-text-edit-hit-area");
+    if (e.button !== 0 || !onPicture || interactionMode !== "none" || editingTextClip || cropMode || maskPenActive) return;
+    const item = pickAt(e.clientX, e.clientY);
+    if (!item) return;
+    if (!selectedItems.some((one) => one.id === item.id)) select({ type: item.type, id: item.id, trackId: item.trackId });
+    const x = e.clientX, y = e.clientY;
+    // A click only selects. It becomes a move once the pointer has really gone somewhere.
+    const move = (event: MouseEvent) => {
+      if (Math.hypot(event.clientX - x, event.clientY - y) < 4) return;
+      stop();
+      const store = useProjectStore.getState();
+      const transform = (item.type === "clip" ? store.getClip(item.id) : item.type === "text-clip" ? store.getTextClip(item.id) : store.getShapeClip(item.id) ?? store.getSVGClip(item.id) ?? store.getStickerClip(item.id))?.transform;
+      if (!transform) return;
+      beginCanvasGesture();
+      isInteractingRef.current = true;
+      interactionTargetIdRef.current = item.id;
+      interactionStartRef.current = { x, y, transform: { x: transform.position.x, y: transform.position.y, scaleX: transform.scale.x, scaleY: transform.scale.y } };
+      setInteractionTargetType(item.type);
+      setInteractionMode("move");
+    };
+    const stop = () => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", stop); };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", stop);
+  };
 
-  const handleGraphicsClick = useCallback(
-    (e: React.MouseEvent) => {
-      if (interactionMode !== "none") return;
+  // The dot in the middle of a selected item moves it, but a plain click there still picks what lies in front of it.
+  const pressedAt = useRef<{ x: number; y: number } | null>(null);
+  const handlePictureClick = (e: React.MouseEvent) => {
+    const from = pressedAt.current;
+    pressedAt.current = null;
+    if (!from || cropMode || maskPenActive || Math.hypot(e.clientX - from.x, e.clientY - from.y) >= 4 || !(e.target as Element).closest?.("[data-quiet]")) return;
+    const item = pickAt(e.clientX, e.clientY);
+    if (item && !selectedItems.some((one) => one.id === item.id)) select({ type: item.type, id: item.id, trackId: item.trackId });
+  };
 
-      const clip = findGraphicClipAtPoint(e.clientX, e.clientY);
-      if (clip) {
-        select({ type: "shape-clip", id: clip.id });
-        e.stopPropagation();
-      }
-    },
-    [interactionMode, findGraphicClipAtPoint, select],
-  );
+  const handlePictureDoubleClick = (e: React.MouseEvent) => {
+    if (cropMode || maskPenActive || !(e.target instanceof Element) || e.target.closest("[data-end-handle], [data-resize-handle], [aria-pressed], textarea")) return;
+    const item = pickAt(e.clientX, e.clientY);
+    if (item?.type === "text-clip") setEditingTextClipId(item.id);
+  };
 
   const handleMouseMove = useCallback(
     (e: React.MouseEvent) => {
@@ -7978,40 +7914,11 @@ export const Preview: React.FC = () => {
           newTransform = { position: { x: snapped.x, y: snapped.y } };
         } else if (interactionMode === "resize" && activeHandle) {
           setCanvasSnapGuides({ x: null, y: null });
-          const startTransform = interactionStartRef.current.transform;
-          let newScaleX = startTransform.scaleX;
-          let newScaleY = startTransform.scaleY;
-
-          const scaleDeltaX = deltaX / displayScale / 100;
-          const scaleDeltaY = deltaY / displayScale / 100;
-
-          switch (activeHandle) {
-            case "e":
-            case "se":
-            case "ne":
-              newScaleX = Math.max(0.1, startTransform.scaleX + scaleDeltaX);
-              if (lockAspectRatio) newScaleY = newScaleX;
-              break;
-            case "w":
-            case "sw":
-            case "nw":
-              newScaleX = Math.max(0.1, startTransform.scaleX - scaleDeltaX);
-              if (lockAspectRatio) newScaleY = newScaleX;
-              break;
-            case "s":
-              newScaleY = Math.max(0.1, startTransform.scaleY + scaleDeltaY);
-              if (lockAspectRatio) newScaleX = newScaleY;
-              break;
-            case "n":
-              newScaleY = Math.max(0.1, startTransform.scaleY - scaleDeltaY);
-              if (lockAspectRatio) newScaleX = newScaleY;
-              break;
-          }
-
-          newTransform = {
-            position: { x: startTransform.x, y: startTransform.y },
-            scale: { x: newScaleX, y: newScaleY },
-          };
+          const start = interactionStartRef.current.transform, { rotation, anchor } = activeShapeClip.transform;
+          newTransform = resizedGraphic(
+            { position: { x: start.x, y: start.y }, scale: { x: start.scaleX, y: start.scaleY }, rotation, anchor, base: shapeClipBounds.base },
+            activeHandle, { x: deltaX / displayScale, y: deltaY / displayScale }, { width: programWidth, height: settings.height }, lockAspectRatio && !arrowBox,
+          );
         }
 
         pendingOverlayTransformRef.current = { kind: "shape", clipId: activeShapeClip.id, transform: newTransform };
@@ -8399,6 +8306,41 @@ export const Preview: React.FC = () => {
     selectedShapeClip &&
     shapeClipBounds;
 
+  const bubble = showTextClipHandles && !editingTextClip ? selectedTextClip.style.backgroundBox : undefined;
+  // The middle of the text box, which a speech bubble's tip is measured from, in pixels of the overlay.
+  const bubblePlace = (() => {
+    if (!bubble?.tail || !selectedTextClip || !textClipBounds) return null;
+    const { x, y, width, height, originX, originY, displayScale } = textClipBounds, { rotation, scale } = selectedTextClip.transform, angle = (rotation * Math.PI) / 180;
+    const cos = Math.cos(angle), sin = Math.sin(angle), dx = width / 2 - originX, dy = height / 2 - originY;
+    return { cx: x + originX + dx * cos - dy * sin, cy: y + originY + dx * sin + dy * cos, cos, sin, sx: scale.x * displayScale, sy: scale.y * displayScale };
+  })();
+  const bubbleTip = bubblePlace && bubble?.tail ? (() => {
+    const { cx, cy, cos, sin, sx, sy } = bubblePlace, dx = bubble.tail.x * sx, dy = bubble.tail.y * sy;
+    return { id: "tip", label: t("Drag the tip"), x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+  })() : null;
+  const dragBubbleTip = (_id: string, x: number, y: number) => {
+    if (!bubblePlace || !bubble || !selectedTextClip || !bubblePlace.sx || !bubblePlace.sy) return;
+    const { cx, cy, cos, sin, sx, sy } = bubblePlace, dx = x - cx, dy = y - cy;
+    useProjectStore.getState().updateTextStyle(selectedTextClip.id, { backgroundBox: { ...bubble, tail: { x: (dx * cos + dy * sin) / sx, y: (dy * cos - dx * sin) / sy } } });
+  };
+  const arrowBox = showShapeClipHandles && selectedShapeClip.type === "shape" && ["arrow", "line"].includes((selectedShapeClip as ShapeClip).shapeType) && shapeHasBox(selectedShapeClip as ShapeClip)
+    ? { ...selectedShapeClip.transform, base: shapeClipBounds.base } : null;
+  const programFrame = { width: programWidth, height: settings.height };
+  const arrowEnds = arrowBox && shapeClipBounds ? (() => {
+    const { from, to } = graphicEnds(arrowBox, programFrame), { left, top, displayScale } = shapeClipBounds;
+    return [{ id: "from", label: t("Drag the start"), at: from }, { id: "to", label: t("Drag the tip"), at: to }].map(({ id, label, at }) => ({ id, label, x: left + at.x * displayScale, y: top + at.y * displayScale }));
+  })() : null;
+  const dragArrowEnd = (id: string, x: number, y: number, { shiftKey }: { readonly shiftKey: boolean }) => {
+    if (!arrowBox || !shapeClipBounds || !selectedShapeClip) return;
+    const ends = graphicEnds(arrowBox, programFrame), still = id === "from" ? ends.to : ends.from;
+    let point = { x: (x - shapeClipBounds.left) / shapeClipBounds.displayScale, y: (y - shapeClipBounds.top) / shapeClipBounds.displayScale };
+    if (shiftKey) {
+      const step = Math.PI / 4, angle = Math.round(Math.atan2(point.y - still.y, point.x - still.x) / step) * step, length = Math.hypot(point.x - still.x, point.y - still.y);
+      point = { x: still.x + Math.cos(angle) * length, y: still.y + Math.sin(angle) * length };
+    }
+    updateShapeTransform(selectedShapeClip.id, id === "from" ? graphicBetween(arrowBox, point, still, programFrame) : graphicBetween(arrowBox, still, point, programFrame));
+  };
+
   const showSubtitleOverlay =
     !isPlaying && selectedSubtitleObj && subtitleBounds;
 
@@ -8660,9 +8602,12 @@ export const Preview: React.FC = () => {
             maxWidth: zoomLevel > 1 ? "none" : "100%",
             maxHeight: phoneFrameRemainder || zoomLevel > 1 ? "none" : "100%",
           }}
-          onMouseMove={!isPlaying ? handleGraphicsMouseMove : undefined}
-          onClick={!isPlaying ? handleGraphicsClick : undefined}
-          onMouseLeave={() => setHoveredGraphicClipId(null)}
+          onMouseMove={!isPlaying ? handlePictureMouseMove : undefined}
+          onMouseDown={!isPlaying ? handlePictureMouseDown : undefined}
+          onMouseDownCapture={(event) => { pressedAt.current = { x: event.clientX, y: event.clientY }; }}
+          onClick={!isPlaying ? handlePictureClick : undefined}
+          onDoubleClick={!isPlaying ? handlePictureDoubleClick : undefined}
+          onMouseLeave={() => setPickable(false)}
         >
           <canvas
             key={canvasEpoch}
@@ -8674,7 +8619,7 @@ export const Preview: React.FC = () => {
             height={previewRes.height}
             className="w-full h-full object-contain bg-[var(--screen-bg)] rounded-[10px]"
             style={{
-              cursor: hoveredGraphicClipId && !isPlaying ? "pointer" : "default",
+              cursor: pickable && !isPlaying ? "move" : "default",
             }}
           />
 
@@ -8808,7 +8753,7 @@ export const Preview: React.FC = () => {
               }}>
               {!editingTextClip && (
                 <div data-text-edit-hit-area aria-hidden="true"
-                  className="absolute inset-0 pointer-events-auto cursor-text"
+                  className="absolute inset-0 pointer-events-auto cursor-move"
                   onDoubleClick={(event) => {
                     event.stopPropagation();
                     if (selectedTextClip) setEditingTextClipId(selectedTextClip.id);
@@ -8818,6 +8763,7 @@ export const Preview: React.FC = () => {
                 onToggleAspect={() => setLockAspectRatio(value => !value)}
                 onMove={handleTextClipMouseDown} onResize={handleTextHandleMouseDown}
                 onFocusCanvas={() => containerRef.current?.focus({ preventScroll: true })}
+                quietMove={textClipBounds.height >= 40}
                 moveStyle={{
                   left: textClipBounds.height < 40
                     ? textClipBounds.x < (phone ? 78 : 52)
@@ -8849,14 +8795,16 @@ export const Preview: React.FC = () => {
           )}
 
           {/* Shape Clip Resize/Transform Overlay */}
+          {bubbleTip && <EndHandles handles={[bubbleTip]} onStart={beginCanvasGesture} onDrag={dragBubbleTip} onEnd={finishCanvasGesture} />}
+          {arrowEnds && <EndHandles handles={arrowEnds} onStart={beginCanvasGesture} onDrag={dragArrowEnd} onEnd={finishCanvasGesture} />}
           {showShapeClipHandles && shapeClipBounds && (
             <div data-shape-transform-handles className="absolute pointer-events-none"
-              style={{ left: shapeClipBounds.x, top: shapeClipBounds.y, width: shapeClipBounds.width, height: shapeClipBounds.height }}>
+              style={{ left: shapeClipBounds.x, top: shapeClipBounds.y, width: shapeClipBounds.width, height: shapeClipBounds.height, transform: `rotate(${selectedShapeClip.transform.rotation}deg)` }}>
               <PreviewTransformControls kind="graphic" aspectLocked={lockAspectRatio}
                 onToggleAspect={() => setLockAspectRatio(value => !value)}
                 onMove={handleShapeClipMouseDown} onResize={handleShapeHandleMouseDown}
                 onFocusCanvas={() => containerRef.current?.focus({ preventScroll: true })}
-                showBorder={selectedShapeClip.type !== "svg"} />
+                showBorder={selectedShapeClip.type !== "svg" && !arrowBox} thicknessOnly={!!arrowBox} />
             </div>
           )}
 
@@ -8879,35 +8827,6 @@ export const Preview: React.FC = () => {
             </div>
           )}
 
-          {/* Graphic Clip Hover Indicators */}
-          {!cropMode && !isPlaying &&
-            activeGraphicClips.map((clip) => {
-              if (clip.type === "svg") return null;
-              if (clip.id === selectedShapeClipId) return null;
-              if (clip.id !== hoveredGraphicClipId) return null;
-              const bounds = getGraphicClipDisplayBounds(clip);
-              if (!bounds) return null;
-              return (
-                <div
-                  key={clip.id}
-                  className="absolute pointer-events-none z-10"
-                  style={{
-                    left: bounds.x,
-                    top: bounds.y,
-                    width: bounds.width,
-                    height: bounds.height,
-                  }}
-                >
-                  <div className="absolute inset-0 border-2 border-dashed border-white/80 rounded-sm" />
-                  <div
-                    aria-hidden="true"
-                    className="absolute -top-6 left-1/2 -translate-x-1/2 px-2 py-0.5 bg-black/70 rounded text-[10px] text-white whitespace-nowrap"
-                  >
-                    {t("Click to select")}
-                  </div>
-                </div>
-              );
-            })}
         </div>
         {exportState.isExporting && <ExportProgressOverlay progress={exportState.progress} phase={exportState.phase} width={videoAreaSize.width} height={videoAreaSize.height} />}
       </div>
