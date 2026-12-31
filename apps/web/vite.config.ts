@@ -123,9 +123,6 @@ export default defineConfig({
           // The welcome screen's template digest is under a kilobyte, so Rollup folded it into whichever lazy dialog was
           // nearest (the Hyperjumper Auto-Edit dialog, with the effects and the editor controls behind it).
           if (isDesktop && id.endsWith("/components/welcome/template-digest.ts")) return "template-digest";
-          // The other way round: the recipe of an Auto-Edit is a kilobyte that needs the effects. Rollup folded
-          // it into the entry, so it stays with them.
-          if (isDesktop && id.endsWith("/services/hyper-edit/recipe.ts")) return "effects";
           // Opening captions without a project prompts for a destination.
           // Keep that lazy root separate so Rollup cannot merge its dialog
           // and the editor's Radix controls into the desktop welcome screen.
@@ -154,9 +151,6 @@ export default defineConfig({
           // experimentalMinChunkSize folded them into the shared engine chunk, which then statically imported
           // the 960 KB three chunk: ~18 ms of compile on every editor open for code a 2D project never runs.
           if (isDesktop && /\/(?:packages\/core\/src\/(?:motion\/motion-three-renderer|motion\/motion-stage-renderer|video\/overlay-three-renderer)|apps\/web\/src\/components\/editor\/preview\/threejs-layer-renderer)\.ts$/.test(id)) return "three-renderers";
-          // The built-in effects are drawn only by the lazy engines. A chunk of their own keeps them out of the
-          // timeline helpers, which the start screen loads.
-          if (/\/packages\/core\/src\/video\/(?:pro-effects|pro-effects-extra|hyper-effects|lab-effects|lab-sound)\.ts$/.test(id)) return "effects";
           // Small helpers the timeline shares with the effects and the scenes. Left alone they join those big chunks, and
           // the start screen loads them.
           if (/\/packages\/core\/src\/(?:video\/(?:effect-pixel-scale|lab-types|hyper-parts)|motion\/types)\.ts$/.test(id)) return "effect-pixels";
