@@ -46,7 +46,7 @@ Times are in frames, unless `"unit": "seconds"`.
 
 ## 3D scenes
 
-Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `bent-words`, `deep-collage`, `glass-gem`, `light-tunnel`, `reality-accordion`, `frame-anatomy`, `gravity-collapse`, `impossible-room`, `memory-carousel`, `magnetic-alphabet`.
+Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `bent-words`, `deep-collage`, `glass-gem`, `light-tunnel`, `reality-accordion`, `frame-anatomy`, `gravity-collapse`, `impossible-room`, `memory-carousel`, `magnetic-alphabet`, `letter-flight`, `mirror-stage`.
 - Any item in `stage.items` can take `depth` (thickness), `edge` (colors of that thickness, front to back), `bend` (degrees it curves around the viewer), `arch` and `wave` (in item heights).
 
 - `cast`: cut-outs with nothing around them (PNG or WebP), the most important first. `pictures`: whole pictures or video, for thrown light, backdrops and inside letters. Neither is sorted or cut out here; the app's own button does that.
@@ -57,8 +57,11 @@ Scenes: `projector-stage`, `giant-and-watcher`, `word-canyon`, `disco-title`, `b
 - `wash` (0 to 1) fills a scene with soft light and haze: shadows and lamp edges get soft and the far parts turn pale. The haze gathers around the main lamp and the far corners stay dark. It takes the color of that lamp and gets brighter with `light`. Around 0.4 is a hazy room, 1 is nearly white.
 - An item of your own `stage` with `"look": "light"` is drawn as light: black is see-through and the rest is added to what is behind it, without edges or a shadow. Use a soft white spot on black. Every picture that `stage` names must be in `media`; the ones that are missing are named in the error.
 - `bent-words` also takes `letters` (their color) and `lines` (how many lines the words make, 0 is automatic).
-- `pieces` (how many panels, layers, shards, rooms or photos; 1 is as designed) works in all of the last six but `magnetic-alphabet`; `moment` (0 to 1, when it happens) in all but `impossible-room`. `gravity-collapse` also takes `pointX` and `pointY`, the point everything falls into, from 0 (left, top) to 1.
+- `pieces` (how many panels, layers, shards, rooms or photos; 1 is as designed) works in `reality-accordion`, `frame-anatomy`, `gravity-collapse`, `impossible-room` and `memory-carousel`; `moment` (0 to 1, when it happens) in those and `magnetic-alphabet`, but not in `impossible-room`. `gravity-collapse` also takes `pointX` and `pointY`, the point everything falls into, from 0 (left, top) to 1.
 - `magnetic-alphabet` turns one phrase into another when `words` has a slash: `"LISTEN / SILENT"`.
+- `letter-flight` shows one word after another and shoots through each of them; `pictures` play inside the letters, one for every word. `mirror-stage` stands `words` on a black mirror and gives the room another color at every hit.
+- `camera` replaces the scene's own camera: `wide-tilt`, `beat-tilt`, `low-arc` or `crash-in`. Scenes that are a journey keep their own unless you ask. `tempo` is the seconds between two hits, for `mirror-stage` and `beat-tilt`; without it they use the beats of the timeline, or twice a second.
+- In your own `stage`, `"hits": { "colors": ["#ff1f6b", "#16d5ff"], "times": [0.5, 1, 1.5] }` (or `"every": 0.5`) colors the lights, the haze and flat words anew at every hit.
 - An item can also follow `keys` (`time`, `position`, `rotation`, `size`), `orbit` a point, or fill the frame during `visits`; the types are in `packages/core/src/motion/motion-stage-acts.ts`.
 - `stage` replaces whole parts of the finished scene: `camera`, `items`, `lights`, `debris`, `floor`, `mist`, `glow`, `rays`, `rainbow` and the rest of `MotionStage` in `packages/core/src/motion/motion-stage.ts`. Its times are in **seconds** from the start of the scene, whatever `unit` says, and `items` and `lights` name their pictures in `assets` like everything else in the file. One person is about 2 tall, the floor is at y = 0, and the camera looks towards -z.
 

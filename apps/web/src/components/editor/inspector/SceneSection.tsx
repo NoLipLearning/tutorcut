@@ -3,13 +3,14 @@ import { Button, Input, Label, Progress, Select, SelectContent, SelectItem, Sele
 import { MoveHorizontal, RotateCcw, Shuffle } from "lucide-react";
 import { sceneOfClip } from "@openreel/core";
 import { SCENE_EXTRAS } from "@openreel/core/motion/motion-stage-scenes";
+import { STAGE_CAMERA_MOVES, TRAVELLING_SCENES } from "@openreel/core/motion/motion-stage-cameras";
 import { STAGE_DETAIL_LOOKS, STAGE_LOOKS, STAGE_PRESETS, stageOf, type StagePresetId } from "@openreel/core/motion/motion-stage";
 import { useT } from "@openreel/i18n/react";
 import { useProjectStore } from "../../../stores/project-store";
 import { toast } from "../../../stores/notification-store";
 import type { SceneChange } from "../../../services/scenes/scenes";
 
-type Simple = "every" | "light" | "blur" | "shake" | "wash" | "lines" | "pieces" | "moment" | "pointX" | "pointY";
+type Simple = "every" | "light" | "blur" | "shake" | "wash" | "lines" | "pieces" | "moment" | "pointX" | "pointY" | "tempo";
 /** Where a control stands until it is moved. */
 const USUAL: Partial<Record<Simple, number>> = { pieces: 1, moment: 0.3, pointX: 0.5, pointY: 0.45 };
 
@@ -48,7 +49,7 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
       </div>
     );
   };
-  const pick = (key: "look" | "detail", label: string, options: readonly { readonly id: string; readonly label: string }[]) => (
+  const pick = (key: "look" | "detail" | "camera", label: string, options: readonly { readonly id: string; readonly label: string }[]) => (
     <div className="flex items-center justify-between gap-2 text-xs">
       <Label className="shrink-0">{t(label)}</Label>
       <Select value={recipe[key] || "plain"} disabled={busy} onValueChange={(value) => void change({ [key]: value === "plain" ? "" : value })}>
@@ -120,6 +121,8 @@ export function SceneSection({ clipId }: { readonly clipId: string }) {
       {extras.includes("moment") && slider("moment", "When it happens", 0, 1, 0.05, percent)}
       {extras.includes("point") && slider("pointX", "Point across", 0, 1, 0.01, percent)}
       {extras.includes("point") && slider("pointY", "Point down", 0, 1, 0.01, percent)}
+      {(extras.includes("tempo") || recipe.camera === "beat-tilt") && slider("tempo", "Hits", 0, 2, 0.05, (value) => (value ? t("{count} s", { count: value.toFixed(2) }) : t("Beat")))}
+      {!TRAVELLING_SCENES.includes(stage.preset) && pick("camera", "Camera move", STAGE_CAMERA_MOVES)}
       {slider("every", "New picture", 1, 30, 1, (value) => t("{count} fr", { count: String(value) }))}
       {slider("light", "Light", 0, 2, 0.05, percent)}
       {pick("detail", "Strong light", STAGE_DETAIL_LOOKS)}

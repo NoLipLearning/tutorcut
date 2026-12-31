@@ -31,7 +31,7 @@ spec.clips = (spec.clips ?? []).flatMap(({ media, every, transition, ...clip }) 
 });
 // A setting this script does not know would be ignored in silence, so it is reported.
 const unknown = [], look = (what, value, known) => { for (const key of Object.keys(value ?? {})) if (!known.includes(key)) unknown.push(`${what}: "${key}" is not something this script knows`); };
-const CLIP = ["at", "for", "from", "track", "transform", "blend", "effects", "keys", "transition"], SCENE = ["scene", "cast", "pictures", "words", "color", "seed", "every", "light", "blur", "shake", "letters", "lines", "pieces", "moment", "pointX", "pointY", "wash", "look", "detail", "opening", "stage", "add"];
+const CLIP = ["at", "for", "from", "track", "transform", "blend", "effects", "keys", "transition"], SCENE = ["scene", "cast", "pictures", "words", "color", "seed", "every", "light", "blur", "shake", "letters", "lines", "pieces", "moment", "pointX", "pointY", "wash", "look", "detail", "opening", "camera", "tempo", "stage", "add"];
 look("the file", spec, ["fps", "width", "height", "unit", "media", "tracks", "clips", "texts", "over", "sounds", "frames", "keepProject"]);
 spec.clips.forEach((clip, i) => look(`clip ${i + 1}`, clip, clip.scene ? [...CLIP, ...SCENE] : [...CLIP, "media"]));
 spec.texts?.forEach((text, i) => look(`text ${i + 1}`, text, ["text", "at", "for", "track", "style", "transform", "animation", "effects", "keys", "title3d"]));
@@ -126,13 +126,13 @@ try {
       const track = clip.track ?? "main", start = seconds(clip.at), duration = seconds(clip.for), inPoint = seconds(clip.from ?? 0);
       let clipId = crypto.randomUUID();
       if (clip.scene) {
-        const { scene, cast = [], pictures = [], words, color, seed = index + 1, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, wash, look, detail, opening, stage, add } = clip;
+        const { scene, cast = [], pictures = [], words, color, seed = index + 1, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, wash, look, detail, opening, camera, tempo, stage, add } = clip;
         for (const name of [...cast, ...pictures]) if (!mediaNamed(name)) problems.push(`${label}: no such media "${name}"`);
         const ids = (list) => list.flatMap((name) => mediaNamed(name)?.id ?? []);
         // Things and lights written out by hand name their pictures like everything else in the file.
         const named = (list) => list?.map((one) => (one.assets ? { ...one, assets: one.assets.map((name) => mediaNamed(name)?.id ?? name) } : one));
         const parts = stage && { ...stage, ...(stage.items ? { items: named(stage.items) } : {}), ...(stage.lights ? { lights: named(stage.lights) } : {}) };
-        const made = await window.__openreelE2E.scenes.add({ preset: scene, cast: ids(cast), pictures: ids(pictures), words, color, seed, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, wash, look, detail, opening, stage: parts, add: named(add), duration, startTime: start, trackId: tracks[track] });
+        const made = await window.__openreelE2E.scenes.add({ preset: scene, cast: ids(cast), pictures: ids(pictures), words, color, seed, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, wash, look, detail, opening, camera, tempo, stage: parts, add: named(add), duration, startTime: start, trackId: tracks[track] });
         if (!made.ok) { problems.push(`${label}: ${made.message}`); continue; }
         clipId = made.clipId;
       } else {

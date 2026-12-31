@@ -10,6 +10,7 @@
  *
  *  4. Media made in the app: a picture that never was a file is written beside the project on save, and is back
  *     after the folder moved and the app's own storage is gone; without that file, the storage brings it back.
+ *  5. A person that a 3D scene cut out of a photo stands in the same picture after saving, moving and reopening.
  *
  * Native file dialogs cannot be driven, so the main process `dialog` functions are stubbed with the paths
  * the test wants to choose; everything else (the shared Open flow, Cmd+S, IPC, lock files, ffmpeg) is real.
@@ -55,7 +56,8 @@ let work = "";
 async function launch(profile: string): Promise<Session> {
   const { _electron } = loadPlaywright();
   const app = await _electron.launch({
-    args: [path.join(root, "apps/desktop"), `--user-data-dir=${profile}`],
+    // Linux machines without a graphics card draw 3D in software.
+    args: [path.join(root, "apps/desktop"), `--user-data-dir=${profile}`, ...(process.platform === "linux" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : [])],
     env: { ...process.env, OPENREEL_FFMPEG_PATH: FFMPEG, OPENREEL_SKIP_ONBOARDING: "1" },
     timeout: 120_000,
   });
@@ -284,6 +286,55 @@ d("media made in the app", () => {
     await vi.waitFor(() => expect(fs.readdirSync(path.join(moved, "Media"))).toHaveLength(1), { timeout: 20_000, interval: 200 });
     await quit(c);
   }, 360_000);
+
+  it("a person cut out of a photo by a 3D scene stands there again after saving, moving and reopening", async () => {
+    const dir = path.join(work, "with-scene"), file = path.join(dir, "scene.oreel"), photo = path.join(work, "someone.png");
+    fs.mkdirSync(dir);
+    execFileSync(FFMPEG, ["-v", "error", "-y", "-ss", "1", "-i", path.join(root, "apps/web/e2e/fixtures/real-interview.mp4"), "-frames:v", "1", photo]);
+    const picture = (session: Session): Promise<Buffer> => monitorThumb(session.page).then((frame) => frame!);
+    const still = async (session: Session): Promise<Buffer> => {
+      await E(session.page, "h.timeline.getState().seekTo(0.5)");
+      let last = await picture(session);
+      await vi.waitFor(async () => {
+        await sleep(1_500);
+        const now = await picture(session), same = meanAbsDiff(last, now), dark = now.every((v, k) => k % 4 === 3 || v < 12);
+        last = now;
+        expect(dark).toBe(false);
+        expect(same).toBeLessThan(0.5);
+      }, { timeout: 90_000, interval: 200 });
+      return last;
+    };
+    const cutOuts = (session: Session): Promise<any[]> => E(session.page, `h.project.getState().project.mediaLibrary.items.filter((m) => / cut-out\\.png$/.test(m.name)).map((m) => ({ size: m.blob?.size ?? 0, offline: Boolean(m.isPlaceholder), path: m.sourceFile?.path ?? null }))`);
+
+    const a = await launch(path.join(work, "profile-scene"));
+    await createProject(a.page);
+    await stubDialogs(a, { save: file });
+    const bytes = fs.readFileSync(photo).toString("base64");
+    const made = await a.page.evaluate(async (data: string) => {
+      const h = (window as any).__openreelE2E, blob = await (await fetch(`data:image/png;base64,${data}`)).blob();
+      await h.project.getState().importMedia(new File([blob], "someone.png", { type: "image/png" }));
+      const id = h.project.getState().project.mediaLibrary.items.find((m: any) => m.name === "someone.png").id;
+      await h.scenes.add({ preset: "projector-stage", mediaIds: [id], seed: 4 });
+      return h.project.getState().project.mediaLibrary.items.map((m: any) => m.name);
+    }, bytes);
+    expect(made).toContain("someone cut-out.png");
+    const before = await still(a), [own] = await cutOuts(a);
+    expect(own.size).toBeGreaterThan(1_000);
+    await saveWithShortcut(a.page);
+    await vi.waitFor(() => expect(fs.existsSync(file)).toBe(true), { timeout: 20_000, interval: 200 });
+    await quit(a);
+
+    const moved = path.join(work, "with-scene-moved");
+    fs.renameSync(dir, moved);
+    const b = await launch(path.join(work, "profile-scene-elsewhere"));
+    await createProject(b.page);
+    await stubDialogs(b, { open: path.join(moved, "scene.oreel") });
+    expect(await E(b.page, "h.projectFile.openEditorProject()")).toBe(true);
+    await vi.waitFor(async () => expect((await cutOuts(b))[0]).toMatchObject({ size: own.size, offline: false }), { timeout: 60_000, interval: 300 });
+    const after = await still(b);
+    expect(meanAbsDiff(before, after)).toBeLessThan(1.5);
+    await quit(b);
+  }, 420_000);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

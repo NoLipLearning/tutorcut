@@ -1,6 +1,7 @@
 /** Ready-made 3D scenes: adding one to the timeline and changing it from its simple controls. */
 import { editSceneOfClip, insertScene, type MediaItem, type SequenceEditResult } from "@openreel/core";
 import { createStageComposition, rebuildStage, stageAssetIds, stageOf, type MotionStage, type StageItem, type StageChange, type StagePresetId } from "@openreel/core/motion/motion-stage";
+import { effectCues } from "@openreel/core/video/effect-timing";
 import type { MotionAsset } from "@openreel/core";
 import { useProjectStore } from "../../stores/project-store";
 import { useTimelineStore } from "../../stores/timeline-store";
@@ -86,6 +87,9 @@ export interface SceneRequest {
   readonly look?: string;
   readonly detail?: string;
   readonly opening?: boolean;
+  /** Another camera move, and how often the room is hit, as in StageIngredients. */
+  readonly camera?: string;
+  readonly tempo?: number;
   readonly duration?: number;
   readonly startTime?: number;
   readonly trackId?: string;
@@ -97,11 +101,16 @@ export interface SceneRequest {
 
 const known = (ids: readonly string[] = []) => ids.flatMap((id) => { const item = items().find((one) => one.id === id && usable(one)); return item ? [sceneAsset(item)] : []; });
 
+/** The beats of the music under a scene, in seconds from its start. */
+function beatsIn(start: number, duration: number, speed = 1): number[] {
+  return effectCues(useProjectStore.getState().project.timeline).beats.map((time) => (time - start) * speed).filter((time) => time >= 0 && time <= duration);
+}
+
 /** Adds a scene at the playhead and selects it. One undo step (cut-outs stay in the project's media). */
 export async function addScene(request: SceneRequest, onProgress?: (done: number) => void): Promise<SequenceEditResult> {
   const sorted = request.cast || request.pictures ? { cast: known(request.cast), pictures: known(request.pictures) } : await sortForScene(request.mediaIds ?? mediaForScene(), onProgress);
-  const { width, height, frameRate } = useProjectStore.getState().project.settings, { preset, startTime, trackId, words, color, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, wash, look, detail, opening } = request;
-  const plain = createStageComposition(preset, { ...sorted, words, color, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, wash, look, detail, opening, seed: request.seed ?? 1 + Math.floor(Math.random() * 999_983), duration: request.duration ?? 4, width, height, frameRate });
+  const { width, height, frameRate } = useProjectStore.getState().project.settings, { preset, startTime, trackId, words, color, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, wash, look, detail, opening, camera, tempo } = request;
+  const plain = createStageComposition(preset, { ...sorted, words, color, every, light, blur, shake, letters, lines, pieces, moment, pointX, pointY, wash, look, detail, opening, camera, tempo, beats: beatsIn(startTime ?? useTimelineStore.getState().playheadPosition, request.duration ?? 4), seed: request.seed ?? 1 + Math.floor(Math.random() * 999_983), duration: request.duration ?? 4, width, height, frameRate });
   const changed = (stage: MotionStage): MotionStage => { const next = { ...stage, ...request.stage }; return { ...next, items: [...next.items, ...(request.add ?? []).map((item, index) => ({ ...item, id: `added-${index}` }))] }; };
   let composition = request.stage || request.add ? { ...plain, layers: plain.layers.map((layer) => (layer.type === "scene3d" && layer.stage ? { ...layer, stage: changed(layer.stage) } : layer)) } : plain;
   // A picture that only an item or a light uses belongs to the scene too.
@@ -121,5 +130,7 @@ export type SceneChange = Omit<StageChange, "cast" | "pictures"> & { readonly me
 /** Changes a scene from its simple controls. One undo step; another clip that shows the same scene keeps it as it was. */
 export async function changeScene(clipId: string, { mediaIds, ...change }: SceneChange, onProgress?: (done: number) => void): Promise<SequenceEditResult> {
   const sorted = mediaIds ? await sortForScene(mediaIds, onProgress) : {};
-  return commitSequenceEdit("Change 3D scene", (project) => editSceneOfClip(project, clipId, (composition) => rebuildStage(composition, { ...change, ...sorted })));
+  const clip = useProjectStore.getState().project.timeline.tracks.flatMap((track) => track.clips).find((one) => one.id === clipId), speed = Math.abs(clip?.speed ?? 1);
+  const beats = clip ? beatsIn(clip.startTime, clip.duration * speed, speed) : [];
+  return commitSequenceEdit("Change 3D scene", (project) => editSceneOfClip(project, clipId, (composition) => rebuildStage(composition, { ...change, ...sorted, beats })));
 }
