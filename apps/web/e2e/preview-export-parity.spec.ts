@@ -145,8 +145,8 @@ for (const target of ["video", "title", "scaled video", "scaled title"] as const
   }
 }
 
-/** Drawn per pixel or per row of the frame (edges, dots, pencil hatching, grain, TV lines, row glitches, the bumps of a wall, thin wet streaks, the narrow bands Quick Changes picks at this moment), so their fine texture follows the export size. */
-const FINE_TEXTURE = new Set(["noise", "halftone", "find-edges", "color-emboss", "vr-digital-glitch", "hyper-drift", "hyper-tv", "hyper-plaster", "hyper-pull", "hyper-quick", "look-film", "look-tv", "look-view", "look-drawn"]);
+/** Drawn per pixel or per row of the frame (edges, dots, pencil hatching, grain, TV lines, row glitches, the bumps of a wall, thin wet streaks, bent lines three points apart at this size, the narrow bands Quick Changes picks at this moment), so their fine texture follows the export size. */
+const FINE_TEXTURE = new Set(["noise", "halftone", "find-edges", "color-emboss", "vr-digital-glitch", "hyper-drift", "hyper-tv", "hyper-plaster", "hyper-pull", "hyper-quick", "look-film", "look-tv", "look-view", "look-drawn", "look-lines"]);
 const FINE_TEXTURE_LIMIT = 12;
 
 /** The same project exported larger or smaller than it was edited must look the same, only sharper or softer. */
