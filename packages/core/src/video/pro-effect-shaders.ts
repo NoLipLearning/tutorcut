@@ -149,6 +149,7 @@ const EXPOSURE = `${PRELUDE}
 uniform float u_gain;
 uniform float u_offset;
 uniform float u_invGamma;
+uniform float u_whites;
 vec3 toLinear(vec3 c) {
   return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(0.04045)));
 }
@@ -161,7 +162,9 @@ void main() {
   vec4 s = texture(u_input, vUv);
   vec3 lin = toLinear(s.rgb) * u_gain + u_offset;
   vec3 g = vec3(gammaOf(clamp(lin.r, 0.0, 1.0)), gammaOf(clamp(lin.g, 0.0, 1.0)), gammaOf(clamp(lin.b, 0.0, 1.0)));
-  fragColor = emit(vec3(fromLinear(g.r), fromLinear(g.g), fromLinear(g.b)), s.a);
+  vec3 now = vec3(fromLinear(g.r), fromLinear(g.g), fromLinear(g.b));
+  float t = clamp((min(s.r, min(s.g, s.b)) * 0.5 + dot(s.rgb, vec3(0.299, 0.587, 0.114)) * 0.5) / 0.25 - 2.4, 0.0, 1.0);
+  fragColor = emit(mix(now, max(now, s.rgb), t * t * (3.0 - 2.0 * t) * u_whites), s.a);
 }
 `;
 
@@ -556,7 +559,7 @@ const UNIFORMS: Readonly<Record<BuiltinProEffectType, readonly string[]>> = {
   "directional-blur": ["dx", "dy", "half", "samples"],
   "find-edges": ["mix", "invert"],
   emboss: ["mix", "dx", "dy", "strength"],
-  exposure: ["gain", "offset", "invGamma"],
+  exposure: ["gain", "offset", "invGamma", "whites"],
   threshold: ["level", "mix"],
   halftone: ["cell", "cs", "sn", "mix", "invert"],
   "vhs-glitch": ["scan", "split", "jit", "noise", "frame", "seed", "band"],

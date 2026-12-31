@@ -62,11 +62,36 @@ describe("camera, film and water", () => {
     expect(moved(5, 0.6)).toBeLessThan(1);
     expect(moved(5, 0)).toBeGreaterThan(10);
   });
+  it("jolts hold still between two jumps", () => {
+    const at = (time: number) => run("look-shake", { time, long: 0, steps: true, rate: 10, blur: 0 }, picture(stripes));
+    expect(apart(at(0.31), at(0.38))).toBe(0);
+    expect(apart(at(0.31), at(0.41))).toBeGreaterThan(5);
+  });
+  it("a flight goes through the picture and comes round without a jump", () => {
+    const at = (time: number) => run("look-tunnel", { time, speed: 1, dark: 0, blur: 0 }, picture(stripes));
+    expect(apart(at(0.2), at(0.5))).toBeGreaterThan(5);
+    expect(apart(at(1.999), at(2.001))).toBeLessThan(3);
+    // Only the picture's own colors: a flat picture stays as it is.
+    const flat = picture(() => [180, 60, 20]);
+    expect(apart(run("look-tunnel", { time: 0.3, dark: 0 }, flat), flat)).toBeLessThan(1);
+  });
+  it("lightning reaches from one point to the other, takes a new shape and shows on nothing", () => {
+    const go = (time: number, over = {}) => run("look-lightning", { time, fromX: 10, fromY: 50, toX: 90, toY: 50, branches: 0, light: 0, glow: 0, ...over }, picture(() => [0, 0, 0, 0]));
+    const out = go(0.01);
+    for (const share of [0.12, 0.5, 0.88]) {
+      const x = Math.round(W * share); let best = 0;
+      for (let y = 0; y < H; y++) best = Math.max(best, out[(y * W + x) * 4 + 3]);
+      expect(best, `${share}`).toBeGreaterThan(80);
+    }
+    expect(apart(out, go(0.05))).toBe(0);
+    expect(apart(out, go(0.1))).toBeGreaterThan(0.5);
+    expect(apart(go(0.01, { bolts: 3, branches: 6 }), picture(() => [0, 0, 0, 0]))).toBeGreaterThan(apart(out, picture(() => [0, 0, 0, 0])));
+  });
   it("moves the see-through parts of a cut-out along, with clean edges", () => {
     const cut = picture((x) => (x > 50 && x < 110 ? [200, 40, 40, 255] : [0, 0, 0, 0]));
     for (const type of LOOK_MOVES) {
       expect(PRO_EFFECTS_WRITING_ALPHA).toContain(type);
-      const out = run(type, { time: 0.05, ...(type === "look-water" ? { kind: "heat", bend: 200 } : type === "look-kaleido" ? { kind: "tiles" } : type === "look-limb" ? { jointX: 35, restX: 60, handX: 60, handY: 5 } : {}) }, cut);
+      const out = run(type, { time: 0.05, ...(type === "look-water" ? { kind: "heat", bend: 200 } : type === "look-kaleido" ? { kind: "tiles" } : type === "look-tunnel" ? { dark: 0 } : type === "look-limb" ? { jointX: 35, restX: 60, handX: 60, handY: 5 } : {}) }, cut);
       let changed = 0;
       for (let i = 0; i < W * H; i++) {
         if (out[i * 4 + 3] !== cut[i * 4 + 3]) changed++;

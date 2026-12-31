@@ -57,7 +57,7 @@ export const HYPER_EFFECT_SPECS: Readonly<Record<HyperEffectType, ProEffectSpec>
   "hyper-melt": spec("hyper-melt", "Melt", "Bands of color follow the light in the picture while it warps like liquid", [
     strength(), num("bands", "Bands", 0.5, 12, 0.1, 1.8), num("speed", "Slide speed", 0, 5, 0.05, 0.8), num("warp", "Warp", 0, 400, 1, 70, "px"),
     num("ink", "Ink", 0, 100, 1, 0, "%"), num("inkIn", "Ink arrives over", 0, 5, 0.05, 0, "s", false), num("level", "Ink level", 0, 100, 1, 45, "%"),
-    num("smooth", "Smoothness", 0, 10, 0.1, 3, "%"), toggle("whites", "Keep whites", true), num("holes", "Black holes", 0, 100, 1, 0, "%"), num("shade", "Picture shading", 0, 100, 1, 0, "%"), palette, ...seeded]),
+    num("smooth", "Smoothness", 0, 10, 0.1, 3, "%"), toggle("whites", "Keep whites", true), num("holes", "Black holes", 0, 100, 1, 0, "%"), num("shade", "Picture shading", 0, 100, 1, 0, "%"), num("gray", "Stays gray", 0, 100, 1, 0, "%"), palette, ...seeded]),
   "hyper-burn": spec("hyper-burn", "Two-Tone Burn", "Squeezes the picture into two hot colors and white", [
     strength(), num("contrast", "Contrast", 0, 100, 1, 75, "%"), ...rgb("dark", "Dark", [150, 0, 0]), ...rgb("light", "Light", [255, 120, 0])]),
   "hyper-one-color": spec("hyper-one-color", "One-Color World", "The whole shot in one color, with glowing brights", [
@@ -128,6 +128,7 @@ export const HYPER_PRESETS: readonly { readonly id: string; readonly type: Hyper
   { id: "hyper-world-red", type: "hyper-one-color", label: "Red World", description: "The whole shot in one glowing red", params: { tintR: 255, tintG: 20, tintB: 20 } },
   { id: "hyper-stretch-color", type: "hyper-stretch", label: "Stretch Melt Color", description: "Stretch Melt with a new color map every few frames", params: { color: 100, bend: 30 } },
   { id: "hyper-stretch-rays", type: "hyper-stretch", label: "Stretch Melt Rays", description: "Colored streaks run out from one point while the middle stays sharp", params: { color: 100, bend: 12, shape: "rays", edge: 34 } },
+  { id: "hyper-melt-false", type: "hyper-melt", label: "False Color Map", description: "Loud colors drawn only by the light and dark of the picture, with some of it left gray", params: { warp: 0, speed: 0, smooth: 0.6, bands: 2.2, gray: 35, whites: false, shade: 25 } },
   { id: "hyper-melt-holes", type: "hyper-melt", label: "Black Hole Melt", description: "Melt with parts of the bands cut out to pure black", params: { holes: 60, bands: 2.4, palette: "candy" } },
   { id: "hyper-neon-glow", type: "hyper-holy-glow", label: "Neon Glow", description: "A wide, strong glow in the picture's own colors", params: { amount: 100, rays: 0, size: 70, level: 8 } },
   { id: "hyper-neon-rings", type: "hyper-outline", label: "Neon Rings", description: "A neon outline with fine red and purple lines spreading from it, for one or two frames", params: { rings: 85, fill: 60, glow: 40 } },
@@ -207,7 +208,7 @@ export function hyperEffectUniforms(type: HyperEffectType, p: ResolvedProParams)
       return { amount, bands: n(p, "bands"), slide: (timeOf(p) * n(p, "speed")) % 1, flow: timeOf(p) % 4096, warp: n(p, "warp"), level: pct("level"), seed: seedOf(p),
         // In eighths, so the ink cuts from one picture to the next and never glides.
         ink: Math.ceil(amount * pct("ink") * (n(p, "inkIn") > 0 ? Math.min(1, timeOf(p) / n(p, "inkIn")) : 1) * 8 - 1e-6) / 8,
-        smooth: pct("smooth"), whites: p.whites === false ? 0 : 1, holes: pct("holes"), shade: pct("shade"), ...paletteUniforms(p) };
+        smooth: pct("smooth"), whites: p.whites === false ? 0 : 1, holes: pct("holes"), shade: pct("shade"), gray: pct("gray"), ...paletteUniforms(p) };
     case "hyper-burn":
       return { amount, contrast: 1 + pct("contrast") * 5, ...colorOf(p, "dark", "a"), ...colorOf(p, "light", "b") };
     case "hyper-one-color":
@@ -338,6 +339,10 @@ const spotAt = (x: number, y: number, w: number, h: number, u: HyperUniforms): n
   return 1 - smooth(1, 1 + u.edge, d);
 };
 
+/** Of the six colors of a turn, these lose theirs one after the other. */
+const GRAY_ORDER = [3, 0, 5, 2, 4, 1];
+const grayBand = (band: number, share: number) => clamp(share * 6 - GRAY_ORDER[((band % 6) + 6) % 6], 0, 1);
+
 const SHADE: Record<HyperEffectType, Shade> = {
   "hyper-melt": (x, y, own, fetch, _w, h, u) => {
     const s = h * 0.2, f = u.flow;
@@ -353,6 +358,10 @@ const SHADE: Record<HyperEffectType, Shade> = {
       // Flat islands with a thin violet line around each.
       const colors = FLAT[u.flat - 1], k = Math.floor(six) + 12, edge = 1 - smooth(0.03, 0.1, Math.abs(part - 0.5));
       col = blend(blend(colors[((k % 6) + 6) % 6], colors[(((k + 1) % 6) + 6) % 6], smooth(0.42, 0.58, part)), u.flat > 1.5 ? [0.1, 0.35, 0.3] : [0.45, 0.1, 0.85], edge * 0.9);
+    }
+    if (u.gray > 0) {
+      const at = Math.floor(six), from = grayBand(at, u.gray), to = grayBand(at + 1, u.gray), g = clamp(l * 1.1, 0, 1);
+      col = blend(col, [g, g, g], mix(from, to, smooth(0.42, 0.58, part)));
     }
     const hole = fract(l * u.bands * 0.6) < u.holes * 0.6 ? 0 : 1, white = u.whites * Math.max(smooth(0.8, 0.9, sharp), smooth(0.68, 0.92, l) * 0.8);
     const out = blend(u.warp > 0 ? c : own, [0, 1, 2].map((i) => clamp(mix(col[i] * v * hole, 1, Math.max(white, u.whites * 0.45 * smooth(0.5, 0.85, l))), 0, 1)), u.amount);
@@ -485,7 +494,7 @@ const SHADE: Record<HyperEffectType, Shade> = {
     }
     const l = luma(o), hot = neon(l * u.bands * 0.7 + u.hue + (side - 0.5) * u.streaks * beyond * 1.3), lit = mix(0.6, 1, smooth(0, 0.08, l)), white = smooth(0.8, 0.93, l);
     const out = blend(o, [mix(hot[0] * lit, 1, white), mix(hot[1] * lit, 1, white), mix(hot[2] * lit, 1, white)], u.color * u.amount);
-    const shine = u.rays * u.amount * smooth(0.62, 0, r) * smooth(e * 0.5, e + 0.08, r) * mix(0.35, 1, noise(lx * 2.5, ly * 2.5, u.seed + 5));
+    const shine = u.rays * u.color * u.amount * smooth(0.62, 0, r) * smooth(e * 0.5, e + 0.08, r) * mix(0.35, 1, noise(lx * 2.5, ly * 2.5, u.seed + 5));
     return blend(out, [1, 1, 1], clamp(shine * 1.1, 0, 1));
   },
   "hyper-relief": (x, y, own, fetch, w, h, u) => {
@@ -694,7 +703,7 @@ const SHADE: Record<HyperEffectType, Shade> = {
 };
 
 /** Effects that add light. On a clip with a see-through background the light also shows beside the picture, over the track below. */
-const ADDS_LIGHT: ReadonlySet<string> = new Set<HyperEffectType>(["hyper-outline", "hyper-threads", "hyper-word-glow", "look-glints", "look-glow"]);
+const ADDS_LIGHT: ReadonlySet<string> = new Set<HyperEffectType>(["hyper-outline", "hyper-threads", "hyper-word-glow", "look-glints", "look-glow", "look-lightning"]);
 const MOVES: ReadonlySet<string> = new Set(LOOK_MOVES);
 /** Effects that move the see-through parts along with the picture. */
 export const hyperMovesAlpha = (type: string): boolean => MOVES.has(type);

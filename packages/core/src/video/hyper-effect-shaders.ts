@@ -104,6 +104,7 @@ const BODY: Record<HyperEffectType, string> = {
     float k = floor(six) + 12.0, edge = 1.0 - smoothT(0.03, 0.1, abs(part - 0.5));
     col = mix(mix(flatColor(u_flat - 1.0, k), flatColor(u_flat - 1.0, k + 1.0), smoothT(0.42, 0.58, part)), u_flat > 1.5 ? vec3(0.1, 0.35, 0.3) : vec3(0.45, 0.1, 0.85), edge * 0.9);
   }
+  if (u_gray > 0.0) col = mix(col, vec3(clamp(l * 1.1, 0.0, 1.0)), mix(grayBand(floor(six)), grayBand(floor(six) + 1.0), smoothT(0.42, 0.58, part)));
   float hole = fract(l * u_bands * 0.6) < u_holes * 0.6 ? 0.0 : 1.0, white = u_whites * max(smoothT(0.8, 0.9, sharp), smoothT(0.68, 0.92, l) * 0.8);
   vec3 o = mix(u_warp > 0.0 ? c : own, clamp(mix(col * v * hole, vec3(1.0), max(white, u_whites * 0.45 * smoothT(0.5, 0.85, l))), 0.0, 1.0), u_amount);
   if (u_ink <= 0.0) return o;
@@ -217,7 +218,7 @@ const BODY: Record<HyperEffectType, string> = {
   vec3 hot = neon(l * u_bands * 0.7 + u_hue + (side - 0.5) * u_streaks * beyond * 1.3) * mix(0.6, 1.0, smoothT(0.0, 0.08, l));
   hot = mix(hot, vec3(1.0), smoothT(0.8, 0.93, l));
   o = mix(o, hot, u_color * u_amount);
-  float shine = u_rays * u_amount * smoothT(0.62, 0.0, r) * smoothT(e * 0.5, e + 0.08, r) * mix(0.35, 1.0, noise(lane * 2.5, u_seed + 5.0));
+  float shine = u_rays * u_color * u_amount * smoothT(0.62, 0.0, r) * smoothT(e * 0.5, e + 0.08, r) * mix(0.35, 1.0, noise(lane * 2.5, u_seed + 5.0));
   return mix(o, vec3(1.0), clamp(shine * 1.1, 0.0, 1.0));`,
   "hyper-relief": `
   vec4 d = discSoft(p, h * u_smooth + 0.5, 0.0, h * u_smooth * 0.17 + 0.5);
@@ -409,6 +410,11 @@ const BODY: Record<HyperEffectType, string> = {
   ...(Object.fromEntries(LOOK_EFFECT_TYPES.map((type) => [type, LOOK[type].body])) as Record<LookEffectType, string>),
 };
 
+/** Of the six colors of a turn, these lose theirs one after the other (GRAY_ORDER in hyper-effects.ts). */
+const GRAY_BAND = `float grayBand(float band) {
+  float k = mod(band, 6.0);
+  return clamp(u_gray * 6.0 - (k < 0.5 ? 3.0 : k < 1.5 ? 0.0 : k < 2.5 ? 5.0 : k < 3.5 ? 2.0 : k < 4.5 ? 4.0 : 1.0), 0.0, 1.0);
+}`;
 const PX = "vec3 px(vec2 p) { return fetchCont(p).rgb; }";
 /** For effects that move the see-through parts too: the picture first, then how solid it is, with the same movement. */
 const PX_MOVES = `bool solid = false;
@@ -432,6 +438,7 @@ export const HYPER_UNIFORMS = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) =
 export const HYPER_GLSL = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) => [type, `${PRELUDE}
 ${hyperMovesAlpha(type) ? HYPER_HELPERS.replace(PX, PX_MOVES) : hyperAddsLight(type) ? HYPER_HELPERS.replace(PX, PX_ON_BLACK) : HYPER_HELPERS}
 ${HYPER_UNIFORMS[type].map((name) => `uniform float u_${name};`).join("\n")}
+${type === "hyper-melt" ? GRAY_BAND : ""}
 ${(HYPER_LIGHT_TYPES as readonly string[]).includes(type) ? HYPER_LIGHT[type as HyperLightType].functions ?? "" : isLookEffectType(type) ? LOOK[type].functions ?? "" : ""}
 vec3 shade(vec2 p, vec3 own, float w, float h) {${BODY[type]}
 }

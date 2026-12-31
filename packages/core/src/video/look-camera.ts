@@ -1,5 +1,5 @@
 /** Looks of a camera, a film or a screen: shake, mirrors, film, television, special cameras, water and glass. */
-import { advanced, choice, clamp, colorOf, fract, GOLDEN, hash, luma, mix, n, noise, num, onlyWhen, rgb, seeded, seedOf, smooth, softPx, strength, TAU, timeOf, type Fetch, type HyperParts, type Pixel } from "./hyper-parts";
+import { advanced, choice, clamp, colorOf, fract, GOLDEN, hash, luma, mix, n, noise, num, onlyWhen, rgb, seeded, seedOf, smooth, softPx, strength, TAU, timeOf, toggle, type Fetch, type HyperParts, type Pixel } from "./hyper-parts";
 import { every, since } from "./look-light";
 import type { ResolvedProParams } from "./pro-effects";
 
@@ -11,7 +11,7 @@ vec3 mirrorPx(vec2 p) { vec2 m = max(vec2(1.0), u_resolution - 1.0), r = p - flo
 const lay = (a: readonly number[], b: readonly number[], t: number): Pixel => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 
 const pose = (p: ResolvedProParams, back: number, amount: number) => {
-  const t = Math.max(0, since(p) - back), long = n(p, "long"), k = amount * (long > 0 ? Math.exp((-3.2 * t) / long) : 1), at = (timeOf(p) - back + 1) * n(p, "rate"), seed = seedOf(p), wave = (salt: number) => (noise(at, salt * 3.7, seed + salt) - 0.5) * 2;
+  const t = Math.max(0, since(p) - back), long = n(p, "long"), k = amount * (long > 0 ? Math.exp((-3.2 * t) / long) : 1), turns = (timeOf(p) - back + 1) * n(p, "rate"), at = p.steps === true ? Math.floor(turns + 1e-4) * 1.618 : turns, seed = seedOf(p), wave = (salt: number) => (noise(at, salt * 3.7, seed + salt) - 0.5) * 2;
   return [wave(31) * k * (n(p, "move") / 100), wave(32) * k * (n(p, "move") / 100), wave(33) * k * ((n(p, "spin") * Math.PI) / 180), 1 + k * (n(p, "zoom") / 100)] as const;
 };
 export const LOOK_SHAKE: HyperParts = {
@@ -19,7 +19,7 @@ export const LOOK_SHAKE: HyperParts = {
   description: "The camera takes a blow: it shakes, turns and jumps closer, then calms down",
   params: [
     strength(), num("move", "Shake", 0, 50, 0.5, 9, "%"), num("spin", "Turn", 0, 90, 0.5, 5, "°"), num("zoom", "Jump closer", 0, 200, 1, 14, "%"), num("long", "How long (0 = always)", 0, 10, 0.05, 0.6, "s"), every,
-    ...advanced(num("rate", "Shakes per second", 1, 30, 1, 14), num("blur", "Motion blur", 0, 100, 1, 60, "%"), ...seeded),
+    ...advanced(num("rate", "Shakes per second", 1, 30, 1, 14), num("blur", "Motion blur", 0, 100, 1, 60, "%"), toggle("steps", "Jump instead of glide", false), ...seeded),
   ],
   uniforms: (p, amount) => {
     const now = pose(p, 0, amount), last = pose(p, (n(p, "blur") / 100) * 0.03, amount);
