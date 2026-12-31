@@ -1,4 +1,5 @@
-import { hyperEffectFlashes, type HyperOptions, type Project } from "@openreel/core";
+import type { HyperOptions, Project } from "@openreel/core";
+import { hyperEffectFlashes } from "@openreel/core/video/hyper-effects";
 
 /** Everything needed to make an auto-edit again; kept on its first clip, so it is saved with the project. */
 export interface HyperRecipe {
