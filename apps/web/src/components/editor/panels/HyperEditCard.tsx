@@ -52,6 +52,10 @@ export function HyperEditCard() {
         <span className="tabular-nums">{level}</span>
       </div>
       <div className="flex items-center justify-between text-xs">
+        <Label htmlFor="hyper-scenes">{t("3D scenes")}</Label>
+        <Switch id="hyper-scenes" checked={!!recipe.options.scenes} disabled={busy || recipe.locked.length > 0} onCheckedChange={(scenes) => void change({ options: { scenes } })} />
+      </div>
+      <div className="flex items-center justify-between text-xs">
         <Label htmlFor="hyper-softer">{t("Softer flashes")}</Label>
         <Switch id="hyper-softer" checked={recipe.options.softer} disabled={busy || recipe.locked.length > 0} onCheckedChange={(softer) => void change({ options: { softer } })} />
       </div>

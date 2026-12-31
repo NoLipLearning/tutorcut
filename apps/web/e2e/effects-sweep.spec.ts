@@ -18,8 +18,8 @@ import {
 const NON_PIXEL = new Set(["Stabilize"]);
 const CARD_SUFFIX = ". Drag onto a clip to apply, or double-click to apply to selected clip.";
 // Swept in CHUNKS independent tests (card i is in chunk i % CHUNKS): one test is the unit CI shards by, and
-// a single 7-minute sweep on a CPU-only runner could not be spread over machines. Every chunk opens a fresh editor.
-const CHUNKS = 6;
+// a single sweep on a CPU-only runner could not be spread over machines. More effects need more chunks: each has seven minutes. Every chunk opens a fresh editor.
+const CHUNKS = 10;
 test.describe.configure({ mode: "parallel" });
 
 for (let chunk = 0; chunk < CHUNKS; chunk++) {

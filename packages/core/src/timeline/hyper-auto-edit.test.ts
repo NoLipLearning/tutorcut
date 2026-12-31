@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildHyperTimeline, listenToMusic, mergeHyperTimeline, planHyperEdit, type HyperMoment, type HyperMusic, type HyperOptions, type HyperPlan, type HyperSource } from "./hyper-auto-edit";
+import { hyperSceneComposition } from "./hyper-scene-build";
 
 const moment = (time: number, more: Partial<HyperMoment> = {}): HyperMoment => ({ time, score: 0.4 + ((time * 7) % 5) / 10, brightness: 0.35 + ((time * 13) % 4) / 10, ...more });
 const person = { x: 0.5, y: 0.35, area: 0.3, clean: true };
@@ -108,6 +109,64 @@ describe("planning a Hyperjumper edit", () => {
     expect(plan.sounds).toHaveLength(1);
     const offset = plan.sounds[0].from;
     for (const shot of plan.shots) for (const piece of shot.pieces) expect(piece.from).toBeCloseTo(offset + piece.start / 30, 5);
+  });
+});
+
+describe("3D scenes in an edit", () => {
+  const figure = (id: string) => ({ mediaId: `${id}-cut`, width: 500, height: 1200 });
+  const people = mixed.map((source, i) => (i % 3 ? source : { ...source, figure: figure(source.mediaId) }));
+  const kinds: [string, HyperSource[]][] = [["people and pictures", people], ["nobody cut out", mixed], ["photos only", mixed.slice(5)], ["one person", [{ ...video("talk", 60, { person }), figure: figure("talk") }]]];
+
+  it.each(kinds)("fills the whole video, with a few scenes that only use what is there: %s", (_name, sources) => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) for (const softer of [false, true]) for (const wildness of [1, 4]) {
+      const plan = planHyperEdit(sources, song, { ...options, seed, softer, wildness, scenes: true }), scenes = plan.shots.filter((shot) => shot.scene);
+      check(plan, sources);
+      expect(scenes.length).toBeGreaterThan(1);
+      expect(scenes.length).toBeLessThan(8);
+      if (softer) expect(plan.flashesPerSecond).toBeLessThanOrEqual(3);
+      for (const [i, shot] of plan.shots.entries()) {
+        if (!shot.scene) continue;
+        expect(shot.pieces).toHaveLength(0);
+        expect(plan.shots[i + 1]?.scene).toBeUndefined();
+        expect(plan.shots[i + 1]?.cut ?? null).toBeNull();
+        expect(shot.frames).toBeGreaterThan(40);
+        for (const one of shot.scene.cast) expect(sources[one].figure).toBeDefined();
+        if (shot.scene.preset === "projector-stage") expect(shot.scene.cast.length && shot.scene.pictures.length).toBeTruthy();
+        const made = hyperSceneComposition(shot.scene, sources, shot.frames / 30, options), here = new Set(sources.flatMap((source) => [source.mediaId, source.figure?.mediaId]));
+        for (const asset of made.assets) expect(here.has(asset.mediaId)).toBe(true);
+      }
+      const built = buildHyperTimeline(plan, sources, "song", options), main = built.timeline.tracks.find((track) => track.name === "Hyperjumper pictures")!;
+      expect(built.scenes).toHaveLength(scenes.length);
+      main.clips.forEach((clip, i) => { if (i) expect(clip.startTime).toBeCloseTo(main.clips[i - 1].startTime + main.clips[i - 1].duration, 5); });
+    }
+  });
+
+  it("has a scene in nearly every short edit too", () => {
+    const count = (words: string[]) => Array.from({ length: 30 }, (_, seed) => planHyperEdit(people, song, { ...options, words, seconds: 10, seed: seed + 1, scenes: true })).filter((plan) => plan.shots.some((shot) => shot.scene)).length;
+    expect(count(["hey", "the end"])).toBe(30);
+    expect(count([])).toBeGreaterThan(20);
+  });
+
+  it("says every title, in the scene or over it", () => {
+    for (let seed = 1; seed < 15; seed++) {
+      const { shots } = planHyperEdit(people, song, { ...options, seed, scenes: true });
+      expect(new Set(shots.flatMap((shot) => [shot.scene?.words, shot.words?.text]).filter(Boolean))).toEqual(new Set(options.words));
+      for (const shot of shots) if (shot.scene?.words) expect(shot.words).toBeNull();
+    }
+  });
+
+  it("does not change an edit without them, or one whose material makes none", () => {
+    expect(planHyperEdit(people, song, { ...options, scenes: false })).toEqual(planHyperEdit(mixed, song, options));
+    expect(planHyperEdit([], song, { ...options, scenes: true }).shots).toHaveLength(0);
+  });
+
+  it("keeps the scene of a locked shot and brings a new one for the others", () => {
+    const make = (shotSeeds: Record<number, number>) => planHyperEdit(people, song, { ...options, scenes: true, shotSeeds }), old = make({}), at = old.shots.filter((shot) => shot.scene).map((shot) => shot.index);
+    const fresh = buildHyperTimeline(make(Object.fromEntries(old.shots.map((shot) => [shot.index, 900 + shot.index]))), people, "song", options), before = buildHyperTimeline(old, people, "song", options);
+    const merged = mergeHyperTimeline(before, fresh, new Set([at[0]]));
+    expect(merged.scenes).toHaveLength(at.length - 1);
+    const clips = merged.timeline.tracks.flatMap((track) => track.clips).map((clip) => clip.id);
+    expect(clips).toContain(before.scenes![0].clipId);
   });
 });
 

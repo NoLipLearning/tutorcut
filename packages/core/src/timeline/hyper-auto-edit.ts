@@ -11,10 +11,12 @@
  * on one strong shot. Only the start of a burst or main shot sits on a hit; inside a burst frames are counted. Most quick
  * changes are a new look on one held shot, not new footage. More: docs/hyperjumper.md.
  */
+import { adaptHyperLook } from "./adapt-hyper-look";
 import type { Clip, Effect, Keyframe, Timeline, Track, Transition } from "../types/timeline";
 import { hyperQuickLook, hyperRandom, middleOf, SECTION_COLORS, type HyperLook, type HyperPerson } from "../video/hyper-quick-looks";
 import { DEFAULT_TEXT_TRANSFORM, type TextClip } from "../text/types";
 import { hyperTitle, type HyperWordLook } from "../text/hyper-title";
+import { canMakeScene, chooseScene, sceneFlashes, SCENE_WORDS, type HyperScene } from "./hyper-scenes";
 
 type Params = HyperLook["params"];
 export type { HyperLook, HyperPerson };
@@ -29,6 +31,8 @@ export interface HyperMoment {
   /** 0 to 1: sharp, well lit, something happening. */
   readonly score: number;
   readonly brightness: number;
+  /** Statistics from the same thumbnail used for scoring. Absent on old recipes. */
+  readonly profile?: { readonly contrast: number; readonly detail: number; readonly motion: number; readonly chroma: number };
   readonly person?: HyperPerson;
   /** The brightest spot, when there is one worth bursting from. */
   readonly light?: { readonly x: number; readonly y: number };
@@ -42,6 +46,8 @@ export interface HyperSource {
   readonly width: number;
   readonly height: number;
   readonly moments: readonly HyperMoment[];
+  /** Its person cut out as a picture of their own, for 3D scenes. */
+  readonly figure?: { readonly mediaId: string; readonly width: number; readonly height: number };
 }
 
 export interface HyperHit { readonly time: number; readonly strength: number }
@@ -69,6 +75,8 @@ export interface HyperOptions {
   readonly music: "keep" | "remix";
   /** At most three flashes in any second. */
   readonly softer: boolean;
+  /** Turns some shots into 3D scenes. */
+  readonly scenes?: boolean;
   /** A shot with its own number here keeps its place and gets another look. */
   readonly shotSeeds?: Readonly<Record<number, number>>;
 }
@@ -103,6 +111,8 @@ export interface HyperShot {
   /** How this shot arrives. */
   readonly cut: { readonly type: "stripWhip" | "lightBurst" | "tornSmear"; readonly frames: number; readonly params: Record<string, unknown> } | null;
   readonly words: { readonly text: string; readonly look: HyperWordLook; readonly start: number; readonly frames: number } | null;
+  /** A 3D scene instead of pieces. */
+  readonly scene?: HyperScene;
 }
 
 export interface HyperSound {
@@ -235,27 +245,42 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
 
   /* The skeleton: hook, then rests and bursts in turn, the drop on the rise, an end. */
   const rand = hyperRandom(options.seed);
-  const endFrames = Math.min(F(1.6), Math.floor(total * 0.2)), endAt = total - endFrames;
+  const lines = options.words.map((line) => line.trim()).filter(Boolean);
+  const hookLine = lines.length > 1 ? lines[0] : null, endLine = lines.length ? lines[lines.length - 1] : null, middle = lines.slice(hookLine ? 1 : 0, -1);
+  // Scenes draw their places from numbers of their own, so an edit without them stays exactly as it was.
+  const place = hyperRandom(options.seed + 5151), roomy = !!options.scenes && canMakeScene(usable.map(({ source }) => source), "", options.softer);
+  const endScene = !!options.scenes && endLine !== null && endLine.length <= SCENE_WORDS && total >= F(8) && (place() < 0.75 || total < F(14));
+  const endFrames = Math.min(F(endScene ? 2.4 : 1.6), Math.floor(total * 0.2)), endAt = total - endFrames;
   const drop = clamp(onHit(F(heard.drop), F(0.3)), F(1), Math.max(F(1), endAt - F(0.8)));
-  const slots: { role: HyperRole; start: number; frames: number }[] = [];
+  const slots: { role: HyperRole; start: number; frames: number; scene?: boolean }[] = [];
   const least = F(0.4);
+  let nextScene = F(2.2 + place() * 1.5);
   const fill = (from: number, to: number, first: HyperRole) => {
     let at = from, role = first;
     while (at < to) {
       const [lo, hi] = role === "burst" ? pace.burst : role === "drop" ? [Math.max(0.9, pace.rest[0]), Math.max(1.4, pace.rest[1])] : role === "hook" ? [0.7, 1.1] : pace.rest;
       // Rests lean short with a few long ones: evenly spaced changes feel like a slideshow.
       const share = role === "rest" ? rand() ** 1.7 : rand();
-      let next = onHit(at + F(lo + (hi - lo) * share), F(0.22));
+      // Something else comes after a scene, so the drop and the end card keep the way they arrive.
+      const scene = roomy && role === "rest" && at >= nextScene && to - at >= F(4.2);
+      let next = onHit(at + F(scene ? 1.8 + place() * 1.1 : lo + (hi - lo) * share), F(0.22));
       next = clamp(next, at + Math.max(least, role === "burst" ? step * 3 : least), to);
       if (to - next < F(0.55)) next = to;
-      slots.push({ role, start: at, frames: next - at });
+      slots.push({ role, start: at, frames: next - at, ...(scene ? { scene } : {}) });
+      if (scene) nextScene = next + F(5 + place() * 2.5);
       at = next;
       role = role === "burst" ? "rest" : "burst";
     }
   };
   fill(0, drop, "hook");
   fill(drop, endAt, "drop");
-  if (endFrames > 0) slots.push({ role: "end", start: endAt, frames: total - endAt });
+  if (endFrames > 0) slots.push({ role: "end", start: endAt, frames: total - endAt, ...(endScene ? { scene: true } : {}) });
+
+  // Short edits may have had no room for one: then a rest and the burst after it become a scene, but not right before the drop.
+  if (roomy && !slots.some((slot) => slot.scene)) {
+    const at = slots.map((slot, i) => ({ i, frames: slot.frames + (slots[i + 1]?.frames ?? 0) })).filter(({ i, frames }) => slots[i].role === "rest" && slots[i + 1]?.role === "burst" && slots[i + 2]?.role !== "drop" && frames >= F(1.2) && frames <= F(3.2)).sort((a, b) => b.frames - a.frames)[0];
+    if (at) slots.splice(at.i, 2, { role: "rest", start: slots[at.i].start, frames: at.frames, scene: true });
+  }
 
   /* Choosing footage. */
   const used: { source: number; time: number }[] = [];
@@ -284,8 +309,6 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
     return clamp(at.moment.time - length * 0.35, 0, last);
   };
 
-  const lines = options.words.map((line) => line.trim()).filter(Boolean);
-  const hookLine = lines.length > 1 ? lines[0] : null, endLine = lines.length ? lines[lines.length - 1] : null, middle = lines.slice(hookLine ? 1 : 0, -1);
   const restSlots = slots.map((slot, i) => ({ slot, i })).filter(({ slot }) => (slot.role === "rest" || slot.role === "drop") && slot.frames >= F(0.6)).map(({ i }) => i);
   const wordsAt = new Map<number, string>();
   middle.forEach((line, k) => { if (restSlots.length) { const at = restSlots[Math.min(restSlots.length - 1, Math.floor(((k + 0.5) / middle.length) * restSlots.length))]; if (!wordsAt.has(at)) wordsAt.set(at, line); } });
@@ -293,6 +316,7 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
   /* Dressing every slot. */
   const color = (frame: number) => SECTION_COLORS[(Math.floor(hyperRandom(options.seed + 77)() * SECTION_COLORS.length) + (frame < drop ? 0 : frame < (drop + total) / 2 ? 1 : 2)) % SECTION_COLORS.length];
   const shots: HyperShot[] = [];
+  const scenesUsed: HyperScene["preset"][] = [];
   let lastLook = "", lastBurst = "", held: Found | null = null;
   const poolSize = usable.reduce((sum, { source }) => sum + Math.min(source.moments.length, source.kind === "image" ? 1 : 3), 0);
 
@@ -344,12 +368,30 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
       // A clip that would run out starts earlier; one that is too short altogether plays slower.
       const speed = source.kind === "video" && source.duration < length ? source.duration / length : 1;
       const read = source.kind === "video" ? clamp(at, 0, Math.max(0, source.duration - length * speed)) : 0;
-      pieces.push({ start, frames, source: from.source, from: read, speed, looks, ...camera, layer, brightness: from.moment.brightness });
+      // Audio sync and stutters can move the actual read away from the scored moment.
+      const middle = read + length * speed / 2;
+      const sample = source.moments.reduce((best, m) =>
+        Math.abs(m.time - middle) < Math.abs(best.time - middle) ? m : best, from.moment);
+      const fitted = looks.map((look) => adaptHyperLook(look, sample));
+      pieces.push({ start, frames, source: from.source, from: read, speed, looks: fitted, ...camera, layer, brightness: sample.profile ? sample.brightness : from.moment.brightness });
     };
     const still = (moment: HyperMoment, zoom = 1): Camera => ({ move: "still", focus: { x: moment.person?.x ?? 0.5, y: moment.person?.y ?? 0.5 }, zoom: [zoom, zoom] });
     const end = slot.start + slot.frames;
     let words: HyperShot["words"] = null, cut: HyperShot["cut"] = null;
 
+    if (slot.scene) {
+      const line = slot.role === "end" ? endLine : wordsAt.get(index) ?? null, short = line !== null && line.length <= SCENE_WORDS, beats = hits.filter((hit) => hit.frame >= slot.start && hit.frame < end).map((hit) => (hit.frame - slot.start) / fps);
+      const scene = chooseScene(sources, short ? line : "", options.softer, beats, scenesUsed, hexOf(paint.tint), random);
+      if (scene) {
+        scenesUsed.push(scene.preset);
+        // The burst after it goes on with someone or something that was just seen.
+        const seen = scene.cast[0] ?? scene.pictures[0];
+        held = seen === undefined ? null : { source: seen, moment: sources[seen].moments.reduce((a, b) => (b.score > a.score ? b : a)) };
+        if (line && !scene.words) words = { text: line, look: "type-streak", start: slot.start, frames: slot.frames };
+        shots.push({ index, role: slot.role, start: slot.start, frames: slot.frames, pieces, cut, words, scene });
+        return;
+      }
+    }
     if (slot.role === "burst") {
       const subject = held ?? pick(random, length, () => 0, -1), base = subject.moment;
       const kinds: [string, number][] = [["looks", 3], ["pictures", poolSize >= 4 ? 1.4 : 0], ["projector", poolSize >= 5 ? 0.8 : 0], ["flicker", base.person?.clean && poolSize >= 3 ? 2.6 : 0]];
@@ -421,9 +463,11 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
 
   const checked = options.softer ? shots.map((shot) => ({ ...shot, pieces: soften(shot.pieces, sources, fps) })) : shots;
   const plan = { frames: total, dropFrame: drop, shots: checked, sounds: music ? planSound(heard, hits.map((hit) => ({ time: hit.frame / fps, strength: hit.strength })), drop / fps, options) : [] };
-  const cuts = checked.flatMap((shot) => shot.pieces.filter((piece) => piece.layer === "main")).length;
+  const cuts = checked.flatMap((shot) => shot.pieces.filter((piece) => piece.layer === "main")).length + checked.filter((shot) => shot.scene).length;
   return { ...plan, flashesPerSecond: countFlashes(checked, fps), changesPerSecond: cuts / (total / fps) };
 }
+
+const hexOf = (tint: readonly number[]) => `#${tint.map((value) => Math.round(clamp(value, 0, 255)).toString(16).padStart(2, "0")).join("")}`;
 
 type Camera = Only<HyperPiece, "move" | "focus" | "zoom">;
 type Only<T, K extends keyof T> = { readonly [P in K]: T[P] };
@@ -498,6 +542,7 @@ export function countFlashes(shots: readonly HyperShot[], fps: number): number {
       const flicker = piece.looks.find((look) => look.type === "hyper-flicker"), every = flicker ? fps / Number(flicker.params.rate) : piece.frames;
       for (let i = 0; i * every < piece.frames; i++) see(piece.start + i * every, clamp(lightOf(piece) * (!flicker ? 1 : i % 2 ? 0.45 : 1.45), 0, 1));
     }
+    if (shot.scene) for (const time of sceneFlashes(shot.scene, shot.frames / fps, fps)) { see(shot.start + time * fps, 0.75); see(shot.start + (time + 0.05) * fps, 0.3); }
     if (shot.words?.look === "blink-card") for (let i = 0; i < shot.words.frames / fps / 0.27; i++) { see(shot.words.start + i * 0.27 * fps, 0.6); see(shot.words.start + (i + 0.75) * 0.27 * fps, 0); }
   }
   let most = 0;
@@ -529,6 +574,8 @@ function soften(pieces: readonly HyperPiece[], sources: readonly HyperSource[], 
 export interface HyperTimeline {
   readonly timeline: Timeline;
   readonly textClips: TextClip[];
+  /** Clips that still need their 3D scene put in the project. */
+  readonly scenes?: readonly { readonly clipId: string; readonly scene: HyperScene }[];
 }
 
 /** Which shot of an auto-edit a clip belongs to. */
@@ -565,10 +612,16 @@ export function buildHyperTimeline(plan: HyperPlan, sources: readonly HyperSourc
     };
   };
 
-  const mainClips: Clip[] = [], personClips: Clip[] = [], transitions: Transition[] = [], textClips: TextClip[] = [];
+  const mainClips: Clip[] = [], personClips: Clip[] = [], transitions: Transition[] = [], textClips: TextClip[] = [], scenes: { clipId: string; scene: HyperScene }[] = [];
   for (const shot of plan.shots) {
     const before = mainClips[mainClips.length - 1], first = mainClips.length;
     for (const piece of shot.pieces) (piece.layer === "main" ? mainClips : personClips).push(clipOf(piece, shot, piece.layer === "main" ? main : person));
+    if (shot.scene) {
+      const id = newId("clip"), duration = shot.frames / fps;
+      scenes.push({ clipId: id, scene: shot.scene });
+      mainClips.push({ id, mediaId: "", trackId: main.id, startTime: shot.start / fps, duration, inPoint: 0, outPoint: duration, effects: [], audioEffects: [], volume: 0, keyframes: [], metadata: { hyperShot: shot.index },
+        transform: { position: { x: 0, y: 0 }, scale: { x: 1, y: 1 }, rotation: 0, anchor: { x: 0.5, y: 0.5 }, opacity: 1 } });
+    }
     if (shot.cut && before && mainClips[first]) transitions.push({ id: newId("transition"), clipAId: before.id, clipBId: mainClips[first].id, type: shot.cut.type, duration: shot.cut.frames / fps, params: { ...shot.cut.params } });
     if (shot.words) textClips.push(textOf(shot, words.id));
   }
@@ -597,7 +650,7 @@ export function buildHyperTimeline(plan: HyperPlan, sources: readonly HyperSourc
     { ...main, clips: mainClips, transitions },
     ...(soundClips.length ? [{ ...sound, clips: soundClips }] : []),
   ];
-  return { timeline: { tracks, subtitles: [], duration: plan.frames / fps, markers: [] }, textClips };
+  return { timeline: { tracks, subtitles: [], duration: plan.frames / fps, markers: [] }, textClips, ...(scenes.length ? { scenes } : {}) };
 }
 
 /**
@@ -624,7 +677,8 @@ export function mergeHyperTimeline(current: HyperTimeline, next: HyperTimeline, 
   const tracks = [...added.filter((track) => track.type !== "audio"), ...current.timeline.tracks.map((track) => joined(track, named.get(track.name)))];
   const wordsTrack = tracks.find((track) => track.type === "text" && named.has(track.name));
   const textClips = [...current.textClips.filter(kept), ...next.textClips.filter((clip) => !kept(clip)).map((clip) => ({ ...clip, trackId: wordsTrack?.id ?? clip.trackId }))];
-  return { timeline: { ...current.timeline, tracks }, textClips };
+  const placed = new Set(tracks.flatMap((track) => track.clips.map((clip) => clip.id))), scenes = next.scenes?.filter(({ clipId }) => placed.has(clipId)) ?? [];
+  return { timeline: { ...current.timeline, tracks }, textClips, ...(scenes.length ? { scenes } : {}) };
 }
 
 /* -------------------------------------------------- the sound presets -------------------------------------------------- */

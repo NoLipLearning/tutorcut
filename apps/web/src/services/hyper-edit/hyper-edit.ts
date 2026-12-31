@@ -2,6 +2,7 @@
 import {
   buildHyperTimeline,
   createSequence,
+  fillClipsWithScenes,
   mergeHyperTimeline,
   planHyperEdit,
   syncActiveSequence,
@@ -14,19 +15,21 @@ import {
   type Project,
   type SequenceEditResult,
 } from "@openreel/core";
+import { hyperSceneComposition } from "@openreel/core/timeline/hyper-scene-build";
 import { useEngineStore } from "../../stores/engine-store";
 import { useProjectStore } from "../../stores/project-store";
 import { commitSequenceEdit } from "../sequence-commands";
+import { cutOutPeople } from "./people";
 import { hyperRecipeOf, type HyperRecipe } from "./recipe";
 import { listenToMedia, lookAtMedia } from "./look-and-listen";
 
-export type HyperStage = "look" | "listen" | "plan" | "check";
+export type HyperStage = "look" | "people" | "listen" | "plan" | "check";
 export type HyperProgress = (stage: HyperStage, share: number) => void;
 
 // What was seen and heard, for as long as the app is open.
 const looked = new Map<string, HyperSource | null>(), heard = new Map<string, HyperMusic | null>();
 
-async function gather(mediaIds: readonly string[], musicId: string | null, onProgress: HyperProgress, signal?: AbortSignal) {
+async function gather(mediaIds: readonly string[], musicId: string | null, scenes: boolean, onProgress: HyperProgress, signal?: AbortSignal) {
   const items = useProjectStore.getState().project.mediaLibrary.items;
   const fresh = items.filter((item) => mediaIds.includes(item.id) && !looked.has(item.id));
   if (fresh.length) {
@@ -36,7 +39,9 @@ async function gather(mediaIds: readonly string[], musicId: string | null, onPro
   const song = musicId ? items.find((item) => item.id === musicId) : undefined;
   if (song && !heard.has(song.id)) { onProgress("listen", 0); heard.set(song.id, await listenToMedia(song)); }
   signal?.throwIfAborted();
-  return { sources: mediaIds.flatMap((id) => looked.get(id) ?? []), music: song ? heard.get(song.id) ?? null : null };
+  const seen = mediaIds.flatMap((id) => looked.get(id) ?? []);
+  const sources = scenes ? await cutOutPeople(seen, (share) => onProgress("people", share), signal) : seen;
+  return { sources, music: song ? heard.get(song.id) ?? null : null };
 }
 
 const withRecipe = (built: HyperTimeline, recipe: HyperRecipe): HyperTimeline => {
@@ -52,15 +57,18 @@ const withRecipe = (built: HyperTimeline, recipe: HyperRecipe): HyperTimeline =>
 };
 
 /** Fills a sequence with an edit; its words live next to the other texts of the project. */
-function fill(input: Project, sequenceId: string, built: HyperTimeline): Project {
+function fill(input: Project, sequenceId: string, built: HyperTimeline, sources: readonly HyperSource[]): Project {
   const project = syncActiveSequence(input), old = project.sequences?.find((sequence) => sequence.id === sequenceId);
   const tracks = new Set([...(old?.timeline.tracks ?? []), ...built.timeline.tracks].map((track) => track.id));
-  return {
+  const filled: Project = {
     ...project,
     sequences: project.sequences?.map((sequence) => (sequence.id === sequenceId ? { ...sequence, timeline: built.timeline, modifiedAt: Date.now() } : sequence)),
     ...(project.activeSequenceId === sequenceId ? { timeline: built.timeline } : {}),
     textClips: [...(project.textClips ?? []).filter((clip) => !tracks.has(clip.trackId)), ...built.textClips],
   };
+  if (!built.scenes?.length) return filled;
+  const at = filled.sequences?.find((sequence) => sequence.id === sequenceId)?.settings ?? project.settings, lengths = new Map(built.timeline.tracks.flatMap((track) => track.clips.map((clip) => [clip.id, clip.duration])));
+  return fillClipsWithScenes(filled, sequenceId, built.scenes.map(({ clipId, scene }) => ({ clipId, composition: hyperSceneComposition(scene, sources, lengths.get(clipId) ?? 2, { width: at.width, height: at.height, fps: at.frameRate }) })));
 }
 
 /** Draws the middle of every main shot small, and returns the ones where nothing can be seen. */
@@ -69,10 +77,10 @@ async function unreadable(project: Project, plan: HyperPlan, fps: number, onProg
   if (!engine) return [];
   const { width, height } = project.settings, w = Math.max(2, Math.round((width / Math.max(width, height)) * 160) * 2), h = Math.max(2, Math.round((height / Math.max(width, height)) * 160) * 2);
   const ctx = new OffscreenCanvas(48, 27).getContext("2d", { willReadFrequently: true })!, bad: number[] = [];
-  const shots = plan.shots.filter((shot) => shot.role !== "burst" && shot.pieces.length);
+  const shots = plan.shots.filter((shot) => shot.role !== "burst" && (shot.pieces.length || shot.scene));
   for (const [i, shot] of shots.entries()) {
     signal?.throwIfAborted();
-    const piece = shot.pieces.reduce((a, b) => (b.frames > a.frames ? b : a));
+    const piece = shot.scene ? shot : shot.pieces.reduce((a, b) => (b.frames > a.frames ? b : a));
     const { image } = await engine.renderFrame(project, (piece.start + Math.floor(piece.frames * 0.6) + 0.01) / fps, w, h, { includeTransitions: false, textClips: [], shapeClips: [], svgClips: [], stickerClips: [], strictMedia: false });
     ctx.drawImage(image, 0, 0, 48, 27);
     image.close();
@@ -96,7 +104,7 @@ export interface HyperRequest {
 
 /** Makes a new edit in a timeline of its own and opens it. One undo step; the timeline that was open is not touched. */
 export async function makeHyperEdit(request: HyperRequest, onProgress: HyperProgress = () => undefined, signal?: AbortSignal): Promise<{ ok: true; plan: HyperPlan } | { ok: false; message: string }> {
-  const { sources, music } = await gather(request.mediaIds, request.musicId, onProgress, signal);
+  const { sources, music } = await gather(request.mediaIds, request.musicId, !!request.options.scenes, onProgress, signal);
   if (!sources.length) return { ok: false, message: "None of these clips or pictures could be read." };
   let options: HyperOptions = { ...request.options, seed: request.options.seed ?? newSeed() }, plan!: HyperPlan, built!: HyperTimeline;
   onProgress("plan", 0);
@@ -107,7 +115,7 @@ export async function makeHyperEdit(request: HyperRequest, onProgress: HyperProg
     let label = name;
     for (let n = 2; names.has(label); n++) label = `${name} ${n}`;
     const made = createSequence(project, { name: label, settings });
-    return made.ok && made.sequenceId ? { ok: true, project: fill(made.project, made.sequenceId, edit), sequenceId: made.sequenceId } : made;
+    return made.ok && made.sequenceId ? { ok: true, project: fill(made.project, made.sequenceId, edit, sources), sequenceId: made.sequenceId } : made;
   };
   for (let round = 0; ; round++) {
     plan = planHyperEdit(sources, music, options);
@@ -124,7 +132,7 @@ export async function makeHyperEdit(request: HyperRequest, onProgress: HyperProg
   return done.ok ? { ok: true, plan } : done;
 }
 
-type Change = { readonly shuffle: "all" | number } | { readonly lock: number; readonly on: boolean } | { readonly options: Partial<Pick<HyperOptions, "wildness" | "softer">> };
+type Change = { readonly shuffle: "all" | number } | { readonly lock: number; readonly on: boolean } | { readonly options: Partial<Pick<HyperOptions, "wildness" | "softer" | "scenes">> };
 
 /** Changes the open auto-edit: another version, another look for one shot, a lock, a calmer or wilder one. One undo step. */
 export async function changeHyperEdit(change: Change, onProgress: HyperProgress = () => undefined): Promise<{ ok: boolean; message?: string }> {
@@ -136,9 +144,9 @@ export async function changeHyperEdit(change: Change, onProgress: HyperProgress 
   };
   if ("lock" in change) {
     const locked = change.on ? [...new Set([...recipe.locked, change.lock])] : recipe.locked.filter((shot) => shot !== change.lock);
-    return commitSequenceEdit(change.on ? "Lock shot" : "Unlock shot", (project) => ({ ok: true, project: fill(project, sequenceId, withRecipe(now(project), { ...recipe, locked })) }));
+    return commitSequenceEdit(change.on ? "Lock shot" : "Unlock shot", (project) => ({ ok: true, project: fill(project, sequenceId, withRecipe(now(project), { ...recipe, locked }), []) }));
   }
-  const { sources, music } = await gather(recipe.mediaIds, recipe.musicId, onProgress);
+  const { sources, music } = await gather(recipe.mediaIds, recipe.musicId, !!("options" in change ? { ...recipe.options, ...change.options } : recipe.options).scenes, onProgress);
   if (!sources.length) return { ok: false, message: "None of these clips or pictures could be read." };
   let options = recipe.options, keep: ReadonlySet<number> | null = null;
   const old = planHyperEdit(sources, music, options);
@@ -152,6 +160,6 @@ export async function changeHyperEdit(change: Change, onProgress: HyperProgress 
   }
   const plan = planHyperEdit(sources, music, options), built = buildHyperTimeline(plan, sources, music?.mediaId ?? null, options);
   const next: HyperRecipe = { ...recipe, options, flashesPerSecond: plan.flashesPerSecond, locked: keep ? recipe.locked : [] };
-  return commitSequenceEdit("Change Hyperjumper edit", (project) => ({ ok: true, project: fill(project, sequenceId, withRecipe(keep ? mergeHyperTimeline(now(project), built, keep) : built, next)) }));
+  return commitSequenceEdit("Change Hyperjumper edit", (project) => ({ ok: true, project: fill(project, sequenceId, withRecipe(keep ? mergeHyperTimeline(now(project), built, keep) : built, next), sources) }));
 }
 
