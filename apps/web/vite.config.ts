@@ -10,6 +10,7 @@ import { desktopPreloadPlugin } from "./vite-plugins/desktop-preload";
 import { desktopUiChunk } from "./vite-plugins/desktop-ui-chunks";
 import { ortRuntimePlugin } from "./vite-plugins/ort-runtime";
 import { personFinderPlugin } from "./vite-plugins/person-finder";
+import { packageSideEffectsPlugin } from "./vite-plugins/side-effects";
 
 const isDesktop = process.env.OPENREEL_DESKTOP === "1";
 const workerRevision = createHash("sha256")
@@ -45,7 +46,7 @@ export default defineConfig({
     "import.meta.env.OPENREEL_DESKTOP_BUILD": JSON.stringify(isDesktop),
     "import.meta.env.OPENREEL_SW_REVISION": JSON.stringify(workerRevision),
   },
-  plugins: [react(), !isDesktop && startupRecovery(), desktopHtmlPlugin(), stripFfmpegPlugin(isDesktop), pruneFontsPlugin(isDesktop), desktopPreloadPlugin(isDesktop), ortRuntimePlugin(), personFinderPlugin()],
+  plugins: [react(), !isDesktop && startupRecovery(), desktopHtmlPlugin(), stripFfmpegPlugin(isDesktop), pruneFontsPlugin(isDesktop), desktopPreloadPlugin(isDesktop), ortRuntimePlugin(), personFinderPlugin(), packageSideEffectsPlugin(path.resolve(__dirname, "../../packages"))],
   assetsInclude: ["**/*.wasm"],
   resolve: {
     // onnxruntime-web's own switch for "do not bundle the .wasm": every ONNX user fetches the one runtime under ort/ instead.
