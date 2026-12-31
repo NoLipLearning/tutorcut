@@ -18,6 +18,7 @@ import {
 } from "@openreel/core";
 import { reportExportLoudness } from "../export-loudness-report";
 import { ensureProjectFonts } from "../project-fonts";
+import { fitProject } from "../clip-light-service";
 import { assertReadyToExport, missingMediaError, checkFinishedBlob, checkFinishedPath } from "../export-safety";
 import { prepareObjectRemovalForExport } from "../export-object-removal";
 import { useProjectStore } from "../../stores/project-store";
@@ -174,7 +175,7 @@ export async function runExportJob(job: ExportJob, project: Project, hooks: RunJ
   const isolated = createIsolatedExportEngine();
   activeJobEngine = isolated.engine;
   try {
-    return await runExportJobWith(isolated.engine, job, project, hooks, encoder);
+    return await runExportJobWith(isolated.engine, job, await fitProject(project), hooks, encoder);
   } catch (error) {
     if (error instanceof ExportJobCancelled) throw error;
     throw (await missingMediaError(project)) ?? error;

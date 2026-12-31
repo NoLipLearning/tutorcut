@@ -4,6 +4,7 @@
  */
 import { HYPER_EFFECT_SPECS, HYPER_EFFECT_TYPES, hyperAddsLight, hyperEffectUniforms, hyperMovesAlpha, type HyperEffectType } from "./hyper-effects";
 import { isLookEffectType, LOOK, LOOK_EFFECT_TYPES, type LookEffectType } from "./look-effects";
+import { isLightLed, LIGHT_GLSL } from "./clip-light";
 import { HYPER_LIGHT, HYPER_LIGHT_TYPES, type HyperLightType } from "./hyper-light-effects";
 import { PRELUDE } from "./pro-effect-prelude";
 
@@ -333,7 +334,8 @@ const BODY: Record<HyperEffectType, string> = {
     float fall = max(0.0, 1.0 - dot(d, d));
     if (fall <= 0.0) return own;
     float k = r * fall * fall * u_pull, dir = u_way != 0.0 ? u_way : (u_flip > 0.0 ? 1.0 : -1.0);
-    float ripple = sin(d.y * (7.0 + 17.0 * u_streaks) + u_phase);
+    float at = 40.0 + u_step * 5.7;
+    float ripple = (noise(vec2(at, d.y * (2.0 + 5.0 * u_streaks) + 48.0), u_seed + 5.0) * 2.0 - 1.0) * 1.5 + (noise(vec2(at, d.y * (12.0 + 24.0 * u_streaks) + 48.0), u_seed + 6.0) * 2.0 - 1.0) * 0.6;
     float drag = dir * u_long * (0.36 + 0.42 * u_streaks * ripple);
     return px(p - k * vec2(d.x * u_bulge + drag, d.y * u_bulge * 0.78));
   }
@@ -445,9 +447,18 @@ export const HYPER_UNIFORMS = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) =
   hyperEffectUniforms(type, Object.fromEntries(HYPER_EFFECT_SPECS[type].params.map((param) => [param.key, param.default]))),
 )])) as unknown as Record<HyperEffectType, readonly string[]>;
 
+/** Effects led by light read the picture evened out. */
+const helpersOf = (type: HyperEffectType): string => {
+  const text = hyperMovesAlpha(type) ? HYPER_HELPERS.replace(PX, PX_MOVES) : hyperAddsLight(type) ? HYPER_HELPERS.replace(PX, PX_ON_BLACK) : HYPER_HELPERS;
+  return isLightLed(type) ? text.replace(PX, `${LIGHT_GLSL}vec3 px(vec2 p) { return evened(fetchCont(p).rgb); }`).replace(PX_ON_BLACK, `${LIGHT_GLSL}vec3 px(vec2 p) { vec4 c = fetchCont(p); return evened(c.rgb * c.a); }`) : text;
+};
+/** The effect on one point, in GLSL. */
+const shaded = (type: HyperEffectType, own: string): string =>
+  isLightLed(type) ? `onItsOwnLight(clamp(shade(p, evened(${own}), u_resolution.x, u_resolution.y), 0.0, 1.0), ${own}, evened(${own}))` : `shade(p, ${own}, u_resolution.x, u_resolution.y)`;
+
 export const HYPER_GLSL = Object.fromEntries(HYPER_EFFECT_TYPES.map((type) => [type, `${PRELUDE}
-${hyperMovesAlpha(type) ? HYPER_HELPERS.replace(PX, PX_MOVES) : hyperAddsLight(type) ? HYPER_HELPERS.replace(PX, PX_ON_BLACK) : HYPER_HELPERS}
 ${HYPER_UNIFORMS[type].map((name) => `uniform float u_${name};`).join("\n")}
+${helpersOf(type)}
 ${type === "hyper-melt" ? GRAY_BAND : ""}
 ${(HYPER_LIGHT_TYPES as readonly string[]).includes(type) ? HYPER_LIGHT[type as HyperLightType].functions ?? "" : isLookEffectType(type) ? LOOK[type].functions ?? "" : ""}
 vec3 shade(vec2 p, vec3 own, float w, float h) {${BODY[type]}
@@ -458,7 +469,7 @@ void main() {
   ${hyperMovesAlpha(type) ? `vec3 c = shade(p, own.rgb * own.a, u_resolution.x, u_resolution.y);
   solid = true;
   float a = clamp(shade(p, own.aaa, u_resolution.x, u_resolution.y).r, 0.0, 1.0);
-  fragColor = emit(a > 0.0 ? c / a : vec3(0.0), a);` : hyperAddsLight(type) ? `vec3 lit = clamp(shade(p, own.rgb * own.a, u_resolution.x, u_resolution.y), 0.0, 1.0);
-  fragColor = vec4(lit, max(own.a, max(lit.r, max(lit.g, lit.b))));` : `fragColor = emit(shade(p, own.rgb, u_resolution.x, u_resolution.y), own.a${type === "hyper-cutout" ? " * (1.0 - u_amount)" : ""});`}
+  fragColor = emit(a > 0.0 ? c / a : vec3(0.0), a);` : hyperAddsLight(type) ? `vec3 lit = clamp(${shaded(type, "(own.rgb * own.a)")}, 0.0, 1.0);
+  fragColor = vec4(lit, max(own.a, max(lit.r, max(lit.g, lit.b))));` : `fragColor = emit(${shaded(type, "own.rgb")}, own.a${type === "hyper-cutout" ? " * (1.0 - u_amount)" : ""});`}
 }
 `])) as Record<HyperEffectType, string>;

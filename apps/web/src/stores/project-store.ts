@@ -660,6 +660,8 @@ export interface ProjectState {
     effects: Effect[],
     keyframes: Keyframe[],
   ) => Promise<boolean>;
+  /** Puts in what was measured on clips for their effects. No undo step: it follows from the effect (clip-light-service.ts). */
+  fitEffects: (projectId: string, fitted: ReadonlyMap<string, ReadonlyMap<string, Record<string, unknown>>>) => void;
   updateVideoEffect: (
     clipId: string,
     effectId: string,
@@ -4124,6 +4126,30 @@ export const useProjectStore = create<ProjectState>()(
        * Update a video effect's parameters
        * Apply changes within 200ms
        */
+      fitEffects: (projectId, fitted) => {
+        let { project } = get();
+        if (project.id !== projectId) return;
+        const changed: string[] = [];
+        for (const [clipId, found] of fitted) {
+          const next = updateProjectClip(project, clipId, (clip) => ({
+            ...clip,
+            effects: clip.effects.map((effect) => {
+              const own = found.get(effect.id);
+              if (!own) return effect;
+              // Settings changed while the clip was looked at stay as they are now.
+              const { clipLight: _light, nobody: _nobody, ...params } = effect.params as Record<string, unknown>;
+              void _light; void _nobody;
+              const measured = Object.fromEntries(["fitOf", "clipLight", "nobody", "centerX", "centerY"].filter((key) => own[key] !== undefined).map((key) => [key, own[key]]));
+              return { ...effect, params: { ...params, ...measured } as Effect["params"] };
+            }),
+          }));
+          if (next) { project = next; changed.push(clipId); }
+        }
+        if (!changed.length) return;
+        set({ project });
+        for (const clipId of changed) syncClipEffectsBridge(project, clipId);
+      },
+
       updateVideoEffect: async (
         clipId: string,
         effectId: string,

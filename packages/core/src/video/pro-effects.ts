@@ -718,6 +718,8 @@ export function resolveProEffectParams(
           : (spec.neutral as string);
     }
   }
+  // Measured by the editor, not a setting (clip-light.ts).
+  if (typeof params.clipLight === "string") out.clipLight = params.clipLight;
   return out;
 }
 

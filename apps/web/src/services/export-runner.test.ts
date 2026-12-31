@@ -37,6 +37,8 @@ const safety = vi.hoisted(() => ({
   checkFinishedPath: vi.fn(async () => undefined),
 }));
 vi.mock("./export-safety", () => safety);
+// Looking at how dark the clips are is tested in clip-light-service.test.ts.
+vi.mock("./clip-light-service", () => ({ fitProject: vi.fn(async (project: Project) => project) }));
 
 function fakeProject(): Project {
   return {

@@ -18,7 +18,8 @@ export function adaptHyperLook(look: HyperLook, moment: HyperMoment): HyperLook 
     case "hyper-one-color": {
       // Fit the middle of the tonal range, retaining some of the original lighting.
       const burn = look.type === "hyper-burn", pivot = burn ? 0.42 : 0.45;
-      p.middle = Math.round(100 * (pivot + 0.78 * (moment.brightness - pivot)));
+      // A night sky keeps its black: below 20 the darkest parts would turn milky.
+      p.middle = Math.round(100 * Math.max(0.2, pivot + 0.78 * (moment.brightness - pivot)));
       // Limit gain on already contrasty footage. Leave some of the original color and drawing.
       const gain = (burn ? 0.38 : 0.31) / Math.max(0.09, m.contrast);
       p.contrast = Math.round(Math.min(Number(p.contrast), Math.max(0, gain - 1) * (burn ? 20 : 50)));

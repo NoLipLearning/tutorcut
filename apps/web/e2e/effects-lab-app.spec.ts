@@ -81,7 +81,7 @@ test("an exported file shows what the preview shows, on and off the beat", async
     if (process.env.LOOK_OUT) await page.locator('canvas[aria-label^="Program frame"]').screenshot({ path: `${process.env.LOOK_OUT}/fx-${i}.png` });
   }
   const file = testInfo.outputPath("lab.mp4");
-  await exportTo(page, file);
+  await exportTo(page, file, 700_000);
   const rows = cases.map(([name], i) => {
     const out = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-vf", `select=eq(n\\,${frames[i]}),scale=160:90:flags=area:in_color_matrix=bt709,format=rgb24`, "-frames:v", "1", "-f", "rawvideo", "-"], { maxBuffer: 1 << 24 });
     expect(out.length, name).toBe(160 * 90 * 3);

@@ -1,16 +1,23 @@
 /** Looks through clips and pictures for their best moments, and listens to a song. Everything stays on this computer. */
 import {
+  applyExposure,
   getBeatDetectionEngine,
   getPersonSegmentationEngine,
+  liftFor,
   listenToMusic,
+  measureLight,
+  standoutMask,
+  type HyperLift,
   type HyperMoment,
   type HyperMusic,
-  type HyperPerson,
   type HyperSource,
   type MediaItem,
 } from "@openreel/core";
 import { useEngineStore } from "../../stores/engine-store";
 import { loadAudioBuffer } from "../../utils/load-audio-buffer";
+import { readPerson } from "./read-person";
+
+export { readPerson };
 
 const W = 96, H = 54;
 
@@ -47,32 +54,27 @@ export function measurePicture(rgba: Uint8ClampedArray, next?: Uint8ClampedArray
   return { brightness, score, luma, profile, ...(best > 0.82 && best - brightness > 0.35 ? { light: { x: ((at % W) + 3) / W, y: (Math.floor(at / W) + 3) / H } } : {}) };
 }
 
-/** Where the head is and whether the outline is good, from a person mask (its alpha). */
-export function readPerson(mask: { width: number; height: number; data: Uint8ClampedArray }): HyperPerson | undefined {
-  const { width, height, data } = mask;
-  let filled = 0, edge = 0, top = -1, bottom = 0;
-  for (let y = 0; y < height; y++) {
-    let row = 0;
-    for (let x = 0; x < width; x++) {
-      const a = data[(y * width + x) * 4 + 3];
-      if (a > 128) row++;
-      if (a > 50 && a < 205) edge++;
-    }
-    filled += row;
-    if (row > width * 0.02) { if (top < 0) top = y; bottom = y; }
+/** Where the eye goes in a small picture: to what moves until `next`, or else to what stands out. */
+export function spotOf(rgba: Uint8ClampedArray, next?: Uint8ClampedArray): { x: number; y: number } | undefined {
+  let sx = 0, sy = 0, all = 0, places = 0;
+  if (next) for (let i = 0; i < W * H; i++) {
+    const o = i * 4, d = Math.max(Math.abs(rgba[o] - next[o]), Math.abs(rgba[o + 1] - next[o + 1]), Math.abs(rgba[o + 2] - next[o + 2]));
+    if (d > 26) { sx += (i % W) * d; sy += Math.floor(i / W) * d; all += d; places++; }
   }
-  const area = filled / (width * height);
-  if (top < 0 || area < 0.03) return undefined;
-  let sx = 0, sy = 0, n = 0;
-  for (let y = top; y <= top + (bottom - top) * 0.35; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 128) { sx += x; sy += y; n++; }
-  return { x: n ? sx / n / width : 0.5, y: n ? sy / n / height : 0.4, area, clean: area > 0.05 && area < 0.8 && edge < filled * 0.3 };
+  // A whole picture that moves is a moving camera.
+  if (places > W * H * 0.004 && places < W * H * 0.3) return { x: (sx / all + 0.5) / W, y: (sy / all + 0.5) / H };
+  const mask = standoutMask(rgba, W, H);
+  if (!mask) return undefined;
+  sx = 0; sy = 0; all = 0;
+  for (let i = 0; i < W * H; i++) if (mask[i * 4 + 3]) { sx += i % W; sy += Math.floor(i / W); all++; }
+  return { x: (sx / all + 0.5) / W, y: (sy / all + 0.5) / H };
 }
 
 /** Good moments, spread out: at most `most`, none closer than `apart`, blurry and black ones only when there is nothing else. */
-export function chooseMoments<T extends { time: number; score: number; brightness: number }>(found: readonly T[], most: number, apart: number): T[] {
-  const fine = found.filter((item) => item.score > 0.22 && item.brightness > 0.04 && item.brightness < 0.96);
+export function chooseMoments<T extends { time: number; score: number; brightness: number; plain?: boolean }>(found: readonly T[], most: number, apart: number): T[] {
+  const fine = found.filter((item) => item.score > 0.22 && item.brightness > 0.04 && item.brightness < 0.96), alive = fine.filter((item) => !item.plain);
   const out: T[] = [];
-  for (const item of [...(fine.length ? fine : found)].sort((a, b) => b.score - a.score)) {
+  for (const item of [...(alive.length >= 3 ? alive : fine.length ? fine : found)].sort((a, b) => b.score - a.score)) {
     if (out.length < most && out.every((other) => Math.abs(other.time - item.time) >= apart)) out.push(item);
   }
   return out.sort((a, b) => a.time - b.time);
@@ -84,6 +86,16 @@ export async function lookAtMedia(items: readonly MediaItem[], onProgress: (done
   const engine = useEngineStore.getState().videoEngine;
   if (!engine) throw new Error("The video engine is still loading");
   const ctx = surface(), person = getPersonSegmentationEngine();
+  /** A dark, foggy or washed-out picture as it will be shown, for finding people in it. */
+  const lifted = (picture: ImageBitmap, lift: HyperLift): ImageBitmap => {
+    const scale = Math.min(1, 640 / Math.max(picture.width, picture.height)), canvas = new OffscreenCanvas(Math.max(1, Math.round(picture.width * scale)), Math.max(1, Math.round(picture.height * scale)));
+    const g = canvas.getContext("2d")!;
+    g.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    const data = g.getImageData(0, 0, canvas.width, canvas.height);
+    applyExposure(data.data, lift.exposure, lift.offset, lift.gamma);
+    g.putImageData(data, 0, 0);
+    return canvas.transferToImageBitmap();
+  };
   const small = (picture: ImageBitmap) => { ctx.drawImage(picture, 0, 0, W, H); return ctx.getImageData(0, 0, W, H).data; };
   let people = true, clock = 0;
   try { if (!person.isInitialized()) await person.initialize(); } catch { people = false; }
@@ -102,12 +114,16 @@ export async function lookAtMedia(items: readonly MediaItem[], onProgress: (done
       width ||= picture.width;
       height ||= picture.height;
       const later = image ? null : await engine.decodeFrame(item, Math.min(duration - 0.02, time + 0.12));
-      const pixels = small(picture), seen = measurePicture(pixels, later ? small(later) : undefined);
+      const pixels = small(picture), next = later ? small(later) : undefined, tone = measureLight([pixels]), lift = tone && liftFor(tone);
+      if (lift) for (const data of [pixels, next]) if (data) applyExposure(data, lift.exposure, lift.offset, lift.gamma);
+      const seen = measurePicture(pixels, next);
       later?.close();
-      const mask = people && seen.score > 0.2 ? await person.getPersonMask(picture, { streamId: "hyper-edit", timestampMs: (clock += 60_000) }).catch(() => null) : null;
+      const shown = lift ? lifted(picture, lift) : picture;
+      const mask = people && seen.score > 0.2 ? await person.getPersonMask(shown, { streamId: "hyper-edit", timestampMs: (clock += 60_000) }).catch(() => null) : null;
+      if (shown !== picture) shown.close();
       picture.close();
-      const who = mask ? readPerson(mask.mask) : undefined;
-      found.push({ time, score: seen.score + (who ? 0.1 : 0), brightness: seen.brightness, profile: seen.profile, luma: seen.luma, ...(who ? { person: who } : {}), ...(seen.light ? { light: seen.light } : {}) });
+      const who = mask ? readPerson(mask.mask) : undefined, spot = who ? undefined : spotOf(pixels, next), plain = !who && !spot && seen.profile.detail < 0.05;
+      found.push({ time, score: seen.score + (who ? 0.1 : plain ? -0.15 : 0), brightness: seen.brightness, profile: seen.profile, luma: seen.luma, ...(who ? { person: who } : {}), ...(seen.light ? { light: seen.light } : {}), ...(spot ? { spot } : {}), ...(plain ? { plain } : {}), ...(lift ? { lift } : {}) });
       onProgress((index + (i + 1) / count) / items.length);
     }
     // The same photo twice would look like a mistake.

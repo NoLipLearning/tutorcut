@@ -13,7 +13,8 @@
  */
 import { adaptHyperLook } from "./adapt-hyper-look";
 import type { Clip, Effect, Keyframe, Timeline, Track, Transition } from "../types/timeline";
-import { hyperQuickLook, hyperRandom, middleOf, SECTION_COLORS, type HyperLook, type HyperPerson } from "../video/hyper-quick-looks";
+import { isLightLed } from "../video/clip-light";
+import { hyperQuickLook, hyperRandom, middleOf, SECTION_COLORS, suitsMoment, type HyperLook, type HyperPerson } from "../video/hyper-quick-looks";
 import { DEFAULT_TEXT_TRANSFORM, type TextClip } from "../text/types";
 import { hyperTitle, type HyperWordLook } from "../text/hyper-title";
 import { canMakeScene, chooseScene, sceneFlashes, SCENE_WORDS, type HyperScene } from "./hyper-scenes";
@@ -36,7 +37,14 @@ export interface HyperMoment {
   readonly person?: HyperPerson;
   /** The brightest spot, when there is one worth bursting from. */
   readonly light?: { readonly x: number; readonly y: number };
+  /** Where the eye goes when nobody is there: what moves, or stands out. */
+  readonly spot?: { readonly x: number; readonly y: number };
+  /** There is hardly anything to see: an empty road, a bare wall. */
+  readonly plain?: boolean;
+  /** Exposure settings that make a dark, foggy or washed-out moment watchable. `brightness` is what it has with them. */
+  readonly lift?: HyperLift;
 }
+export interface HyperLift { readonly exposure: number; readonly offset: number; readonly gamma: number }
 
 export interface HyperSource {
   readonly mediaId: string;
@@ -99,6 +107,7 @@ export interface HyperPiece {
   readonly zoom: readonly [number, number];
   readonly layer: "main" | "person";
   readonly brightness: number;
+  readonly lift?: HyperLift;
 }
 
 export type HyperRole = "hook" | "rest" | "burst" | "drop" | "end";
@@ -206,6 +215,8 @@ const PACE: Readonly<Record<number, { step: number; burst: [number, number]; res
 
 interface Found { readonly source: number; readonly moment: HyperMoment }
 
+const focusOf = ({ person, spot }: HyperMoment) => ({ x: person?.x ?? spot?.x ?? 0.5, y: person?.y ?? spot?.y ?? 0.5 });
+
 /** The part of the song to use and where its rise lands, in edit seconds. */
 function chooseMusic(music: HyperMusic | null, options: HyperOptions, sourceIds: ReadonlySet<string>) {
   if (!music) return { seconds: options.seconds, songStart: 0, speed: 1, drop: options.seconds * 0.4, own: false };
@@ -291,7 +302,7 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
       const times = used.filter((item) => item.source === index).length;
       for (const moment of source.moments) {
         const repeats = used.filter((item) => item.source === index && Math.abs(item.time - moment.time) < 0.6).length;
-        const v = moment.score + wish(moment, source) + random() * 0.45 - repeats * 0.8 - times * (usable.length > 1 ? 0.22 : 0) - (index === avoid && usable.length > 1 ? 0.7 : 0) - (videoRoom(source, seconds) ? 0 : 1.5);
+        const v = moment.score - (moment.plain ? 0.4 : 0) + wish(moment, source) + random() * 0.45 - repeats * 0.8 - times * (usable.length > 1 ? 0.22 : 0) - (index === avoid && usable.length > 1 ? 0.7 : 0) - (videoRoom(source, seconds) ? 0 : 1.5);
         if (v > value) { value = v; best = { source: index, moment }; }
       }
     }
@@ -326,6 +337,7 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
     const seed = () => 1 + Math.floor(random() * 9998);
     const paint = color(slot.start), length = slot.frames / fps;
     const tint: Params = { tintR: paint.tint[0], tintG: paint.tint[1], tintB: paint.tint[2] };
+    const fits = new Map<number, HyperMoment>();
     const center = middleOf;
 
     const quick = (moment: HyperMoment): HyperLook => {
@@ -347,15 +359,16 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
         ["hyper-outline", wild >= 3 ? 0.8 : 0, () => ({ amount: 100, keep: 45, level: 30, ...tint, ...(behind ? { onlyOn: "subject" } : {}) })],
         ["hyper-blocks", wild >= 3 && !options.softer ? 1 : 0, () => ({ amount: 60, strips: 1, lines: 60, size: 4 + random() * 5, rate: 8, seed: seed(), ...(behind ? { onlyOn: "background" } : {}) })],
       ];
-      let roll = random() * all.reduce((sum, item) => sum + item[1], 0);
-      const chosen = all.find((item) => (roll -= item[1]) <= 0) ?? all[1];
+      const open = all.filter(([type]) => suitsMoment(type, moment));
+      let roll = random() * open.reduce((sum, item) => sum + item[1], 0);
+      const chosen = open.find((item) => (roll -= item[1]) <= 0) ?? open[0];
       if (chosen[0] !== "none") looks.push({ type: chosen[0], params: chosen[2]() });
       if (!options.softer && wild >= 3 && chance(0.12 * wild - 0.15)) looks.push({ type: "hyper-flicker", params: { amount: 100, rate: 6 + 2 * Math.floor(random() * 4), dark: 45, bright: 145, seed: seed() } });
       else if (chance(0.5)) looks.push({ type: "hyper-tv", params: { amount: 45, split: 8, flicker: options.softer ? 0 : 18, seed: seed() } });
       return looks;
     };
     const movement = (moment: HyperMoment, big: boolean): Camera => {
-      const focus = { x: moment.person?.x ?? 0.5, y: moment.person?.y ?? 0.5 }, roll = random();
+      const focus = focusOf(moment), roll = random();
       if (big || roll < 0.25) return { move: "punch", focus, zoom: [1.55, 1.06] };
       if (roll < 0.7) return { move: "push", focus, zoom: [1.02, 1.12 + 0.05 * wild] };
       if (roll < 0.85) return { move: "pull", focus, zoom: [1.3, 1.03] };
@@ -368,14 +381,14 @@ export function planHyperEdit(sources: readonly HyperSource[], music: HyperMusic
       // A clip that would run out starts earlier; one that is too short altogether plays slower.
       const speed = source.kind === "video" && source.duration < length ? source.duration / length : 1;
       const read = source.kind === "video" ? clamp(at, 0, Math.max(0, source.duration - length * speed)) : 0;
-      // Audio sync and stutters can move the actual read away from the scored moment.
-      const middle = read + length * speed / 2;
-      const sample = source.moments.reduce((best, m) =>
-        Math.abs(m.time - middle) < Math.abs(best.time - middle) ? m : best, from.moment);
-      const fitted = looks.map((look) => adaptHyperLook(look, sample));
-      pieces.push({ start, frames, source: from.source, from: read, speed, looks: fitted, ...camera, layer, brightness: sample.profile ? sample.brightness : from.moment.brightness });
+      // Audio sync and stutters can move the actual read away from the scored moment. Pieces of one shot keep one fit: a look that jumps is a mistake.
+      const middle = read + length * speed / 2, kept = fits.get(from.source);
+      const sample = kept && Math.abs(kept.time - middle) < 1.5 ? kept
+        : source.moments.reduce((best, m) => (Math.abs(m.time - middle) < Math.abs(best.time - middle) ? m : best), from.moment);
+      fits.set(from.source, sample);
+      pieces.push({ start, frames, source: from.source, from: read, speed, looks: looks.map((look) => adaptHyperLook(look, sample)), ...camera, layer, brightness: sample.brightness, ...(sample.lift ? { lift: sample.lift } : {}) });
     };
-    const still = (moment: HyperMoment, zoom = 1): Camera => ({ move: "still", focus: { x: moment.person?.x ?? 0.5, y: moment.person?.y ?? 0.5 }, zoom: [zoom, zoom] });
+    const still = (moment: HyperMoment, zoom = 1): Camera => ({ move: "still", focus: focusOf(moment), zoom: [zoom, zoom] });
     const end = slot.start + slot.frames;
     let words: HyperShot["words"] = null, cut: HyperShot["cut"] = null;
 
@@ -591,6 +604,14 @@ export function buildHyperTimeline(plan: HyperPlan, sources: readonly HyperSourc
   const effect = (type: string, params: Record<string, unknown>): Effect => ({ id: newId("effect"), type, params: { ...params }, enabled: true });
   const key = (time: number, property: string, value: number, easing: Keyframe["easing"] = "linear"): Keyframe => ({ id: newId("key"), time, property, value, easing });
 
+  /** The clip is looked at already: said here, the editor does not look at dozens of short clips again (clip-light-service.ts). */
+  const looksOf = (piece: HyperPiece, mediaId: string, duration: number): Effect[] => {
+    const fitOf = `${mediaId} ${piece.from.toFixed(2)} ${(piece.from + duration * piece.speed).toFixed(2)}`;
+    return [
+      ...(piece.lift ? [effect("exposure", { ...piece.lift })] : []),
+      ...piece.looks.map((look, i) => effect(look.type, { ...look.params, ...(isLightLed(look.type) && i === 0 && !piece.lift ? { clipLight: "" } : {}), ...(isLightLed(look.type) || look.params.onlyOn ? { fitOf } : {}) })),
+    ];
+  };
   const clipOf = (piece: HyperPiece, shot: HyperShot, on: Track): Clip => {
     const source = sources[piece.source], duration = piece.frames / fps, fit = Math.max(width / source.width, height / source.height);
     const wide = source.width * fit, tall = source.height * fit;
@@ -605,7 +626,7 @@ export function buildHyperTimeline(plan: HyperPlan, sources: readonly HyperSourc
     const moving = piece.move !== "still" && (z0 !== z1 || slides);
     return {
       id: newId("clip"), mediaId: source.mediaId, trackId: on.id, startTime: piece.start / fps, duration, inPoint: piece.from, outPoint: piece.from + duration * piece.speed,
-      effects: piece.looks.map((look) => effect(look.type, look.params)), audioEffects: [], volume: 0,
+      effects: looksOf(piece, source.mediaId, duration), audioEffects: [], volume: 0,
       transform: { position: from, scale: { x: z0, y: z0 }, rotation: 0, anchor: { x: 0.5, y: 0.5 }, opacity: 1, fitMode: "cover" },
       keyframes: moving ? [key(0, "scale.x", z0, easing), key(arrive, "scale.x", z1), key(0, "scale.y", z0, easing), key(arrive, "scale.y", z1), key(0, "position.x", from.x, easing), key(arrive, "position.x", to.x), key(0, "position.y", from.y, easing), key(arrive, "position.y", to.y)] : [],
       ...(piece.speed !== 1 ? { speed: piece.speed } : {}), metadata: { hyperShot: shot.index },

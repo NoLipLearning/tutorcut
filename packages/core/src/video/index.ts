@@ -11,6 +11,8 @@ export * from "./temporal-effects";
 export * from "./repair-effects";
 export * from "./creative-effects";
 export * from "./hyper-effects";
+export { standoutMask } from "./standout-mask";
+export { fitFor, isLightLed, liftFor, LIGHT_LED, lightFromText, lightToText, measureLight, type ClipLight } from "./clip-light";
 export { canScopeEffect, effectScope, needsPerson, type EffectScope } from "./effect-scope";
 export { effectCues, effectMove, effectStart, EFFECT_MOVEMENTS, EFFECT_MOVES, EFFECT_STARTS, followsCues, hasEffectTiming, movementSeconds, TIMING_KEYS, type EffectCues, type EffectMove, type EffectStart } from "./effect-timing";
 export * from "./depth-effects";
