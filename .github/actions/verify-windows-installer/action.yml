@@ -6,18 +6,18 @@ runs:
     - name: Install to a custom path and check the packaged resources
       shell: pwsh
       run: |
-        $setup = Get-ChildItem apps/desktop/release/OpenReel-*-x64.exe
+        $setup = Get-ChildItem apps/desktop/release/TutorCut-*-x64.exe
         if (@($setup).Count -ne 1) { throw "Expected one Windows installer" }
-        $destination = Join-Path $env:RUNNER_TEMP 'Custom folder\OpenReel'
+        $destination = Join-Path $env:RUNNER_TEMP 'Custom folder\TutorCut'
         # electron-builder reads /D through StdUtils. Keep the path and switch together.
         $arguments = '/S /currentuser "/D={0}"' -f $destination
         $process = Start-Process -FilePath $setup.FullName -ArgumentList $arguments -PassThru -Wait
         if ($process.ExitCode -ne 0) { throw "Installer failed ($($process.ExitCode))" }
-        $exe = Join-Path $destination 'OpenReel.exe'
+        $exe = Join-Path $destination 'TutorCut.exe'
         if (-not (Test-Path -LiteralPath $exe)) {
           Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
-            Where-Object DisplayName -Like 'OpenReel*' | Select-Object DisplayName, DisplayVersion, DisplayIcon | Out-Host
-          Get-ChildItem "$env:RUNNER_TEMP\Custom*", "$env:LOCALAPPDATA\Programs\OpenReel*" -Filter OpenReel.exe -Recurse -ErrorAction SilentlyContinue |
+            Where-Object DisplayName -Like 'TutorCut*' | Select-Object DisplayName, DisplayVersion, DisplayIcon | Out-Host
+          Get-ChildItem "$env:RUNNER_TEMP\Custom*", "$env:LOCALAPPDATA\Programs\TutorCut*" -Filter TutorCut.exe -Recurse -ErrorAction SilentlyContinue |
             Select-Object FullName | Out-Host
           throw "Installer did not create $exe"
         }
@@ -29,12 +29,12 @@ runs:
     - name: Verify the next install reuses the chosen folder without a directory switch
       shell: pwsh
       run: |
-        $setup = Get-ChildItem apps/desktop/release/OpenReel-*-x64.exe
+        $setup = Get-ChildItem apps/desktop/release/TutorCut-*-x64.exe
         $initial = Get-FileHash -LiteralPath $env:OPENREEL_SMOKE_EXECUTABLE
         $process = Start-Process -FilePath $setup.FullName -ArgumentList '/S /currentuser' -PassThru -Wait
         if ($process.ExitCode -ne 0) { throw "Reinstall failed ($($process.ExitCode))" }
         $entries = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
-          Where-Object DisplayName -Like 'OpenReel*')
+          Where-Object DisplayName -Like 'TutorCut*')
         $version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version
         if ($entries.Count -ne 1 -or $entries[0].DisplayVersion -ne $version) { throw "Wrong version registered" }
         $registered = ($entries[0].DisplayIcon -replace ',0$', '').Trim('"')
@@ -43,6 +43,9 @@ runs:
     - name: Import a clip and open the Inspector and AI assistant
       shell: pwsh
       run: node apps/desktop/scripts/smoke-editor.mjs
+    - name: Edit, export, close and reopen
+      shell: pwsh
+      run: node apps/desktop/scripts/smoke-export.mjs
     - name: Check installed startup and gray window recovery with the GPU disabled
       shell: pwsh
       run: node apps/desktop/scripts/smoke-recovery.mjs

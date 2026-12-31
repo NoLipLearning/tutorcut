@@ -10,6 +10,7 @@ import { desktopPreloadPlugin } from "./vite-plugins/desktop-preload";
 import { desktopUiChunk } from "./vite-plugins/desktop-ui-chunks";
 import { ortRuntimePlugin } from "./vite-plugins/ort-runtime";
 import { personFinderPlugin } from "./vite-plugins/person-finder";
+import { packageSideEffectsPlugin } from "./vite-plugins/side-effects";
 
 const isDesktop = process.env.OPENREEL_DESKTOP === "1";
 const workerRevision = createHash("sha256")
@@ -45,7 +46,7 @@ export default defineConfig({
     "import.meta.env.OPENREEL_DESKTOP_BUILD": JSON.stringify(isDesktop),
     "import.meta.env.OPENREEL_SW_REVISION": JSON.stringify(workerRevision),
   },
-  plugins: [react(), !isDesktop && startupRecovery(), desktopHtmlPlugin(), stripFfmpegPlugin(isDesktop), pruneFontsPlugin(isDesktop), desktopPreloadPlugin(isDesktop), ortRuntimePlugin(), personFinderPlugin()],
+  plugins: [react(), !isDesktop && startupRecovery(), desktopHtmlPlugin(), stripFfmpegPlugin(isDesktop), pruneFontsPlugin(isDesktop), desktopPreloadPlugin(isDesktop), ortRuntimePlugin(), personFinderPlugin(), packageSideEffectsPlugin(path.resolve(__dirname, "../../packages"))],
   assetsInclude: ["**/*.wasm"],
   resolve: {
     // onnxruntime-web's own switch for "do not bundle the .wasm": every ONNX user fetches the one runtime under ort/ instead.
@@ -122,6 +123,9 @@ export default defineConfig({
           // The welcome screen's template digest is under a kilobyte, so Rollup folded it into whichever lazy dialog was
           // nearest (the Hyperjumper Auto-Edit dialog, with the effects and the editor controls behind it).
           if (isDesktop && id.endsWith("/components/welcome/template-digest.ts")) return "template-digest";
+          // The other way round: the recipe of an Auto-Edit is a kilobyte that needs the effects. Rollup folded
+          // it into the entry, so it stays with them.
+          if (isDesktop && id.endsWith("/services/hyper-edit/recipe.ts")) return "effects";
           // Opening captions without a project prompts for a destination.
           // Keep that lazy root separate so Rollup cannot merge its dialog
           // and the editor's Radix controls into the desktop welcome screen.
@@ -153,7 +157,9 @@ export default defineConfig({
           // The built-in effects are drawn only by the lazy engines. A chunk of their own keeps them out of the
           // timeline helpers, which the start screen loads.
           if (/\/packages\/core\/src\/video\/(?:pro-effects|pro-effects-extra|hyper-effects|lab-effects|lab-sound)\.ts$/.test(id)) return "effects";
-          if (/\/packages\/core\/src\/video\/(?:effect-pixel-scale|lab-types)\.ts$/.test(id)) return "effect-pixels";
+          // Small helpers the timeline shares with the effects and the scenes. Left alone they join those big chunks, and
+          // the start screen loads them.
+          if (/\/packages\/core\/src\/(?:video\/(?:effect-pixel-scale|lab-types|hyper-parts)|motion\/types)\.ts$/.test(id)) return "effect-pixels";
           // Shared by the scene cards, the inspector and the lazy scene renderer: without a chunk of its own it is
           // placed with that renderer, and the start screen loads three.js for it.
           if (isDesktop && id.endsWith("/packages/core/src/motion/motion-stage.ts")) return "motion-stage";

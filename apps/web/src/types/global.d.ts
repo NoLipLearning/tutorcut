@@ -728,7 +728,7 @@ export interface OpenReelBackupsBridge {
   get(): Promise<OpenReelBackupSettings>;
   setEnabled(enabled: boolean): Promise<OpenReelBackupSettings>;
   pickFolder(title: string): Promise<OpenReelBackupSettings>;
-  save(copy: { projectId: string; projectName: string; timestamp: number; data: string }): Promise<{ path: string } | null>;
+  save(copy: { projectId: string; projectName: string; timestamp: number; data: string; beforeUpdateTo?: string }): Promise<{ path: string } | null>;
   list(): Promise<Array<{ path: string; projectId: string; projectName: string; timestamp: number }>>;
 }
 

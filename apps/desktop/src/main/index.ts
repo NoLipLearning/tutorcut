@@ -47,7 +47,7 @@ import {
 import { probeGopTypes, probeSource } from "./sidecar/probe-source";
 import { discardUnfinished, sweepUnfinished } from "./sidecar/unfinished-exports";
 import { discardOutput, finishOutput, prepareOutput } from "./ipc/export-output";
-import { listBackupCopies, readBackupSettings, saveBackupCopy, trackBackup, writeBackupSettings } from "./ipc/backup-copies";
+import { beforeUpdateFolder, listBackupCopies, readBackupSettings, saveBackupCopy, trackBackup, UPDATE_VERSION, writeBackupSettings } from "./ipc/backup-copies";
 import { checkFinishedFile } from "./sidecar/check-finished-file";
 import { freeBytesFor } from "./project-manager/runner";
 import { probeAudioSource } from "./sidecar/smart-audio";
@@ -503,8 +503,10 @@ app.whenReady().then(async () => {
   });
   handle(
     CHANNELS.backupsSave,
-    z.object({ projectId: z.string().min(1), projectName: z.string(), timestamp: z.number().positive(), data: z.string().min(2) }),
-    (copy) => trackBackup(backupSettings().then((settings) => (settings.enabled ? saveBackupCopy(settings.folder, copy) : null))),
+    z.object({ projectId: z.string().min(1), projectName: z.string(), timestamp: z.number().positive(), data: z.string().min(2), beforeUpdateTo: z.string().regex(UPDATE_VERSION).optional() }),
+    // The copies made before an update are kept apart, and are made even when the ordinary ones are switched off.
+    ({ beforeUpdateTo, ...copy }) => trackBackup(backupSettings().then((settings) =>
+      beforeUpdateTo ? saveBackupCopy(path.join(settings.folder, beforeUpdateFolder(beforeUpdateTo)), copy) : settings.enabled ? saveBackupCopy(settings.folder, copy) : null)),
   );
   handle(CHANNELS.backupsList, z.undefined(), async () => listBackupCopies((await backupSettings()).folder));
   handle(CHANNELS.exportPrepareOutput, z.object({ destination: z.string().min(1).optional(), fileName: z.string().min(1) }), (args) =>

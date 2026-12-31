@@ -73,6 +73,10 @@ export async function writeBackupSettings(file: string, settings: BackupSettings
   return settings;
 }
 
+export const UPDATE_VERSION = /^\d[\w.+-]{0,39}$/;
+/** `<folder>/Before update to 2.1.0/<project>/…`: never offered on the start screen, never cleaned up. */
+export const beforeUpdateFolder = (version: string): string => `Before update to ${version}`;
+
 const writing = new Set<Promise<unknown>>();
 
 /** The app closes only once the copies it was asked for are written (or after `limitMs`, for a drive that hangs). */

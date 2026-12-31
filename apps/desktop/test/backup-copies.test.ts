@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ app: { getPath: () => os.tmpdir() }, dialog: {}, shell: {}, BrowserWindow: {} }));
 
-import { copiesToRemove, copyName, copyTime, listBackupCopies, projectFolderName, readBackupSettings, saveBackupCopy, writeBackupSettings } from "../src/main/ipc/backup-copies";
+import { beforeUpdateFolder, copiesToRemove, copyName, copyTime, listBackupCopies, projectFolderName, readBackupSettings, saveBackupCopy, UPDATE_VERSION, writeBackupSettings } from "../src/main/ipc/backup-copies";
 
 const at = (day: number, hour = 12, minute = 0): number => new Date(2026, 11, day, hour, minute, 5).getTime();
 const project = (id: string, name: string, extra = {}): string => JSON.stringify({ id, name, ...extra });
@@ -57,5 +57,15 @@ describe("backup copies", () => {
     expect(await readBackupSettings(settings, "/docs")).toEqual({ enabled: true, folder: "/docs" });
     await writeBackupSettings(settings, { enabled: false, folder });
     expect(await readBackupSettings(settings, "/docs")).toEqual({ enabled: false, folder });
+  });
+
+  it("keeps the copies made before an update apart: not offered at the start and not cleaned up", async () => {
+    const before = path.join(folder, beforeUpdateFolder("2.1.0"));
+    const { path: kept } = await saveBackupCopy(before, { projectId: "p1", projectName: "Old", timestamp: at(20), data: project("p1", "Old") });
+    for (let i = 0; i < 9; i++) await saveBackupCopy(folder, { projectId: "p1", projectName: "Old", timestamp: at(27, 11, i), data: project("p1", "Old", { i }) });
+    expect(JSON.parse(fs.readFileSync(kept, "utf8")).name).toBe("Old");
+    expect((await listBackupCopies(folder)).map((copy) => copy.path)).toHaveLength(1);
+    expect((await listBackupCopies(folder))[0].path).not.toContain("Before update");
+    for (const version of ["../x", "2/1", "", "2.1.0 "]) expect(UPDATE_VERSION.test(version), version).toBe(false);
   });
 });

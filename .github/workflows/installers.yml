@@ -1,0 +1,132 @@
+name: Installers
+
+# Builds the installers people download, installs them, and tests the installed app. The files are attached to the run.
+# A `v*` tag also puts them in a draft release; publishing that draft is what offers the update to installed copies.
+
+on:
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - '.github/workflows/installers.yml'
+      - '.github/actions/verify-windows-installer/**'
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_OPTIONS: --max-old-space-size=6144
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:wasm
+      - run: pnpm --filter @openreel/desktop fetch:ffmpeg
+      - run: pnpm --filter @openreel/web build
+        env:
+          OPENREEL_DESKTOP: '1'
+      - run: pnpm --filter @openreel/desktop build:main
+      - name: Package
+        working-directory: apps/desktop
+        run: pnpm exec electron-builder --win nsis --x64 --publish never
+      - name: Install it and test the installed app
+        uses: ./.github/actions/verify-windows-installer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TutorCut-Windows
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            apps/desktop/release/TutorCut-*.exe
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest.yml
+
+  mac:
+    name: Mac installers
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:wasm
+      - run: pnpm --filter @openreel/desktop fetch:ffmpeg
+      - run: pnpm --filter @openreel/web build
+        env:
+          OPENREEL_DESKTOP: '1'
+      # Helpers for both processors: one computer builds both installers.
+      - run: node scripts/build-plughost.mjs --all && node scripts/build-vst3host.mjs --all
+        working-directory: apps/desktop
+      - run: pnpm --filter @openreel/desktop build:main
+      - name: Package
+        working-directory: apps/desktop
+        run: pnpm exec electron-builder --mac --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Install from the disk image
+        run: |
+          image=$(ls apps/desktop/release/TutorCut-*-arm64.dmg)
+          hdiutil attach "$image" -nobrowse -mountpoint "$RUNNER_TEMP/image"
+          mkdir -p "$RUNNER_TEMP/Applications folder"
+          cp -R "$RUNNER_TEMP/image/TutorCut.app" "$RUNNER_TEMP/Applications folder/"
+          hdiutil detach "$RUNNER_TEMP/image"
+          app="$RUNNER_TEMP/Applications folder/TutorCut.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --verify --deep --strict apps/desktop/release/mac/TutorCut.app
+          for helper in arm64:mac-arm64 x64:mac; do
+            test -d "apps/desktop/release/${helper#*:}/TutorCut.app/Contents/Resources/bin/darwin-${helper%%:*}"
+          done
+          echo "OPENREEL_SMOKE_EXECUTABLE=$app/Contents/MacOS/TutorCut" >> "$GITHUB_ENV"
+      - name: Import a clip and open the panels
+        run: node apps/desktop/scripts/smoke-editor.mjs
+      - name: Edit, export, close and reopen
+        run: node apps/desktop/scripts/smoke-export.mjs
+      - name: Recover from a crashed window with the GPU disabled
+        run: node apps/desktop/scripts/smoke-recovery.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TutorCut-Mac
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            apps/desktop/release/TutorCut-*.dmg
+            apps/desktop/release/TutorCut-*.zip
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest-mac.yml
+
+  draft:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" $(find files -type f) --draft --title "TutorCut ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

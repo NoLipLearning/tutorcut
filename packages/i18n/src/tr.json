@@ -8242,5 +8242,7 @@
   "Bounciness": "Esneklik",
   "Shoulder": "Omuz",
   "Hand in the picture": "Resimdeki el",
-  "Hand goes to": "Elin gideceği yer"
+  "Hand goes to": "Elin gideceği yer",
+  "Backing up your projects first…": "Önce projeleriniz yedekleniyor…",
+  "Your projects could not be backed up, so the update waits: {problem}": "Projeleriniz yedeklenemedi, bu yüzden güncelleme bekliyor: {problem}"
 }

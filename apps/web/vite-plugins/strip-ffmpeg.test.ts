@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { isFfmpegCoreAsset, stripFfmpegPlugin } from "./strip-ffmpeg";
 
@@ -11,6 +12,17 @@ describe("strip-ffmpeg", () => {
   it("plugin is inert when not desktop (load returns undefined)", () => {
     const p = stripFfmpegPlugin(false);
     expect((p.load as (id: string) => string | undefined)("/n/@ffmpeg/core/dist/esm/ffmpeg-core.wasm?url")).toBeUndefined();
+  });
+  it("puts the core beside the page of the desktop app only", () => {
+    const written = (desktop: boolean) => {
+      const plugin = stripFfmpegPlugin(desktop);
+      (plugin.configResolved as (config: { root: string }) => void)({ root: path.resolve(__dirname, "..") });
+      const files: { fileName: string; source: Buffer }[] = [];
+      (plugin.generateBundle as unknown as (this: { emitFile(file: { fileName: string; source: Buffer }): void }) => void).call({ emitFile: (file) => files.push(file) });
+      return files;
+    };
+    expect(written(true).map((file) => [file.fileName, file.source.length > 100_000])).toEqual([["ffmpeg/ffmpeg-core.js", true], ["ffmpeg/ffmpeg-core.wasm", true]]);
+    expect(written(false)).toEqual([]);
   });
   it("plugin stubs the asset to an empty url string when desktop", () => {
     const p = stripFfmpegPlugin(true);
