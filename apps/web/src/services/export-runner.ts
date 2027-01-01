@@ -202,12 +202,24 @@ async function sweepStaleOpfsTemps(root: OpfsDirHandle, now: number): Promise<vo
       const stamp = Number(name.slice(OPFS_TMP_PREFIX.length).split("-")[0]);
       if (Number.isFinite(stamp) && now - stamp > OPFS_TMP_TTL_MS) stale.push(name);
     }
+    if (stale.length === 0) return;
+    // An export in another tab can run for hours: its file is old but still being written.
+    const held = new Set((await navigator.locks?.query())?.held?.map((lock) => lock.name));
     for (const name of stale) {
+      if (held.has(name)) continue;
       await root.removeEntry(name).catch(() => undefined);
     }
   } catch {
     void 0;
   }
+}
+
+/** Marks a temporary file as in use, so no other tab clears it away. Returns the release. */
+function holdOpfsTemp(name: string): () => void {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  void navigator.locks?.request(name, () => held).catch(() => undefined);
+  return release;
 }
 
 async function createOpfsDownloadWritable(
@@ -220,45 +232,56 @@ async function createOpfsDownloadWritable(
   await sweepStaleOpfsTemps(root, now);
 
   const tmpName = `${OPFS_TMP_PREFIX}${now}-${Math.random().toString(36).slice(2)}.tmp`;
+  const releaseTemp = holdOpfsTemp(tmpName);
+  const removeTemp = async () => {
+    await root.removeEntry(tmpName).catch(() => undefined);
+    releaseTemp();
+  };
   let fileHandle: OpfsWriteHandle;
   let writable: FileSystemWritableFileStream;
   try {
     fileHandle = (await root.getFileHandle(tmpName, { create: true })) as OpfsWriteHandle;
     if (typeof fileHandle.createWritable !== "function") {
-      await root.removeEntry(tmpName).catch(() => undefined);
+      await removeTemp();
       return null;
     }
     writable = await fileHandle.createWritable({ keepExistingData: false });
   } catch (error) {
-    await root.removeEntry(tmpName).catch(() => undefined);
+    await removeTemp();
     console.warn("[export-runner] OPFS streaming unavailable; using in-memory fallback", error);
     return null;
   }
 
+  // Once one write fails, every later step fails with a message about a missing file. Keep the first reason.
+  let failure: Error | null = null;
+  const store = async (work: () => Promise<void>) => {
+    if (failure) throw failure;
+    try {
+      await work();
+    } catch (error) {
+      console.error("[export-runner] browser storage refused the file:", error);
+      failure ??= error instanceof DOMException && error.name === "QuotaExceededError"
+        ? error
+        : new Error(translateNow("The browser could not store the finished video. Your project is safe. Export it again, or choose where to save the file."));
+      throw failure;
+    }
+  };
   const sink = {
     // The finished file is read back before the download starts, so a broken one is never handed over.
     inBrowserStorage: true,
     checkFinished: undefined as CheckedWritable["checkFinished"],
-    async seek(position: number) {
-      await writable.seek(position);
-    },
-    async write(data: unknown) {
-      await writable.write(data as Parameters<typeof writable.write>[0]);
-    },
-    async truncate(size: number) {
-      await writable.truncate(size);
-    },
+    seek: (position: number) => store(() => writable.seek(position)),
+    write: (data: unknown) => store(() => writable.write(data as Parameters<typeof writable.write>[0])),
+    truncate: (size: number) => store(() => writable.truncate(size)),
     async close() {
-      await writable.close();
+      await store(() => writable.close());
       const file = await fileHandle.getFile();
       if (file.size === 0) {
-        await root.removeEntry(tmpName).catch(() => undefined);
+        await removeTemp();
         throw new Error("Export produced an empty file");
       }
       await sink.checkFinished?.(file);
-      triggerAnchorDownload(file, filename, () => {
-        root.removeEntry(tmpName).catch(() => undefined);
-      });
+      triggerAnchorDownload(file, filename, () => void removeTemp());
     },
     async abort() {
       try {
@@ -266,15 +289,19 @@ async function createOpfsDownloadWritable(
       } catch {
         void 0;
       }
-      await root.removeEntry(tmpName).catch(() => undefined);
+      await removeTemp();
     },
   };
   return sink as unknown as FileSystemWritableFileStream;
 }
 
+/** Up to this size a download is built in memory: browser storage can refuse a write, and then the export is lost. */
+const MEMORY_DOWNLOAD_BYTES = 128 * 1024 * 1024;
+
 function createBufferedDownloadWritable(
   filename: string,
   mime: string,
+  memoryBytes = MEMORY_DOWNLOAD_BYTES,
 ): FileSystemWritableFileStream {
   let buffer = new Uint8Array(1024 * 1024);
   let length = 0;
@@ -285,14 +312,17 @@ function createBufferedDownloadWritable(
     if (!Number.isSafeInteger(value) || value < 0) throw new Error("Invalid export file position");
   };
   const grow = (needed: number) => {
-    if (needed > 128 * 1024 * 1024) throw new Error("This export is too large for an in-memory download. Choose a file location or enable browser storage and try again.");
+    if (needed > memoryBytes) throw new Error("This export is too large for an in-memory download. Choose a file location or enable browser storage and try again.");
     if (needed <= buffer.length) return;
     const next = new Uint8Array(Math.max(needed, buffer.length * 2));
     next.set(buffer.subarray(0, length));
     buffer = next;
   };
   const sink = {
+    inBrowserStorage: true,
     checkFinished: undefined as CheckedWritable["checkFinished"],
+    /** What was written so far, for moving on to browser storage. */
+    contents: () => ({ bytes: buffer.subarray(0, length), cursor }),
     async seek(position: number) { checkOpen(); validPosition(position); cursor = position; },
     async write(data: unknown) {
       checkOpen();
@@ -333,11 +363,63 @@ function createBufferedDownloadWritable(
   return sink as unknown as FileSystemWritableFileStream;
 }
 
-async function createFallbackWritable(
+/** The furthest byte a write touches, or 0 when it cannot be told from the outside. */
+function writeEnd(data: unknown, cursor: number): number {
+  const command = data as { type?: string; data?: unknown; position?: number; size?: number } | null;
+  if (command && typeof command === "object" && !(data instanceof Blob) && typeof command.type === "string") {
+    return command.type === "truncate" ? command.size ?? 0 : command.type === "write" ? writeEnd(command.data, command.position ?? cursor) : 0;
+  }
+  if (data instanceof Blob) return cursor + data.size;
+  if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) return cursor + data.byteLength;
+  return typeof data === "string" ? cursor + data.length * 3 : 0;
+}
+
+/** A download that starts in memory and moves to browser storage once it is too big for that. */
+export async function createFallbackWritable(
   filename: string,
   mime: string,
+  memoryBytes = MEMORY_DOWNLOAD_BYTES,
 ): Promise<FileSystemWritableFileStream> {
-  return (await createOpfsDownloadWritable(filename)) ?? createBufferedDownloadWritable(filename, mime);
+  const memory = createBufferedDownloadWritable(filename, mime, memoryBytes) as CheckedWritable & { contents: () => { bytes: Uint8Array; cursor: number } };
+  let target: CheckedWritable = memory;
+  // Writes arrive without waiting for each other; the move must not overtake one.
+  let queue: Promise<unknown> = Promise.resolve();
+  const inOrder = <T,>(work: () => Promise<T>): Promise<T> => {
+    const next = queue.then(work);
+    queue = next.catch(() => undefined);
+    return next;
+  };
+  const makeRoom = async (end: (cursor: number) => number) => {
+    if (target !== memory) return;
+    const { bytes, cursor } = memory.contents();
+    if (end(cursor) <= memoryBytes) return;
+    const stored = await createOpfsDownloadWritable(filename);
+    // Without browser storage the memory buffer says what to do instead.
+    if (!stored) return;
+    target = stored;
+    await stored.write(bytes as unknown as Parameters<typeof stored.write>[0]);
+    await stored.seek(cursor);
+    await memory.abort();
+  };
+  const sink = {
+    inBrowserStorage: true,
+    checkFinished: undefined as CheckedWritable["checkFinished"],
+    seek: (position: number) => inOrder(() => target.seek(position)),
+    write: (data: unknown) => inOrder(async () => {
+      await makeRoom((cursor) => writeEnd(data, cursor));
+      await target.write(data as Parameters<typeof target.write>[0]);
+    }),
+    truncate: (size: number) => inOrder(async () => {
+      await makeRoom(() => size);
+      await target.truncate(size);
+    }),
+    close: () => inOrder(async () => {
+      target.checkFinished = sink.checkFinished;
+      await target.close();
+    }),
+    abort: () => target.abort(),
+  };
+  return sink as unknown as FileSystemWritableFileStream;
 }
 
 export async function createDownloadWritable(

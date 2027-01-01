@@ -9,11 +9,14 @@ import { LOOK_CLEAN, LOOK_DRAWN, LOOK_SKIN } from "./look-drawn";
 import { LOOK_LIMB } from "./look-limb";
 import { LOOK_FLASH, LOOK_GLINTS, LOOK_GLOW, LOOK_LEAK, LOOK_SPECKS } from "./look-light";
 import { LOOK_LIGHTNING, LOOK_TUNNEL } from "./look-rush";
+import { LOOK_MATCH } from "./look-match";
+import { LOOK_BARS, LOOK_BLOCKS, LOOK_GLOW_LINE, LOOK_HEAT, LOOK_LINES } from "./look-signal";
 import { LOOK_WEATHER } from "./look-weather";
 import type { ProEffectCategory } from "./pro-effects";
 
 export const LOOK_EFFECT_TYPES = [
   "look-flash", "look-glints", "look-specks", "look-glow", "look-leak", "look-shake", "look-kaleido", "look-film", "look-tv", "look-view", "look-water", "look-drawn", "look-clean", "look-skin", "look-photo", "look-weather", "look-limb", "look-tunnel", "look-lightning",
+  "look-heat", "look-lines", "look-bars", "look-blocks", "look-line", "look-match",
 ] as const;
 export type LookEffectType = (typeof LOOK_EFFECT_TYPES)[number];
 const SET: ReadonlySet<string> = new Set(LOOK_EFFECT_TYPES);
@@ -22,6 +25,7 @@ export const isLookEffectType = (type: string): type is LookEffectType => SET.ha
 export const LOOK: Readonly<Record<LookEffectType, HyperParts & { readonly category: ProEffectCategory }>> = {
   "look-flash": { ...LOOK_FLASH, category: "Light" }, "look-glints": { ...LOOK_GLINTS, category: "Light" }, "look-specks": { ...LOOK_SPECKS, category: "Light" }, "look-glow": { ...LOOK_GLOW, category: "Light" }, "look-leak": { ...LOOK_LEAK, category: "Light" }, "look-weather": { ...LOOK_WEATHER, category: "Light" },
   "look-shake": { ...LOOK_SHAKE, category: "Distort" }, "look-kaleido": { ...LOOK_KALEIDO, category: "Distort" }, "look-water": { ...LOOK_WATER, category: "Distort" }, "look-limb": { ...LOOK_LIMB, category: "Distort" }, "look-tunnel": { ...LOOK_TUNNEL, category: "Distort" }, "look-lightning": { ...LOOK_LIGHTNING, category: "Light" },
+  "look-match": { ...LOOK_MATCH, category: "Stylize" }, "look-heat": { ...LOOK_HEAT, category: "Stylize" }, "look-lines": { ...LOOK_LINES, category: "Film and TV" }, "look-bars": { ...LOOK_BARS, category: "Light" }, "look-blocks": { ...LOOK_BLOCKS, category: "Film and TV" }, "look-line": { ...LOOK_GLOW_LINE, category: "Light" },
   "look-film": { ...LOOK_FILM, category: "Film and TV" }, "look-tv": { ...LOOK_TV, category: "Film and TV" }, "look-view": { ...LOOK_VIEW, category: "Film and TV" },
   "look-drawn": { ...LOOK_DRAWN, category: "Stylize" }, "look-photo": { ...LOOK_PHOTO, category: "Stylize" }, "look-clean": { ...LOOK_CLEAN, category: "Repair" }, "look-skin": { ...LOOK_SKIN, category: "Repair" },
 };
@@ -48,6 +52,27 @@ export const LOOK_PRESETS: readonly Preset[] = [
   preset("look-tunnel", "tunnel-drain", "Fly Through: Down the Drain", "The picture winds itself up and runs away into the middle", { stretch: 45, speed: -1.2, twist: 150, dark: 70 }),
   preset("look-lightning", "lightning-storm", "Lightning: Storm", "Four wild bolts at once", { bolts: 4, branches: 6, rate: 20, light: 70, thick: 0.6 }),
   preset("look-lightning", "lightning-spark", "Lightning: Electric Arc", "A thin arc that jumps across the frame", { fromX: 8, fromY: 55, toX: 92, toY: 45, branches: 1, rate: 30, thick: 0.25, rough: 30, light: 0 }),
+  preset("look-tunnel", "tunnel-debris", "Fly Through: Debris", "Glowing bits race past faster than the walls", { bits: 55, speed: 1.2, bitSpeed: 220 }),
+  preset("look-lightning", "lightning-cable", "Lightning: Loose Cable", "Soft curling strands in blue and violet", { rough: 4, curl: 75, bolts: 3, branches: 3, outer: 80, thick: 0.6, glow: 75 }),
+  preset("look-match", "match-signal", "Look: Deep Blue", "Dark, with cold blue light", { look: "signal" }),
+  preset("look-match", "match-theater", "Look: Old Theater", "Pale green like an old stage film", { look: "theater" }),
+  preset("look-match", "match-toxic", "Look: Toxic Night", "Black and green with yellow light", { look: "toxic" }),
+  preset("look-match", "match-dusk", "Look: Violet Dusk", "Violet shadows and peach-colored light", { look: "dusk" }),
+  preset("look-match", "match-print", "Look: Black Print", "Hard black and white, like a photocopy", { look: "print", light: 95, glow: 10 }),
+  preset("look-match", "match-memory", "Look: Faded Memory", "Soft and pale, like an old family photo", { look: "memory", texture: 70 }),
+  preset("look-heat", "heat-sun", "Heat Map: Burning Sun", "Everything bright burns out in white and yellow", { heat: 72, glow: 75, detail: 45, grain: 25 }),
+  preset("look-heat", "heat-ice", "Heat Map: Ice", "Black, deep blue and white", { palette: "ice", glow: 50 }),
+  preset("look-heat", "heat-toxic", "Heat Map: Toxic", "Poisonous greens", { palette: "toxic", glow: 60, detail: 40 }),
+  preset("look-lines", "lines-flash", "Lines: Signal Breaks", "Green and blue lines flash in the dark parts, a frame at a time", { where: "patches", reach: 60, often: 35, hue: 130, spread: 45, seed: 43 }),
+  preset("look-lines", "lines-wash", "Lines: Cyan and Pink", "A flat cyan and pink picture with fine lines in it", { wash: 85, darks: false, hue: 200, spread: 20 }),
+  preset("look-lines", "lines-violet", "Lines: Violet Edge", "Violet lines creep in from the right", { where: "right", reach: 35, hue: 285, spread: 25, wash: 20, oneR: 184, oneG: 76, oneB: 242, twoR: 242, twoG: 115, twoB: 230 }),
+  preset("look-bars", "bars-drift", "Light Bars: Slow Drift", "Two soft bars, teal and violet", { many: 2, size: 22, soft: 60, speed: 0.12 }),
+  preset("look-bars", "bars-scan", "Light Bars: Scanner", "Teal and violet take turns, fast", { many: 4, size: 12, speed: 1.8, turns: true }),
+  preset("look-blocks", "blocks-left", "Color Blocks: Left Edge", "Blurred blocks jump along the left side", { where: "left", reach: 30 }),
+  preset("look-blocks", "blocks-haze", "Color Blocks: Haze", "Big and so soft that only patches of color are left", { size: 220, soft: 190, many: 9, rate: 4 }),
+  preset("look-line", "line-tangle", "Glow Line: Tangle", "More and more loops, until the frame is full of them", { many: 6, over: 1.2, size: 130 }),
+  preset("look-line", "line-arch", "Glow Line: Arch", "One line rises and comes down again", { shape: "arch", many: 1, over: 0.35, thick: 130 }),
+  preset("look-line", "line-beams", "Glow Line: Beams", "Bright beams fan out and get wider", { shape: "beam", many: 2, over: 0.15, centerX: 42, centerY: 30, angle: 22, thick: 420, widen: 260, tintR: 140, tintG: 204, tintB: 255 }),
   preset("look-kaleido", "kaleido-tiles", "Mirrors: Endless Tiles", "The shot again and again, mirrored", { kind: "tiles", many: 6 }),
   preset("look-kaleido", "kaleido-tunnel", "Mirrors: Endless Tunnel", "The shot inside itself, growing for ever", { kind: "tunnel", many: 8, speed: 0.8 }),
   preset("look-film", "film-aged", "Film: Aged", "Faded colors, dust and scratches", { tone: "faded", grain: 55, dust: 45, scratches: 40, wobble: 35, flicker: 35, edges: 50 }),

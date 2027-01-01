@@ -8,6 +8,7 @@ import {
   exportFilename,
   writeBlobToWritable,
   createDownloadWritable,
+  createFallbackWritable,
   runAudioExportToWritable,
 } from "./export-runner";
 
@@ -516,11 +517,7 @@ describe("useExportRunner showSavePicker fallback", () => {
     expect(click).toHaveBeenCalledTimes(1);
   });
 
-  it("streams to an OPFS temp file (not memory) when the picker is blocked", async () => {
-    win.showSaveFilePicker = vi
-      .fn()
-      .mockRejectedValue(new DOMException("blocked", "SecurityError"));
-
+  it("moves a download that is too big for memory to an OPFS temp file", async () => {
     const opfsWrites: number[] = [];
     let opfsClosed = false;
     const opfsWritable = {
@@ -547,19 +544,78 @@ describe("useExportRunner showSavePicker fallback", () => {
     });
     setOpfs({ getDirectory });
 
-    const { result } = renderHook(() => useExportRunner({ project: fakeProject() }));
-    const writable = await result.current.showSavePicker("Clip.mp4", "mp4");
-
+    const writable = await createFallbackWritable("Clip.mp4", "video/mp4", 6);
+    await writable.write(new Uint8Array([1, 2, 3, 4]));
+    expect(getDirectory).not.toHaveBeenCalled();
+    // Not awaited one by one, as the muxer does.
+    await Promise.all([writable.write(new Uint8Array([5, 6, 7])), writable.write(new Uint8Array([8]))]);
     expect(getDirectory).toHaveBeenCalledTimes(1);
     expect(fileHandle.createWritable).toHaveBeenCalledTimes(1);
+    await writable.close();
 
-    await writeBlobToWritable(fakeBlob([new Uint8Array([1, 2, 3, 4, 5])]), writable);
-
-    expect(opfsWrites.reduce((sum, n) => sum + n, 0)).toBe(5);
+    expect(opfsWrites).toEqual([4, 3, 1]);
+    expect(opfsWritable.seek).toHaveBeenCalledWith(4);
     expect(opfsClosed).toBe(true);
     expect(fileHandle.getFile).toHaveBeenCalledTimes(1);
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears old temporary files, but never one another tab is still writing", async () => {
+    const threeHoursAgo = Date.now() - 3 * 60 * 60 * 1000;
+    const left = `.openreel-export-${threeHoursAgo}-left.tmp`;
+    const busy = `.openreel-export-${threeHoursAgo}-busy.tmp`;
+    async function* keys(): AsyncGenerator<string> { yield left; yield busy; yield "other.txt"; }
+    const removeEntry = vi.fn().mockResolvedValue(undefined);
+    setOpfs({
+      getDirectory: vi.fn().mockResolvedValue({
+        getFileHandle: vi.fn().mockResolvedValue({ createWritable: vi.fn().mockResolvedValue({ write: vi.fn(), seek: vi.fn() }) }),
+        removeEntry,
+        keys,
+      }),
+    });
+    const request = vi.fn((_name: string, hold: () => Promise<void>) => hold());
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: { query: async () => ({ held: [{ name: busy }] }), request },
+    });
+    try {
+      const writable = await createFallbackWritable("Clip.mp4", "video/mp4", 0);
+      await writable.write(new Uint8Array([1]));
+      expect(removeEntry.mock.calls).toEqual([[left]]);
+      expect(request).toHaveBeenCalledWith(expect.stringMatching(/^\.openreel-export-/), expect.any(Function));
+    } finally {
+      Reflect.deleteProperty(navigator, "locks");
+    }
+  });
+
+  it("keeps a small download in memory, where browser storage cannot refuse it", async () => {
+    const getDirectory = vi.fn();
+    setOpfs({ getDirectory });
+    const writable = await createFallbackWritable("Clip.mp4", "video/mp4");
+    await writable.write(new Uint8Array([1, 2, 3]));
+    await writable.close();
+    expect(getDirectory).not.toHaveBeenCalled();
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives the first reason when browser storage refuses a write, not the missing file that follows", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    setOpfs({
+      getDirectory: vi.fn().mockResolvedValue({
+        getFileHandle: vi.fn().mockResolvedValue({
+          createWritable: vi.fn().mockResolvedValue({
+            write: vi.fn().mockRejectedValue(new DOMException("Failed to write data to data pipe", "AbortError")),
+            close: vi.fn().mockRejectedValue(new DOMException("A requested file or directory could not be found", "NotFoundError")),
+            abort: vi.fn(),
+          }),
+        }),
+        removeEntry: vi.fn().mockResolvedValue(undefined),
+      }),
+    });
+    const writable = await createFallbackWritable("Clip.mp4", "video/mp4", 0);
+    await expect(writable.write(new Uint8Array([1]))).rejects.toThrow("The browser could not store the finished video");
+    await expect(writable.close()).rejects.toThrow("The browser could not store the finished video");
   });
 
   it("rethrows AbortError so a user cancel is not turned into a download", async () => {

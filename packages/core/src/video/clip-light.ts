@@ -11,7 +11,7 @@ export interface ClipLight { readonly low: number; readonly mid: number; readonl
 
 /** These draw the picture anew from its light: they work on the evened-out picture. */
 const REDRAWS: ReadonlySet<string> = new Set(["hyper-melt", "hyper-burn", "hyper-one-color", "hyper-light-burst", "hyper-relief", "hyper-band", "hyper-fractal", "hyper-projector",
-  "hyper-invert", "hyper-outline", "look-drawn", "look-view"]);
+  "hyper-invert", "hyper-outline", "look-drawn", "look-view", "look-heat"]);
 /** These add light to the picture: they look for it in the evened-out picture, and a dark clip stays as dark as it was. */
 const ADDS: ReadonlySet<string> = new Set(["hyper-rays", "hyper-holy-glow", "hyper-word-glow", "look-glints", "look-glow"]);
 export const LIGHT_LED: readonly string[] = [...REDRAWS, ...ADDS];
@@ -51,6 +51,21 @@ export function liftFor(light: ClipLight): { exposure: number; offset: number; g
   const mid = clamp((toLinear(light.mid) - low) * gain, 1e-3, 0.98), gamma = clamp(Math.log(mid) / Math.log(clamp(mid, 0.1, 0.45)), 0.5, 1.6);
   const round = (v: number, step: number) => Math.round(v / step) * step;
   return { exposure: Number(round(Math.log2(gain), 0.05).toFixed(2)), offset: Number(clamp(round(-low * gain, 0.01), -0.5, 0.5).toFixed(2)), gamma: Number(round(gamma, 0.01).toFixed(2)) };
+}
+
+/**
+ * How much of its color a clip keeps after `liftFor`, 1 being all of it. A dark clip holds few steps of color, and
+ * making it brighter pulls them far apart: faces turn orange. `lifted` is a small RGBA picture after the lift.
+ */
+export function calmFor(lifted: Uint8ClampedArray): number {
+  const strong: number[] = [];
+  for (let i = 0; i < lifted.length; i += 4) {
+    const top = Math.max(lifted[i], lifted[i + 1], lifted[i + 2]);
+    if (lifted[i + 3] > 127 && top > 40) strong.push(1 - Math.min(lifted[i], lifted[i + 1], lifted[i + 2]) / top);
+  }
+  if (strong.length < 20) return 1;
+  const most = strong.sort((a, b) => a - b)[Math.floor(strong.length * 0.92)];
+  return Math.round(clamp(0.5 / Math.max(0.01, most), 0.4, 1) * 20) / 20;
 }
 
 /** The numbers both versions of an effect need. An effect at half strength only goes half the way. */

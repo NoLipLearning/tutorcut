@@ -178,7 +178,7 @@ vi.mock("mediabunny", () => {
   };
 });
 
-import { ExportEngine, setEncoderBackendFactory } from "./export-engine";
+import { ENCODE_FRAME_WATCHDOG_MS, ExportEngine, FINALIZE_STALL_WATCHDOG_MS, RENDER_FRAME_WATCHDOG_MS, setEncoderBackendFactory } from "./export-engine";
 import type { EncoderBackend } from "./encoder-backend";
 import { DEFAULT_VIDEO_SETTINGS } from "./types";
 import type { Project, Timeline, Track, Clip } from "../types";
@@ -638,12 +638,40 @@ describe("ExportEngine", () => {
         expect(await pending).toMatchObject({ success: true });
       });
 
-      it("keeps the 30s finalize watchdog for WebCodecs backends", async () => {
+      it("lets a WebCodecs export take its time over the last frames and the read-back of the file", async () => {
+        vi.useFakeTimers();
+        const abort = vi.fn(async () => undefined);
+        const { release, finalizeCalled } = installSlowFinalize({ abort });
+        const pending = drainVideoExport();
+        await vi.waitFor(() => expect(finalizeCalled).toHaveBeenCalled());
+        await vi.advanceTimersByTimeAsync(200_000);
+        expect(abort).not.toHaveBeenCalled();
+        release();
+        await vi.advanceTimersByTimeAsync(10);
+        expect(await pending).toMatchObject({ success: true });
+      });
+
+      it("keeps waiting for a WebCodecs finalize while bytes are still being written", async () => {
+        vi.useFakeTimers();
+        let bytes = 0;
+        const { release, finalizeCalled } = installSlowFinalize({ getBytesWritten: () => bytes });
+        const pending = drainVideoExport();
+        await vi.waitFor(() => expect(finalizeCalled).toHaveBeenCalled());
+        for (let i = 0; i < 4; i++) {
+          bytes += 1000;
+          await vi.advanceTimersByTimeAsync(FINALIZE_STALL_WATCHDOG_MS);
+        }
+        release();
+        await vi.advanceTimersByTimeAsync(10);
+        expect(await pending).toMatchObject({ success: true });
+      });
+
+      it("still fails a WebCodecs finalize that hangs", async () => {
         vi.useFakeTimers();
         const { finalizeCalled } = installSlowFinalize({});
         const pending = drainVideoExport();
         await vi.waitFor(() => expect(finalizeCalled).toHaveBeenCalled());
-        await vi.advanceTimersByTimeAsync(35_000);
+        await vi.advanceTimersByTimeAsync(FINALIZE_STALL_WATCHDOG_MS);
         expect(await pending).toMatchObject({
           success: false,
           error: { message: expect.stringContaining("stopped responding") },
@@ -835,13 +863,13 @@ describe("ExportEngine", () => {
       await vi.waitFor(() => expect(image.close).toHaveBeenCalledOnce());
     });
 
-    it("gives a slow frame render (long-GOP seeks on a dense timeline) two minutes, not thirty seconds", async () => {
+    it("gives a slow frame render (long-GOP seeks, or heavy effects without a graphics card) minutes, not seconds", async () => {
       vi.useFakeTimers();
       let completeRender!: (frame: { image: { close: () => void }; width: number; height: number }) => void;
       mockRenderFrame.mockImplementationOnce(() => new Promise((resolve) => { completeRender = resolve; }));
       const pending = drainVideoExport();
       await vi.waitFor(() => expect(mockRenderFrame).toHaveBeenCalled());
-      await vi.advanceTimersByTimeAsync(90_000);
+      await vi.advanceTimersByTimeAsync(300_000);
       completeRender({ image: { close: vi.fn() }, width: 640, height: 360 });
       await vi.advanceTimersByTimeAsync(50);
       expect(await pending).toMatchObject({ success: true });
@@ -852,7 +880,7 @@ describe("ExportEngine", () => {
       mockRenderFrame.mockImplementationOnce(() => new Promise(() => {}));
       const pending = drainVideoExport();
       await vi.waitFor(() => expect(mockRenderFrame).toHaveBeenCalled());
-      await vi.advanceTimersByTimeAsync(120_000);
+      await vi.advanceTimersByTimeAsync(RENDER_FRAME_WATCHDOG_MS);
       expect(await pending).toMatchObject({ success: false, error: { message: expect.stringContaining("stopped responding") } });
     });
 
@@ -861,7 +889,7 @@ describe("ExportEngine", () => {
       mockVideoSourceAdd.mockImplementationOnce(() => new Promise(() => {}));
       const pending = drainVideoExport();
       await vi.waitFor(() => expect(mockVideoSourceAdd).toHaveBeenCalled());
-      await vi.advanceTimersByTimeAsync(30_000);
+      await vi.advanceTimersByTimeAsync(ENCODE_FRAME_WATCHDOG_MS);
       expect(await pending).toMatchObject({ success: false, error: { message: expect.stringContaining("stopped responding") } });
       expect(writableStream.abort).toHaveBeenCalled();
       expect(await drainVideoExport()).toMatchObject({ success: true });

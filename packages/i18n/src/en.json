@@ -8264,5 +8264,11 @@
   "Beat": "Beat",
   "{count} s": "{count} s",
   "Some shots become 3D scenes with your pictures, your words and the people in them.": "Some shots become 3D scenes with your pictures, your words and the people in them.",
-  "Cutting people out for the 3D scenes…": "Cutting people out for the 3D scenes…"
+  "Cutting people out for the 3D scenes…": "Cutting people out for the 3D scenes…",
+  "Learn a look from": "Learn a look from",
+  "Picture or video": "Picture or video",
+  "Learned from {name}": "Learned from {name}",
+  "No look could be read from this file": "No look could be read from this file",
+  "Choose a picture or video of your project whose look you like.": "Choose a picture or video of your project whose look you like.",
+  "The browser could not store the finished video. Your project is safe. Export it again, or choose where to save the file.": "The browser could not store the finished video. Your project is safe. Export it again, or choose where to save the file."
 }

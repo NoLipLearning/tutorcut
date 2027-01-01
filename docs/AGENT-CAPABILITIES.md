@@ -374,7 +374,7 @@ The agent exposes **503 tools** spanning read/observe, project, track, clip, tra
 - **remove_auto_zoom** (destructive) — Remove the generated Auto Zoom keyframes and saved focus points from a clip. Keeps other animation. Undoable.
 
 ## effect
-- **add_video_effect** — Add a video effect to a clip. Standard effectType values include brightness, contrast, saturation, blur, sharpen, vignette, grain, temperature, tint, shadow, glow, motion-blur, radial-blur, chromatic-aberration. Pro effect types (params validated against their ranges; omitted params take the same defaults as adding the effect in the editor UI): mosaic (size 1..200); posterize (levels 2..256); mirror (mode none|horizontal|vertical|quad, center 0..100); lens-distortion (amount -100..100, zoom 10..400, compensate boolean); directional-blur (angle 0..360, length 0..200); find-edges (amount 0..100, invert boolean); emboss (amount 0..100, angle 0..360, relief 0..10); exposure (exposure -5..5, offset -0.5..0.5, gamma 0.2..3, whites boolean); threshold (level 0..255, mix 0..100); halftone (dotSize 2..100, angle 0..360, amount 0..100, invert boolean); vhs-glitch (scanlines 0..100, rgbSplit 0..100, jitter 0..200, noise 0..100, time 0..3600, seed 0..9999); unsharp-mask (amount 0..500, radius 0.1..50, threshold 0..255); gaussian-blur (blurX 0..100, blurY 0..100); crop (left 0..100, top 0..100, right 0..100, bottom 0..100, feather 0..100); vibrance (vibrance -100..100, saturation -100..100); skew (skewX -60..60, skewY -60..60); hsl-secondary (hueMin 0..360, hueMax 0..360, hueSoft 0..180, satMin 0..100, satMax 0..100, satSoft 0..100, lumMin 0..100, lumMax 0..100, lumSoft 0..100, denoise 0..100, blur 0..20, invert boolean, temperature -100..100, tint -100..100, contrast -100..100, sharpen 0..100, saturation -100..100, wheelX -1..1, wheelY -1..1, maskShape none|ellipse|rectangle, maskX 0..100, maskY 0..100, maskW 0..100, maskH 0..100, maskFeather 0..200, maskInvert boolean); camera-blur (radius 0..60); channel-blur (red 0..60, green 0..60, blue 0..60, alpha 0..60); tilt-shift (blur 0..40, angle 0..360, center 0..100, focus 0..100, falloff 1..100); luma-key (mode none|darker|brighter, threshold 0..100, softness 0..100); color-key (keyR 0..255, keyG 0..255, keyB 0..255, tolerance 0..100, softness 0..100, invert boolean); ultra-key (keyR 0..255, keyG 0..255, keyB 0..255, transparency 0..100, highlight 0..100, shadow 0..100, tolerance 0..100, pedestal 0..100, choke 0..100, soften 0..100, contrast 0..100, midPoint 0..100, desaturate 0..100, range 0..100, spill 0..100, luma 0..100, saturation 0..200, hue -180..180, luminance 0..200, output composite|alpha|color|source); alpha-adjust (opacity 0..100, ignore boolean, invert boolean, matte boolean); leave-color (keyR 0..255, keyG 0..255, keyB 0..255, amount 0..100, tolerance 0..100, softness 0..100); change-to-color (fromR 0..255, fromG 0..255, fromB 0..255, toR 0..255, toG 0..255, toB 0..255, tolerance 0..100, softness 0..100); solarize (threshold 0..100); levels (inBlack 0..254, inWhite 1..255, gamma 0.1..10, outBlack 0..255, outWhite 0..255); channel-mixer (rr -200..200, rg -200..200, rb -200..200, gr -200..200, gg -200..200, gb -200..200, br -200..200, bg -200..200, bb -200..200, mono boolean); tint-map (blackR 0..255, blackG 0..255, blackB 0..255, whiteR 0..255, whiteG 0..255, whiteB 0..255, amount 0..100); spherize (amount -100..100, radius 1..200, centerX 0..100, centerY 0..100); twirl (angle -720..720, radius 1..200, centerX 0..100, centerY 0..100); ripple (amplitude 0..200, wavelength 4..1000, angle 0..360, phase 0..360, speed -10..10, time 0..3600); turbulent-displace (amount 0..300, size 4..1000, complexity 1..4, evolution 0..1000, seed 0..9999); offset (shiftX -100..100, shiftY -100..100, edge wrap|clamp|transparent); corner-pin (x0 -100..200, y0 -100..200, x1 -100..200, y1 -100..200, x2 -100..200, y2 -100..200, x3 -100..200, y3 -100..200); polar-coordinates (mode rect-to-polar|polar-to-rect, amount 0..100); replicate (count 1..16); color-emboss (amount 0..100, angle 0..360, relief 0..10); noise (amount 0..100, size 1..32, mono boolean, time 0..3600, seed 0..9999); bevel-alpha (thickness 1..50, angle 0..360, intensity 0..100); four-color-gradient (c1R 0..255, c1G 0..255, c1B 0..255, c2R 0..255, c2G 0..255, c2B 0..255, c3R 0..255, c3G 0..255, c3B 0..255, c4R 0..255, c4G 0..255, c4B 0..255, opacity 0..100, blend normal|multiply|screen|add); lens-flare (centerX 0..100, centerY 0..100, brightness 0..200, size 1..200, streaks 0..100, rainbow 0..100); strobe-light (flashR 0..255, flashG 0..255, flashB 0..255, opacity 0..100, period 0.05..10, duration 0..10, phase -10..10, blend normal|add, time 0..3600); grid (size 4..500, border 1..50, lineR 0..255, lineG 0..255, lineB 0..255, opacity 0..100); dehaze (amount -100..100, radius 1..40, skyProtection 0..100); deflicker (window 3..31, luma 0..100, color 0..100, sensitivity 0..100, limit 0..100); deband (threshold 0..32, radius 1..64, iterations 1..4, dither 0..100); lumetri-creative (fadedFilm 0..100, sharpen 0..100, vibrance -100..100, shadowTintHue 0..360, shadowTintAmount 0..100, highlightTintHue 0..360, highlightTintAmount 0..100, tintBalance -100..100); lens-correction (profile manual|gopro-wide|gopro-superview|dji-action|dji-drone-wide|dji-drone-ultrawide|iphone-wide|iphone-ultrawide, strength 0..150, distortion -100..100, curvature -100..100, tangentialX -100..100, tangentialY -100..100, scale 50..150, caRed -100..100, caBlue -100..100, vignette -100..100); echo (echoTime -2..2, echoes 0..32, startIntensity 0..1, decay 0..1, operator add|maximum|minimum|screen|composite-back|composite-front); posterize-time (frameRate 0..120); vr-rotate-sphere (layout mono|over-under|side-by-side, tilt -360..360, pan -360..360, roll -360..360); vr-projection (mode none|rectilinear|stereographic|fisheye, layout mono|over-under|side-by-side, fov 10..360, pan -360..360, tilt -360..360, roll -360..360, aspect 0.25..4); vr-blur (layout mono|over-under|side-by-side, radius 0..15); vr-plane-to-sphere (width 5..179, pan -360..360, tilt -360..360, roll -360..360, enabled boolean); vr-sharpen (layout mono|over-under|side-by-side, amount 0..100, radius 0.05..3); vr-glow (layout mono|over-under|side-by-side, threshold 0..100, radius 0.1..12, brightness 0..400, tintR 0..255, tintG 0..255, tintB 0..255); vr-chromatic-aberrations (layout mono|over-under|side-by-side, amount 0..100, pan -360..360, tilt -360..360); vr-digital-glitch (layout mono|over-under|side-by-side, intensity 0..100, seed 0..9999, rate 1..24, time 0..3600); vr-de-noise (layout mono|over-under|side-by-side, amount 0..100, radius 0.1..3); hyper-melt (amount 0..100, bands 0.5..12, speed 0..5, warp 0..400, ink 0..100, inkIn 0..5, level 0..100, smooth 0..10, whites boolean, holes 0..100, shade 0..100, gray 0..100, palette rainbow|fire|candy|acid|ice, time 0..3600, seed 0..9999, fit boolean); hyper-burn (amount 0..100, contrast 0..100, middle 0..100, darkR 0..255, darkG 0..255, darkB 0..255, lightR 0..255, lightG 0..255, lightB 0..255, fit boolean); hyper-one-color (amount 0..100, glow 0..100, contrast 0..100, middle 0..100, tintR 0..255, tintG 0..255, tintB 0..255, fit boolean); hyper-blocks (amount 0..100, strips 1..6, size 1..50, lines 0..100, bend 0..100, rate 0..30, time 0..3600, seed 0..9999); hyper-tv (amount 0..100, curve 0..100, lines 0..100, split 0..100, noise 0..100, flicker 0..100, time 0..3600, seed 0..9999); hyper-drift (amount 0..100, shift 0..800, line 1..200, rate 0..30, time 0..3600, seed 0..9999); hyper-lens (amount 0..100, centerX 0..100, centerY 0..100, radius 5..200, rate 0..30, time 0..3600, seed 0..9999); hyper-light-burst (amount 0..100, centerX 0..100, centerY 0..100, stretch 0..100, fit boolean); hyper-stretch (amount 0..100, angle 0..360, centerX 0..100, centerY 0..100, edge 0..100, bend -360..360, color 0..100, streaks 0..100, shape bands|rays, soft 0..100, rate 0..30, time 0..3600, seed 0..9999); hyper-relief (amount 0..100, depth 0..10, smooth 0..40, edge 0..100, seed 0..9999, fit boolean); hyper-band (amount 0..100, height 5..100, level 0..100, bow 0..100, lines 0..100, invert boolean, order random|blue, rate 0..30, time 0..3600, seed 0..9999, fit boolean); hyper-fractal (amount 0..100, copies 1..6, angle 0..360, contrast 0..100, fit boolean); hyper-rays (amount 0..100, mode light|lines, clusters 0..8, length 0..100, near 0..100, centerX 0..100, centerY 0..100, rayR 0..255, rayG 0..255, rayB 0..255, rate 0..30, time 0..3600, seed 0..9999, fit boolean); hyper-projector (amount 0..100, size 20..160, warmth 0..100, flicker 0..100, dust 0..100, rate 0..30, unstable 0..100, shutter 1..30, blackout 0..100, oval 0..100, jitter 0..20, vary 0..3, double 0..100, rolling 0..100, missed 0..50, time 0..3600, seed 0..9999, fit boolean); hyper-invert (amount 0..100, fit boolean); hyper-holy-glow (amount 0..100, level 0..100, size 0..100, rays 0..100, centerX 0..100, centerY 0..100, fit boolean); hyper-cutout (amount 0..100); hyper-flicker (amount 0..100, rate 0..30, pattern random|blink|hit|burst, dark 0..100, bright 100..1000, whites boolean, lines 0..100, time 0..3600, seed 0..9999); hyper-outline (amount 0..100, mode steady|runner|ignition|impact|heartbeat|reverse, width 1..40, lines 1..100, lineLength 2..400, travel -2000..2000, glow 0..200, level 1..100, keep 0..100, fill 0..100, rings 0..100, tintR 0..255, tintG 0..255, tintB 0..255, otherR 0..255, otherG 0..255, otherB 0..255, power 0..500, thick 0.5..25, jitter 0..20, sparks 0..200, offset -50..50, life 0.02..3, from 0..100, direction mixed|cw|ccw, time 0..3600, seed 0..9999, fit boolean); hyper-quick (amount 0..100, rate 0..30, burst 0.2..10, rest 0..10, softer boolean, time 0..3600, seed 0..9999); hyper-pull (amount 0..100, long 5..150, streaks 0..100, bulge 0..100, often 0..100, way mixed|right|left, rate 0..30, focusSize 0..100, centerX 0..100, centerY 0..100, time 0..3600, seed 0..9999); hyper-detail-light (amount 0..100, power -4..6, rescue 0..100, guard 0..100, centerX 0..100, centerY 0..100, size 5..300, tintR 0..255, tintG 0..255, tintB 0..255, floor 0..100, shadow 0..100, knee 20..95, radius 1..48, limit 0..3, keep 0..100, glow 0..200, vary 0..100, rate 0..30, time 0..3600, seed 0..9999); hyper-plaster (amount 0..100, kind plaster|concrete|brick|canvas|stone|planks, rough 0..100, grain 10..500, catch 0..200, angle 0..360, height 5..85, depth 0..30, fine 0..100, bumps 0..100, pits 0..100, cracks 0..100, crackWidth 0.25..12, loss 0..100, shadows 0..100, occlusion 0..100, shine 0..100, gloss 5..100, warp 0..100, turn -180..180, tintR 0..255, tintG 0..255, tintB 0..255, tintMix 0..100, seed 0..9999); hyper-gem (amount 0..100, size 1..400, bend 1..2.5, facets 3..32, centerX 0..100, centerY 0..100, turn -360..360, tilt -90..90, spin -360..360, sway 0..45, depth 30..200, fire 0..100, hops 0..4, reflect 0..100, glints 0..100, edge 0..100, tintR 0..255, tintG 0..255, tintB 0..255, tintMix 0..100, shadow 0..100, time 0..3600, seed 0..9999); hyper-threads (amount 0..100, pattern threads|grid, count 1..40, width 0.5..80, glow 0..400, tintR 0..255, tintG 0..255, tintB 0..255, slide -200..200, vary 0..100, depth 0..100, wave 0..100, sway 0..5, angle 0..360, power 0..500, white 0..100, time 0..3600, seed 0..9999); hyper-word-glow (amount 0..100, size 5..400, power 0..500, tintR 0..255, tintG 0..255, tintB 0..255, white 0..100, sparks 0..100, sparkSize 1..30, rate 0..30, time 0..3600, seed 0..9999, fit boolean); spot-hide (amount 0..100, centerX 0..100, centerY 0..100, width 0..200, height 0..200, style blur|pixels|solid, size 5..100, shape oval|box, edge 0..100, tintR 0..255, tintG 0..255, tintB 0..255); spot-light (amount 0..100, centerX 0..100, centerY 0..100, width 0..200, height 0..200, dim 0..100, gray 0..100, shape oval|box, edge 0..100); look-flash (amount 0..100, long 0.05..5, every 0..20, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600); look-glints (amount 0..100, points 2..8, long 5..600, level 0..98, power 0..400, angle 0..180, twinkle 0..100, rainbow 0..100, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600, seed 0..9999, fit boolean); look-specks (amount 0..100, size 4..400, many 0..100, speed 0..5, tintR 0..255, tintG 0..255, tintB 0..255, otherR 0..255, otherG 0..255, otherB 0..255, edge 0..100, twinkle 0..100, time 0..3600, seed 0..9999); look-glow (amount 0..100, size 5..800, power 0..400, level 0..95, tintR 0..255, tintG 0..255, tintB 0..255, fit boolean); look-leak (amount 0..100, size 10..100, speed 0..5, side all|left|right|top, tintR 0..255, tintG 0..255, tintB 0..255, heartR 0..255, heartG 0..255, heartB 0..255, time 0..3600, seed 0..9999); look-shake (amount 0..100, move 0..50, spin 0..90, zoom 0..200, long 0..10, every 0..20, rate 1..30, blur 0..100, steps boolean, time 0..3600, seed 0..9999); look-kaleido (amount 0..100, kind star|tiles|tunnel, many 2..24, speed -5..5, angle 0..360, zoom 20..400, centerX 0..100, centerY 0..100, time 0..3600); look-film (amount 0..100, tone film|faded|sepia|gray, grain 0..100, halo 0..100, dust 0..100, scratches 0..100, wobble 0..100, flicker 0..100, edges 0..100, rate 4..30, time 0..3600, seed 0..9999); look-tv (amount 0..100, bulge 0..100, lines 0..100, snow 0..100, tear 0..100, roll 0..5, gray 0..100, ghost 0..100, rate 4..30, time 0..3600, seed 0..9999); look-view (amount 0..100, kind night|heat|xray|security|plain, marks none|finder|aim, gain 20..400, noise 0..100, lines 0..100, edges 0..100, time 0..3600, seed 0..9999, fit boolean); look-water (amount 0..100, kind under|heat|rain|pane|blocks, bend 0..200, size 10..400, speed 0..5, tintR 0..255, tintG 0..255, tintB 0..255, light 0..100, many 0..100, fog 0..100, time 0..3600, seed 0..9999); look-drawn (amount 0..100, kind comic|pencil|paint|ink, line 0..100, size 20..400, color 0..100, levels 2..12, rate 0..24, time 0..3600, seed 0..9999, fit boolean); look-clean (amount 0..100, near 1..100, color 0..100, sharp 0..100, size 1..30); look-skin (amount 0..100, size 2..60, texture 0..100, range 30..200, light 0..100); look-photo (amount 0..100, size 20..100, turn -45..45, border 0..15, takes 0..3, flash 0..100, blur 0..100, dark 0..100, shadow 0..100, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600); look-weather (amount 0..100, kind fire|embers|smoke|fog|snow|rain, many 0..100, size 20..400, speed 0..5, wind -100..100, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600, seed 0..9999); look-limb (amount 0..100, jointX 0..100, jointY 0..100, restX 0..100, restY 0..100, handX 0..100, handY 0..100, wide 1..60, side left|right, wave 0..90, speed 0..10, soft 0..100, time 0..3600); look-tunnel (amount 0..100, centerX 0..100, centerY 0..100, speed -8..8, stretch 0..100, twist -360..360, dark 0..100, blur 0..100, from 5..100, time 0..3600); look-lightning (amount 0..100, fromX -20..120, fromY -20..120, toX -20..120, toY -20..120, bolts 1..4, branches 0..6, thick 0.05..4, glow 0..100, tintR 0..255, tintG 0..255, tintB 0..255, rate 0..30, rough 0..100, light 0..100, time 0..3600, seed 0..9999); depth-portal (amount 0..100, world corridor|sea|space|below, speed 0..5, keep 0..100, hue 0..360, centerX 0..100, centerY 0..100, time 0..3600, seed 0..9999); depth-marble (amount 0..100, progress 0..100, takes 0..60, stone white|black|rose|jade, relief 0..100, veins 0..100, size 2..50, angle 0..360, time 0..3600, seed 0..9999); depth-zipper (amount 0..100, progress 0..100, takes 0..60, startX 0..100, startY 0..100, endX 0..100, endY 0..100, bend -100..100, wave 0..100, width 0..200, curl 0..30, teeth 0.2..10, metalR 0..255, metalG 0..255, metalB 0..255, liningR 0..255, liningG 0..255, liningB 0..255, time 0..3600); depth-sculptor (amount 0..100, height 0..800, style smooth|blocks|rods, size 0.5..20, level 0..95, smooth 0..10, tilt 0..100, angle 0..360, sway 0..180, speed 0..5, dark 0..100, time 0..3600); depth-eclipse (amount 0..100, progress 0..100, takes 0..60, size 5..300, angle 0..360, bend -100..100, shadow 0..100, glow 0..200, lightR 0..255, lightG 0..255, lightB 0..255, reveal boolean, time 0..3600, seed 0..9999); lab-time-cathedral (amount 0..100, copies 1..12, gap 0.03..5, size 30..250, which both|earlier|later, layout nave|circle|line, room hall|own, depth 20..400, move 0..100, light 0..200, fade 0..100, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600, seed 0..9999); lab-liquid-portrait (amount 0..100, stretch 0..800, speed 0..3, thick 0..100, what person|spot|dark|bright, angle 0..360, gloss 0..100, centerX 0..100, centerY 0..100, width 1..200, height 1..200, edge 0..100, time 0..3600, seed 0..9999); lab-shadow-rebellion (amount 0..100, act late|backwards|alone, delay 0..5, wander 0..100, dark 0..100, size 30..400, lean -70..70, shiftX -1500..1500, shiftY -1500..1500, blur 0..150, flip boolean, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600, seed 0..9999); lab-perspective-theft (amount 0..100, grow 50..600, turn -70..70, bulge 0..100, what person|oval|box, tip -60..60, shiftX -2000..2000, shiftY -2000..2000, over 0..10, start 0..60, shadow 0..100, fill boolean, centerX 0..100, centerY 0..100, width 1..200, height 1..200, edge 0..100, time 0..3600); lab-time-slits (amount 0..100, strips 2..80, gap 0.01..2, speed -10..10, moments 2..13, where person|all, order sweep|middle|random, angle 0..360, shift 0..500, depth 0..100, line 0..60, time 0..3600, seed 0..9999); lab-wet-fresco (amount 0..100, grow 0..20, spread 0..100, start 0..60, drops 1..12, rough 0..100, pool 0..100, wet 0..100, keep 0..100, under plaster|clear, wallR 0..255, wallG 0..255, wallB 0..255, time 0..3600, seed 0..9999); lab-chemical-bloom (amount 0..100, grow 0..20, spread 0..100, start 0..60, blooms 1..10, size 5..200, develop 0..100, dissolve 0..100, recolor 0..100, rough 0..100, rings 0..100, darkR 0..255, darkG 0..255, darkB 0..255, lightR 0..255, lightG 0..255, lightB 0..255, time 0..3600, seed 0..9999); lab-elastic-horizon (amount 0..100, horizon 0..100, stretch -100..300, bend -100..100, tilt -60..60, wide 0..300, bounce 0..100, rate 0..5, what person|oval|box|none, centerX 0..100, centerY 0..100, width 1..200, height 1..200, edge 0..100, time 0..3600); lab-sound-fossils (amount 0..100, rings 1..16, size 10..200, ridge 0..100, layout flat|tower|shell, level 0..100, tilt 8..90, turn -180..180, tall 0..200, thick 5..200, glow 0..100, beat 0..8, centerX 0..100, centerY 0..100, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600, seed 0..9999). Prefer the pro type where one supersedes a legacy effect (gaussian-blur over blur, mosaic over shader pixelate, mirror over shader mirror, lens-distortion over shader fisheye, posterize over shader posterize, vhs-glitch over shader vhs); the legacy types still render in existing projects. Omitted legacy params also take the editor's visible defaults. Pro effect params can be keyframed with add_keyframe property fx:<effectId>:<param> (effectId from get_clip or list_effect_params). Set effectType to 'shader' to run a GPU shader effect from the Motion shader library (only category 'effect' shaders, e.g. the Paper Design catalog like paper-halftone-dots or paper-liquid-metal — use list_motion_shaders with category 'effect' to discover ids); for shader effects, params MUST include a valid shaderId plus optional numeric params (name/value pairs from the shader's params) and an optional numeric time. Shader effects no-op gracefully when WebGL2 is unavailable.
+- **add_video_effect** — Add a video effect to a clip. Standard effectType values include brightness, contrast, saturation, blur, sharpen, vignette, grain, temperature, tint, shadow, glow, motion-blur, radial-blur, chromatic-aberration. Pro effect types (params validated against their ranges; omitted params take the same defaults as adding the effect in the editor UI): mosaic (size 1..200); posterize (levels 2..256); mirror (mode none|horizontal|vertical|quad, center 0..100); lens-distortion (amount -100..100, zoom 10..400, compensate boolean); directional-blur (angle 0..360, length 0..200); find-edges (amount 0..100, invert boolean); emboss (amount 0..100, angle 0..360, relief 0..10); exposure (exposure -5..5, offset -0.5..0.5, gamma 0.2..3, whites boolean); threshold (level 0..255, mix 0..100); halftone (dotSize 2..100, angle 0..360, amount 0..100, invert boolean); vhs-glitch (scanlines 0..100, rgbSplit 0..100, jitter 0..200, noise 0..100, time 0..3600, seed 0..9999); unsharp-mask (amount 0..500, radius 0.1..50, threshold 0..255); gaussian-blur (blurX 0..100, blurY 0..100); crop (left 0..100, top 0..100, right 0..100, bottom 0..100, feather 0..100); vibrance (vibrance -100..100, saturation -100..100); skew (skewX -60..60, skewY -60..60); hsl-secondary (hueMin 0..360, hueMax 0..360, hueSoft 0..180, satMin 0..100, satMax 0..100, satSoft 0..100, lumMin 0..100, lumMax 0..100, lumSoft 0..100, denoise 0..100, blur 0..20, invert boolean, temperature -100..100, tint -100..100, contrast -100..100, sharpen 0..100, saturation -100..100, wheelX -1..1, wheelY -1..1, maskShape none|ellipse|rectangle, maskX 0..100, maskY 0..100, maskW 0..100, maskH 0..100, maskFeather 0..200, maskInvert boolean); camera-blur (radius 0..60); channel-blur (red 0..60, green 0..60, blue 0..60, alpha 0..60); tilt-shift (blur 0..40, angle 0..360, center 0..100, focus 0..100, falloff 1..100); luma-key (mode none|darker|brighter, threshold 0..100, softness 0..100); color-key (keyR 0..255, keyG 0..255, keyB 0..255, tolerance 0..100, softness 0..100, invert boolean); ultra-key (keyR 0..255, keyG 0..255, keyB 0..255, transparency 0..100, highlight 0..100, shadow 0..100, tolerance 0..100, pedestal 0..100, choke 0..100, soften 0..100, contrast 0..100, midPoint 0..100, desaturate 0..100, range 0..100, spill 0..100, luma 0..100, saturation 0..200, hue -180..180, luminance 0..200, output composite|alpha|color|source); alpha-adjust (opacity 0..100, ignore boolean, invert boolean, matte boolean); leave-color (keyR 0..255, keyG 0..255, keyB 0..255, amount 0..100, tolerance 0..100, softness 0..100); change-to-color (fromR 0..255, fromG 0..255, fromB 0..255, toR 0..255, toG 0..255, toB 0..255, tolerance 0..100, softness 0..100); solarize (threshold 0..100); levels (inBlack 0..254, inWhite 1..255, gamma 0.1..10, outBlack 0..255, outWhite 0..255); channel-mixer (rr -200..200, rg -200..200, rb -200..200, gr -200..200, gg -200..200, gb -200..200, br -200..200, bg -200..200, bb -200..200, mono boolean); tint-map (blackR 0..255, blackG 0..255, blackB 0..255, whiteR 0..255, whiteG 0..255, whiteB 0..255, amount 0..100); spherize (amount -100..100, radius 1..200, centerX 0..100, centerY 0..100); twirl (angle -720..720, radius 1..200, centerX 0..100, centerY 0..100); ripple (amplitude 0..200, wavelength 4..1000, angle 0..360, phase 0..360, speed -10..10, time 0..3600); turbulent-displace (amount 0..300, size 4..1000, complexity 1..4, evolution 0..1000, seed 0..9999); offset (shiftX -100..100, shiftY -100..100, edge wrap|clamp|transparent); corner-pin (x0 -100..200, y0 -100..200, x1 -100..200, y1 -100..200, x2 -100..200, y2 -100..200, x3 -100..200, y3 -100..200); polar-coordinates (mode rect-to-polar|polar-to-rect, amount 0..100); replicate (count 1..16); color-emboss (amount 0..100, angle 0..360, relief 0..10); noise (amount 0..100, size 1..32, mono boolean, time 0..3600, seed 0..9999); bevel-alpha (thickness 1..50, angle 0..360, intensity 0..100); four-color-gradient (c1R 0..255, c1G 0..255, c1B 0..255, c2R 0..255, c2G 0..255, c2B 0..255, c3R 0..255, c3G 0..255, c3B 0..255, c4R 0..255, c4G 0..255, c4B 0..255, opacity 0..100, blend normal|multiply|screen|add); lens-flare (centerX 0..100, centerY 0..100, brightness 0..200, size 1..200, streaks 0..100, rainbow 0..100); strobe-light (flashR 0..255, flashG 0..255, flashB 0..255, opacity 0..100, period 0.05..10, duration 0..10, phase -10..10, blend normal|add, time 0..3600); grid (size 4..500, border 1..50, lineR 0..255, lineG 0..255, lineB 0..255, opacity 0..100); dehaze (amount -100..100, radius 1..40, skyProtection 0..100); deflicker (window 3..31, luma 0..100, color 0..100, sensitivity 0..100, limit 0..100); deband (threshold 0..32, radius 1..64, iterations 1..4, dither 0..100); lumetri-creative (fadedFilm 0..100, sharpen 0..100, vibrance -100..100, shadowTintHue 0..360, shadowTintAmount 0..100, highlightTintHue 0..360, highlightTintAmount 0..100, tintBalance -100..100); lens-correction (profile manual|gopro-wide|gopro-superview|dji-action|dji-drone-wide|dji-drone-ultrawide|iphone-wide|iphone-ultrawide, strength 0..150, distortion -100..100, curvature -100..100, tangentialX -100..100, tangentialY -100..100, scale 50..150, caRed -100..100, caBlue -100..100, vignette -100..100); echo (echoTime -2..2, echoes 0..32, startIntensity 0..1, decay 0..1, operator add|maximum|minimum|screen|composite-back|composite-front); posterize-time (frameRate 0..120); vr-rotate-sphere (layout mono|over-under|side-by-side, tilt -360..360, pan -360..360, roll -360..360); vr-projection (mode none|rectilinear|stereographic|fisheye, layout mono|over-under|side-by-side, fov 10..360, pan -360..360, tilt -360..360, roll -360..360, aspect 0.25..4); vr-blur (layout mono|over-under|side-by-side, radius 0..15); vr-plane-to-sphere (width 5..179, pan -360..360, tilt -360..360, roll -360..360, enabled boolean); vr-sharpen (layout mono|over-under|side-by-side, amount 0..100, radius 0.05..3); vr-glow (layout mono|over-under|side-by-side, threshold 0..100, radius 0.1..12, brightness 0..400, tintR 0..255, tintG 0..255, tintB 0..255); vr-chromatic-aberrations (layout mono|over-under|side-by-side, amount 0..100, pan -360..360, tilt -360..360); vr-digital-glitch (layout mono|over-under|side-by-side, intensity 0..100, seed 0..9999, rate 1..24, time 0..3600); vr-de-noise (layout mono|over-under|side-by-side, amount 0..100, radius 0.1..3); hyper-melt (amount 0..100, bands 0.5..12, speed 0..5, warp 0..400, ink 0..100, inkIn 0..5, level 0..100, smooth 0..10, whites boolean, holes 0..100, shade 0..100, gray 0..100, edge 0..100, turn -360..360, palette rainbow|fire|candy|acid|ice, time 0..3600, seed 0..9999, fit boolean); hyper-burn (amount 0..100, contrast 0..100, fine 0..100, grain 0..100, middle 0..100, time 0..3600, seed 0..9999, darkR 0..255, darkG 0..255, darkB 0..255, lightR 0..255, lightG 0..255, lightB 0..255, fit boolean); hyper-one-color (amount 0..100, glow 0..100, contrast 0..100, middle 0..100, tintR 0..255, tintG 0..255, tintB 0..255, fit boolean); hyper-blocks (amount 0..100, strips 1..6, size 1..50, lines 0..100, bend 0..100, rate 0..30, time 0..3600, seed 0..9999); hyper-tv (amount 0..100, curve 0..100, lines 0..100, split 0..100, noise 0..100, flicker 0..100, time 0..3600, seed 0..9999); hyper-drift (amount 0..100, shift 0..800, line 1..200, rate 0..30, time 0..3600, seed 0..9999); hyper-lens (amount 0..100, centerX 0..100, centerY 0..100, radius 5..200, rate 0..30, time 0..3600, seed 0..9999); hyper-light-burst (amount 0..100, centerX 0..100, centerY 0..100, stretch 0..100, fit boolean); hyper-stretch (amount 0..100, angle 0..360, centerX 0..100, centerY 0..100, edge 0..100, bend -360..360, color 0..100, streaks 0..100, shape bands|rays, soft 0..100, rate 0..30, time 0..3600, seed 0..9999); hyper-relief (amount 0..100, depth 0..10, smooth 0..40, edge 0..100, seed 0..9999, fit boolean); hyper-band (amount 0..100, height 5..100, level 0..100, bow 0..100, lines 0..100, invert boolean, order random|blue, rate 0..30, time 0..3600, seed 0..9999, fit boolean); hyper-fractal (amount 0..100, copies 1..6, angle 0..360, contrast 0..100, fit boolean); hyper-rays (amount 0..100, mode light|lines, clusters 0..8, length 0..100, near 0..100, centerX 0..100, centerY 0..100, rayR 0..255, rayG 0..255, rayB 0..255, rate 0..30, time 0..3600, seed 0..9999, fit boolean); hyper-projector (amount 0..100, size 20..160, warmth 0..100, flicker 0..100, dust 0..100, rate 0..30, unstable 0..100, shutter 1..30, blackout 0..100, oval 0..100, jitter 0..20, vary 0..3, double 0..100, rolling 0..100, missed 0..50, time 0..3600, seed 0..9999, fit boolean); hyper-invert (amount 0..100, fit boolean); hyper-holy-glow (amount 0..100, level 0..100, size 0..100, rays 0..100, centerX 0..100, centerY 0..100, fit boolean); hyper-cutout (amount 0..100); hyper-flicker (amount 0..100, rate 0..30, pattern random|blink|hit|burst, dark 0..100, bright 100..1000, whites boolean, lines 0..100, time 0..3600, seed 0..9999); hyper-outline (amount 0..100, mode steady|runner|ignition|impact|heartbeat|reverse, width 1..40, lines 1..100, lineLength 2..400, travel -2000..2000, glow 0..200, level 1..100, keep 0..100, fill 0..100, rings 0..100, broken 0..100, rate 0..30, tintR 0..255, tintG 0..255, tintB 0..255, otherR 0..255, otherG 0..255, otherB 0..255, power 0..500, thick 0.5..25, jitter 0..20, sparks 0..200, offset -50..50, life 0.02..3, from 0..100, direction mixed|cw|ccw, time 0..3600, seed 0..9999, fit boolean); hyper-quick (amount 0..100, rate 0..30, burst 0.2..10, rest 0..10, softer boolean, time 0..3600, seed 0..9999); hyper-pull (amount 0..100, long 5..150, streaks 0..100, bulge 0..100, often 0..100, way mixed|right|left, rate 0..30, focusSize 0..100, centerX 0..100, centerY 0..100, time 0..3600, seed 0..9999); hyper-detail-light (amount 0..100, power -4..6, rescue 0..100, guard 0..100, centerX 0..100, centerY 0..100, size 5..300, tintR 0..255, tintG 0..255, tintB 0..255, floor 0..100, shadow 0..100, knee 20..95, radius 1..48, limit 0..3, keep 0..100, glow 0..200, vary 0..100, rate 0..30, time 0..3600, seed 0..9999); hyper-plaster (amount 0..100, kind plaster|concrete|brick|canvas|stone|planks, rough 0..100, grain 10..500, catch 0..200, angle 0..360, height 5..85, depth 0..30, fine 0..100, bumps 0..100, pits 0..100, cracks 0..100, crackWidth 0.25..12, loss 0..100, shadows 0..100, occlusion 0..100, shine 0..100, gloss 5..100, warp 0..100, turn -180..180, tintR 0..255, tintG 0..255, tintB 0..255, tintMix 0..100, seed 0..9999); hyper-gem (amount 0..100, size 1..400, bend 1..2.5, facets 3..32, centerX 0..100, centerY 0..100, turn -360..360, tilt -90..90, spin -360..360, sway 0..45, depth 30..200, fire 0..100, hops 0..4, reflect 0..100, glints 0..100, edge 0..100, tintR 0..255, tintG 0..255, tintB 0..255, tintMix 0..100, shadow 0..100, time 0..3600, seed 0..9999); hyper-threads (amount 0..100, pattern threads|grid, count 1..40, width 0.5..80, glow 0..400, tintR 0..255, tintG 0..255, tintB 0..255, slide -200..200, vary 0..100, depth 0..100, wave 0..100, sway 0..5, angle 0..360, power 0..500, white 0..100, time 0..3600, seed 0..9999); hyper-word-glow (amount 0..100, size 5..400, power 0..500, tintR 0..255, tintG 0..255, tintB 0..255, white 0..100, sparks 0..100, sparkSize 1..30, rate 0..30, time 0..3600, seed 0..9999, fit boolean); spot-hide (amount 0..100, centerX 0..100, centerY 0..100, width 0..200, height 0..200, style blur|pixels|solid, size 5..100, shape oval|box, edge 0..100, tintR 0..255, tintG 0..255, tintB 0..255); spot-light (amount 0..100, centerX 0..100, centerY 0..100, width 0..200, height 0..200, dim 0..100, gray 0..100, shape oval|box, edge 0..100); look-flash (amount 0..100, long 0.05..5, every 0..20, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600); look-glints (amount 0..100, points 2..8, long 5..600, level 0..98, power 0..400, angle 0..180, twinkle 0..100, rainbow 0..100, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600, seed 0..9999, fit boolean); look-specks (amount 0..100, size 4..400, many 0..100, speed 0..5, tintR 0..255, tintG 0..255, tintB 0..255, otherR 0..255, otherG 0..255, otherB 0..255, edge 0..100, twinkle 0..100, time 0..3600, seed 0..9999); look-glow (amount 0..100, size 5..800, power 0..400, level 0..95, tintR 0..255, tintG 0..255, tintB 0..255, fit boolean); look-leak (amount 0..100, size 10..100, speed 0..5, side all|left|right|top, tintR 0..255, tintG 0..255, tintB 0..255, heartR 0..255, heartG 0..255, heartB 0..255, time 0..3600, seed 0..9999); look-shake (amount 0..100, move 0..50, spin 0..90, zoom 0..200, long 0..10, every 0..20, rate 1..30, blur 0..100, steps boolean, time 0..3600, seed 0..9999); look-kaleido (amount 0..100, kind star|tiles|tunnel, many 2..24, speed -5..5, angle 0..360, zoom 20..400, centerX 0..100, centerY 0..100, time 0..3600); look-film (amount 0..100, tone film|faded|sepia|gray, grain 0..100, halo 0..100, dust 0..100, scratches 0..100, wobble 0..100, flicker 0..100, edges 0..100, rate 4..30, time 0..3600, seed 0..9999); look-tv (amount 0..100, bulge 0..100, lines 0..100, snow 0..100, tear 0..100, roll 0..5, gray 0..100, ghost 0..100, rate 4..30, time 0..3600, seed 0..9999); look-view (amount 0..100, kind night|heat|xray|security|plain, marks none|finder|aim, gain 20..400, noise 0..100, lines 0..100, edges 0..100, time 0..3600, seed 0..9999, fit boolean); look-water (amount 0..100, kind under|heat|rain|pane|blocks, bend 0..200, size 10..400, speed 0..5, tintR 0..255, tintG 0..255, tintB 0..255, light 0..100, many 0..100, fog 0..100, time 0..3600, seed 0..9999); look-drawn (amount 0..100, kind comic|pencil|paint|ink, line 0..100, size 20..400, color 0..100, levels 2..12, rate 0..24, time 0..3600, seed 0..9999, fit boolean); look-clean (amount 0..100, near 1..100, color 0..100, sharp 0..100, size 1..30); look-skin (amount 0..100, size 2..60, texture 0..100, range 30..200, light 0..100); look-photo (amount 0..100, size 20..100, turn -45..45, border 0..15, takes 0..3, flash 0..100, blur 0..100, dark 0..100, shadow 0..100, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600); look-weather (amount 0..100, kind fire|embers|smoke|fog|snow|rain, many 0..100, size 20..400, speed 0..5, wind -100..100, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600, seed 0..9999); look-limb (amount 0..100, jointX 0..100, jointY 0..100, restX 0..100, restY 0..100, handX 0..100, handY 0..100, wide 1..60, side left|right, wave 0..90, speed 0..10, soft 0..100, time 0..3600); look-tunnel (amount 0..100, centerX 0..100, centerY 0..100, speed -8..8, stretch 0..100, twist -360..360, dark 0..100, bits 0..100, bitSize 10..400, bitSpeed 0..500, bitR 0..255, bitG 0..255, bitB 0..255, blur 0..100, from 5..100, time 0..3600, seed 0..9999); look-lightning (amount 0..100, fromX -20..120, fromY -20..120, toX -20..120, toY -20..120, bolts 1..4, branches 0..6, thick 0.05..4, glow 0..100, tintR 0..255, tintG 0..255, tintB 0..255, rate 0..30, rough 0..100, curl 0..100, outer 0..100, farR 0..255, farG 0..255, farB 0..255, light 0..100, time 0..3600, seed 0..9999); look-heat (amount 0..100, palette fire|ice|toxic|violet|gold|steel, heat 0..100, glow 0..100, detail 0..100, grain 0..100, low 0..90, high 10..100, time 0..3600, seed 0..9999, fit boolean); look-lines (amount 0..100, where all|left|right|top|bottom|patches, reach 5..100, space 25..400, bend 0..300, dashes 0..100, hue 0..360, spread 0..100, wash 0..100, often 0..100, rate 0..30, darks boolean, oneR 0..255, oneG 0..255, oneB 0..255, twoR 0..255, twoG 0..255, twoB 0..255, turn -90..90, time 0..3600, seed 0..9999); look-bars (amount 0..100, many 1..8, size 1..60, soft 1..100, tilt -90..90, speed -5..5, turns boolean, rate 0..30, oneR 0..255, oneG 0..255, oneB 0..255, twoR 0..255, twoG 0..255, twoB 0..255, length 10..100, time 0..3600, seed 0..9999); look-blocks (amount 0..100, many 1..24, where all|left|right|top|bottom|patches, reach 5..100, size 10..400, soft 0..200, rate 0..30, often 0..100, time 0..3600, seed 0..9999); look-line (amount 0..100, shape loops|scribble|arch|beam|own, many 1..6, drawn 0..100, over 0..10, size 10..300, thick 10..1000, glow 0..400, tintR 0..255, tintG 0..255, tintB 0..255, farR 0..255, farG 0..255, farB 0..255, centerX 0..100, centerY 0..100, p0x -50..150, p0y -50..150, p1x -50..150, p1y -50..150, p2x -50..150, p2y -50..150, p3x -50..150, p3y -50..150, p4x -50..150, p4y -50..150, p5x -50..150, p5y -50..150, p6x -50..150, p6y -50..150, p7x -50..150, p7y -50..150, widen 0..1000, angle -180..180, wobble 0..100, rate 0..30, time 0..3600, seed 0..9999); look-match (amount 0..100, look furnace|signal|theater|toxic|dusk|print|memory|own, light 0..100, color 0..150, texture 0..200, glow 0..100, depth 0..100, calm 0..100); depth-portal (amount 0..100, world corridor|sea|space|below, speed 0..5, keep 0..100, hue 0..360, centerX 0..100, centerY 0..100, time 0..3600, seed 0..9999); depth-marble (amount 0..100, progress 0..100, takes 0..60, stone white|black|rose|jade, relief 0..100, veins 0..100, size 2..50, angle 0..360, time 0..3600, seed 0..9999); depth-zipper (amount 0..100, progress 0..100, takes 0..60, startX 0..100, startY 0..100, endX 0..100, endY 0..100, bend -100..100, wave 0..100, width 0..200, curl 0..30, teeth 0.2..10, metalR 0..255, metalG 0..255, metalB 0..255, liningR 0..255, liningG 0..255, liningB 0..255, time 0..3600); depth-sculptor (amount 0..100, height 0..800, style smooth|blocks|rods, size 0.5..20, level 0..95, smooth 0..10, tilt 0..100, angle 0..360, sway 0..180, speed 0..5, dark 0..100, time 0..3600); depth-eclipse (amount 0..100, progress 0..100, takes 0..60, size 5..300, angle 0..360, bend -100..100, shadow 0..100, glow 0..200, lightR 0..255, lightG 0..255, lightB 0..255, reveal boolean, time 0..3600, seed 0..9999); lab-time-cathedral (amount 0..100, copies 1..12, gap 0.03..5, size 30..250, which both|earlier|later, layout nave|circle|line, room hall|own, depth 20..400, move 0..100, light 0..200, fade 0..100, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600, seed 0..9999); lab-liquid-portrait (amount 0..100, stretch 0..800, speed 0..3, thick 0..100, what person|spot|dark|bright, angle 0..360, gloss 0..100, centerX 0..100, centerY 0..100, width 1..200, height 1..200, edge 0..100, time 0..3600, seed 0..9999); lab-shadow-rebellion (amount 0..100, act late|backwards|alone, delay 0..5, wander 0..100, dark 0..100, size 30..400, lean -70..70, shiftX -1500..1500, shiftY -1500..1500, blur 0..150, flip boolean, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600, seed 0..9999); lab-perspective-theft (amount 0..100, grow 50..600, turn -70..70, bulge 0..100, what person|oval|box, tip -60..60, shiftX -2000..2000, shiftY -2000..2000, over 0..10, start 0..60, shadow 0..100, fill boolean, centerX 0..100, centerY 0..100, width 1..200, height 1..200, edge 0..100, time 0..3600); lab-time-slits (amount 0..100, strips 2..80, gap 0.01..2, speed -10..10, moments 2..13, where person|all, order sweep|middle|random, angle 0..360, shift 0..500, depth 0..100, line 0..60, time 0..3600, seed 0..9999); lab-wet-fresco (amount 0..100, grow 0..20, spread 0..100, start 0..60, drops 1..12, rough 0..100, pool 0..100, wet 0..100, keep 0..100, under plaster|clear, wallR 0..255, wallG 0..255, wallB 0..255, time 0..3600, seed 0..9999); lab-chemical-bloom (amount 0..100, grow 0..20, spread 0..100, start 0..60, blooms 1..10, size 5..200, develop 0..100, dissolve 0..100, recolor 0..100, rough 0..100, rings 0..100, darkR 0..255, darkG 0..255, darkB 0..255, lightR 0..255, lightG 0..255, lightB 0..255, time 0..3600, seed 0..9999); lab-elastic-horizon (amount 0..100, horizon 0..100, stretch -100..300, bend -100..100, tilt -60..60, wide 0..300, bounce 0..100, rate 0..5, what person|oval|box|none, centerX 0..100, centerY 0..100, width 1..200, height 1..200, edge 0..100, time 0..3600); lab-sound-fossils (amount 0..100, rings 1..16, size 10..200, ridge 0..100, layout flat|tower|shell, level 0..100, tilt 8..90, turn -180..180, tall 0..200, thick 5..200, glow 0..100, beat 0..8, centerX 0..100, centerY 0..100, tintR 0..255, tintG 0..255, tintB 0..255, time 0..3600, seed 0..9999). Prefer the pro type where one supersedes a legacy effect (gaussian-blur over blur, mosaic over shader pixelate, mirror over shader mirror, lens-distortion over shader fisheye, posterize over shader posterize, vhs-glitch over shader vhs); the legacy types still render in existing projects. Omitted legacy params also take the editor's visible defaults. Pro effect params can be keyframed with add_keyframe property fx:<effectId>:<param> (effectId from get_clip or list_effect_params). Set effectType to 'shader' to run a GPU shader effect from the Motion shader library (only category 'effect' shaders, e.g. the Paper Design catalog like paper-halftone-dots or paper-liquid-metal — use list_motion_shaders with category 'effect' to discover ids); for shader effects, params MUST include a valid shaderId plus optional numeric params (name/value pairs from the shader's params) and an optional numeric time. Shader effects no-op gracefully when WebGL2 is unavailable.
 - **remove_video_effect** — Remove a clip's video effect.
 - **update_video_effect** — Update a video effect's params. Pro effect params (see list_pro_effects) are range-checked.
 - **toggle_video_effect** — Enable/disable a video effect.
@@ -5647,6 +5647,24 @@ The agent exposes **503 tools** spanning read/observe, project, track, clip, tra
           "neutral": 0
         },
         {
+          "key": "edge",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "turn",
+          "kind": "number",
+          "min": -360,
+          "max": 360,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
           "key": "palette",
           "kind": "select",
           "default": "rainbow",
@@ -5709,6 +5727,24 @@ The agent exposes **503 tools** spanning read/observe, project, track, clip, tra
           "neutral": 75
         },
         {
+          "key": "fine",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "grain",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
           "key": "middle",
           "kind": "number",
           "min": 0,
@@ -5716,6 +5752,24 @@ The agent exposes **503 tools** spanning read/observe, project, track, clip, tra
           "step": 1,
           "default": 42,
           "neutral": 42
+        },
+        {
+          "key": "time",
+          "kind": "number",
+          "min": 0,
+          "max": 3600,
+          "step": 0.1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "seed",
+          "kind": "number",
+          "min": 0,
+          "max": 9999,
+          "step": 1,
+          "default": 1,
+          "neutral": 1
         },
         {
           "key": "darkR",
@@ -7124,6 +7178,24 @@ The agent exposes **503 tools** spanning read/observe, project, track, clip, tra
           "step": 1,
           "default": 0,
           "neutral": 0
+        },
+        {
+          "key": "broken",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "rate",
+          "kind": "number",
+          "min": 0,
+          "max": 30,
+          "step": 1,
+          "default": 12,
+          "neutral": 12
         },
         {
           "key": "tintR",
@@ -10410,6 +10482,60 @@ The agent exposes **503 tools** spanning read/observe, project, track, clip, tra
           "neutral": 45
         },
         {
+          "key": "bits",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "bitSize",
+          "kind": "number",
+          "min": 10,
+          "max": 400,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "bitSpeed",
+          "kind": "number",
+          "min": 0,
+          "max": 500,
+          "step": 1,
+          "default": 180,
+          "neutral": 180
+        },
+        {
+          "key": "bitR",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 255,
+          "neutral": 255
+        },
+        {
+          "key": "bitG",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 226,
+          "neutral": 226
+        },
+        {
+          "key": "bitB",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 180,
+          "neutral": 180
+        },
+        {
           "key": "blur",
           "kind": "number",
           "min": 0,
@@ -10435,6 +10561,15 @@ The agent exposes **503 tools** spanning read/observe, project, track, clip, tra
           "step": 0.1,
           "default": 0,
           "neutral": 0
+        },
+        {
+          "key": "seed",
+          "kind": "number",
+          "min": 0,
+          "max": 9999,
+          "step": 1,
+          "default": 1,
+          "neutral": 1
         }
       ]
     },
@@ -10570,6 +10705,51 @@ The agent exposes **503 tools** spanning read/observe, project, track, clip, tra
           "neutral": 50
         },
         {
+          "key": "curl",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "outer",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "farR",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 150,
+          "neutral": 150
+        },
+        {
+          "key": "farG",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 40,
+          "neutral": 40
+        },
+        {
+          "key": "farB",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 255,
+          "neutral": 255
+        },
+        {
           "key": "light",
           "kind": "number",
           "min": 0,
@@ -10595,6 +10775,1010 @@ The agent exposes **503 tools** spanning read/observe, project, track, clip, tra
           "step": 1,
           "default": 1,
           "neutral": 1
+        }
+      ]
+    },
+    {
+      "type": "look-heat",
+      "label": "Heat Map",
+      "category": "Stylize",
+      "params": [
+        {
+          "key": "amount",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 100,
+          "neutral": 0
+        },
+        {
+          "key": "palette",
+          "kind": "select",
+          "default": "fire",
+          "neutral": "fire",
+          "options": [
+            "fire",
+            "ice",
+            "toxic",
+            "violet",
+            "gold",
+            "steel"
+          ]
+        },
+        {
+          "key": "heat",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 50,
+          "neutral": 50
+        },
+        {
+          "key": "glow",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 40,
+          "neutral": 40
+        },
+        {
+          "key": "detail",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 25,
+          "neutral": 25
+        },
+        {
+          "key": "grain",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 10,
+          "neutral": 10
+        },
+        {
+          "key": "low",
+          "kind": "number",
+          "min": 0,
+          "max": 90,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "high",
+          "kind": "number",
+          "min": 10,
+          "max": 100,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "time",
+          "kind": "number",
+          "min": 0,
+          "max": 3600,
+          "step": 0.1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "seed",
+          "kind": "number",
+          "min": 0,
+          "max": 9999,
+          "step": 1,
+          "default": 1,
+          "neutral": 1
+        },
+        {
+          "key": "fit",
+          "kind": "toggle",
+          "default": true,
+          "neutral": true
+        }
+      ]
+    },
+    {
+      "type": "look-lines",
+      "label": "Interference Lines",
+      "category": "Film and TV",
+      "params": [
+        {
+          "key": "amount",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 100,
+          "neutral": 0
+        },
+        {
+          "key": "where",
+          "kind": "select",
+          "default": "all",
+          "neutral": "all",
+          "options": [
+            "all",
+            "left",
+            "right",
+            "top",
+            "bottom",
+            "patches"
+          ]
+        },
+        {
+          "key": "reach",
+          "kind": "number",
+          "min": 5,
+          "max": 100,
+          "step": 1,
+          "default": 45,
+          "neutral": 45
+        },
+        {
+          "key": "space",
+          "kind": "number",
+          "min": 25,
+          "max": 400,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "bend",
+          "kind": "number",
+          "min": 0,
+          "max": 300,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "dashes",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 60,
+          "neutral": 60
+        },
+        {
+          "key": "hue",
+          "kind": "number",
+          "min": 0,
+          "max": 360,
+          "step": 1,
+          "default": 130,
+          "neutral": 130
+        },
+        {
+          "key": "spread",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 35,
+          "neutral": 35
+        },
+        {
+          "key": "wash",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "often",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "rate",
+          "kind": "number",
+          "min": 0,
+          "max": 30,
+          "step": 1,
+          "default": 24,
+          "neutral": 24
+        },
+        {
+          "key": "darks",
+          "kind": "toggle",
+          "default": true,
+          "neutral": true
+        },
+        {
+          "key": "oneR",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 51,
+          "neutral": 51
+        },
+        {
+          "key": "oneG",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 217,
+          "neutral": 217
+        },
+        {
+          "key": "oneB",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 242,
+          "neutral": 242
+        },
+        {
+          "key": "twoR",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 242,
+          "neutral": 242
+        },
+        {
+          "key": "twoG",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 184,
+          "neutral": 184
+        },
+        {
+          "key": "twoB",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 255,
+          "neutral": 255
+        },
+        {
+          "key": "turn",
+          "kind": "number",
+          "min": -90,
+          "max": 90,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "time",
+          "kind": "number",
+          "min": 0,
+          "max": 3600,
+          "step": 0.1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "seed",
+          "kind": "number",
+          "min": 0,
+          "max": 9999,
+          "step": 1,
+          "default": 1,
+          "neutral": 1
+        }
+      ]
+    },
+    {
+      "type": "look-bars",
+      "label": "Light Bars",
+      "category": "Light",
+      "params": [
+        {
+          "key": "amount",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 100,
+          "neutral": 0
+        },
+        {
+          "key": "many",
+          "kind": "number",
+          "min": 1,
+          "max": 8,
+          "step": 1,
+          "default": 3,
+          "neutral": 3
+        },
+        {
+          "key": "size",
+          "kind": "number",
+          "min": 1,
+          "max": 60,
+          "step": 0.5,
+          "default": 13,
+          "neutral": 13
+        },
+        {
+          "key": "soft",
+          "kind": "number",
+          "min": 1,
+          "max": 100,
+          "step": 1,
+          "default": 30,
+          "neutral": 30
+        },
+        {
+          "key": "tilt",
+          "kind": "number",
+          "min": -90,
+          "max": 90,
+          "step": 0.5,
+          "default": 3,
+          "neutral": 3
+        },
+        {
+          "key": "speed",
+          "kind": "number",
+          "min": -5,
+          "max": 5,
+          "step": 0.05,
+          "default": 0.6,
+          "neutral": 0.6
+        },
+        {
+          "key": "turns",
+          "kind": "toggle",
+          "default": false,
+          "neutral": false
+        },
+        {
+          "key": "rate",
+          "kind": "number",
+          "min": 0,
+          "max": 30,
+          "step": 1,
+          "default": 12,
+          "neutral": 12
+        },
+        {
+          "key": "oneR",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 41,
+          "neutral": 41
+        },
+        {
+          "key": "oneG",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 128,
+          "neutral": 128
+        },
+        {
+          "key": "oneB",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 160,
+          "neutral": 160
+        },
+        {
+          "key": "twoR",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 86,
+          "neutral": 86
+        },
+        {
+          "key": "twoG",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 20,
+          "neutral": 20
+        },
+        {
+          "key": "twoB",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 168,
+          "neutral": 168
+        },
+        {
+          "key": "length",
+          "kind": "number",
+          "min": 10,
+          "max": 100,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "time",
+          "kind": "number",
+          "min": 0,
+          "max": 3600,
+          "step": 0.1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "seed",
+          "kind": "number",
+          "min": 0,
+          "max": 9999,
+          "step": 1,
+          "default": 1,
+          "neutral": 1
+        }
+      ]
+    },
+    {
+      "type": "look-blocks",
+      "label": "Soft Color Blocks",
+      "category": "Film and TV",
+      "params": [
+        {
+          "key": "amount",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 100,
+          "neutral": 0
+        },
+        {
+          "key": "many",
+          "kind": "number",
+          "min": 1,
+          "max": 24,
+          "step": 1,
+          "default": 12,
+          "neutral": 12
+        },
+        {
+          "key": "where",
+          "kind": "select",
+          "default": "all",
+          "neutral": "all",
+          "options": [
+            "all",
+            "left",
+            "right",
+            "top",
+            "bottom",
+            "patches"
+          ]
+        },
+        {
+          "key": "reach",
+          "kind": "number",
+          "min": 5,
+          "max": 100,
+          "step": 1,
+          "default": 35,
+          "neutral": 35
+        },
+        {
+          "key": "size",
+          "kind": "number",
+          "min": 10,
+          "max": 400,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "soft",
+          "kind": "number",
+          "min": 0,
+          "max": 200,
+          "step": 1,
+          "default": 60,
+          "neutral": 60
+        },
+        {
+          "key": "rate",
+          "kind": "number",
+          "min": 0,
+          "max": 30,
+          "step": 1,
+          "default": 12,
+          "neutral": 12
+        },
+        {
+          "key": "often",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "time",
+          "kind": "number",
+          "min": 0,
+          "max": 3600,
+          "step": 0.1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "seed",
+          "kind": "number",
+          "min": 0,
+          "max": 9999,
+          "step": 1,
+          "default": 1,
+          "neutral": 1
+        }
+      ]
+    },
+    {
+      "type": "look-line",
+      "label": "Glow Line",
+      "category": "Light",
+      "params": [
+        {
+          "key": "amount",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 100,
+          "neutral": 0
+        },
+        {
+          "key": "shape",
+          "kind": "select",
+          "default": "loops",
+          "neutral": "loops",
+          "options": [
+            "loops",
+            "scribble",
+            "arch",
+            "beam",
+            "own"
+          ]
+        },
+        {
+          "key": "many",
+          "kind": "number",
+          "min": 1,
+          "max": 6,
+          "step": 1,
+          "default": 2,
+          "neutral": 2
+        },
+        {
+          "key": "drawn",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "over",
+          "kind": "number",
+          "min": 0,
+          "max": 10,
+          "step": 0.05,
+          "default": 0.6,
+          "neutral": 0.6
+        },
+        {
+          "key": "size",
+          "kind": "number",
+          "min": 10,
+          "max": 300,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "thick",
+          "kind": "number",
+          "min": 10,
+          "max": 1000,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "glow",
+          "kind": "number",
+          "min": 0,
+          "max": 400,
+          "step": 1,
+          "default": 110,
+          "neutral": 110
+        },
+        {
+          "key": "tintR",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 64,
+          "neutral": 64
+        },
+        {
+          "key": "tintG",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 115,
+          "neutral": 115
+        },
+        {
+          "key": "tintB",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 255,
+          "neutral": 255
+        },
+        {
+          "key": "farR",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 64,
+          "neutral": 64
+        },
+        {
+          "key": "farG",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 90,
+          "neutral": 90
+        },
+        {
+          "key": "farB",
+          "kind": "number",
+          "min": 0,
+          "max": 255,
+          "step": 1,
+          "default": 255,
+          "neutral": 255
+        },
+        {
+          "key": "centerX",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 0.5,
+          "default": 50,
+          "neutral": 50
+        },
+        {
+          "key": "centerY",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 0.5,
+          "default": 50,
+          "neutral": 50
+        },
+        {
+          "key": "p0x",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 8,
+          "neutral": 8
+        },
+        {
+          "key": "p0y",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 70,
+          "neutral": 70
+        },
+        {
+          "key": "p1x",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 20,
+          "neutral": 20
+        },
+        {
+          "key": "p1y",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 40,
+          "neutral": 40
+        },
+        {
+          "key": "p2x",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 32,
+          "neutral": 32
+        },
+        {
+          "key": "p2y",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 22,
+          "neutral": 22
+        },
+        {
+          "key": "p3x",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 44,
+          "neutral": 44
+        },
+        {
+          "key": "p3y",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 38,
+          "neutral": 38
+        },
+        {
+          "key": "p4x",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 54,
+          "neutral": 54
+        },
+        {
+          "key": "p4y",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 64,
+          "neutral": 64
+        },
+        {
+          "key": "p5x",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 66,
+          "neutral": 66
+        },
+        {
+          "key": "p5y",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 80,
+          "neutral": 80
+        },
+        {
+          "key": "p6x",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 80,
+          "neutral": 80
+        },
+        {
+          "key": "p6y",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 60,
+          "neutral": 60
+        },
+        {
+          "key": "p7x",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 92,
+          "neutral": 92
+        },
+        {
+          "key": "p7y",
+          "kind": "number",
+          "min": -50,
+          "max": 150,
+          "step": 0.1,
+          "default": 25,
+          "neutral": 25
+        },
+        {
+          "key": "widen",
+          "kind": "number",
+          "min": 0,
+          "max": 1000,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "angle",
+          "kind": "number",
+          "min": -180,
+          "max": 180,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "wobble",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "rate",
+          "kind": "number",
+          "min": 0,
+          "max": 30,
+          "step": 1,
+          "default": 12,
+          "neutral": 12
+        },
+        {
+          "key": "time",
+          "kind": "number",
+          "min": 0,
+          "max": 3600,
+          "step": 0.1,
+          "default": 0,
+          "neutral": 0
+        },
+        {
+          "key": "seed",
+          "kind": "number",
+          "min": 0,
+          "max": 9999,
+          "step": 1,
+          "default": 1,
+          "neutral": 1
+        }
+      ]
+    },
+    {
+      "type": "look-match",
+      "label": "Match a Look",
+      "category": "Stylize",
+      "params": [
+        {
+          "key": "amount",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 100,
+          "neutral": 0
+        },
+        {
+          "key": "look",
+          "kind": "select",
+          "default": "furnace",
+          "neutral": "furnace",
+          "options": [
+            "furnace",
+            "signal",
+            "theater",
+            "toxic",
+            "dusk",
+            "print",
+            "memory",
+            "own"
+          ]
+        },
+        {
+          "key": "light",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 65,
+          "neutral": 65
+        },
+        {
+          "key": "color",
+          "kind": "number",
+          "min": 0,
+          "max": 150,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "texture",
+          "kind": "number",
+          "min": 0,
+          "max": 200,
+          "step": 1,
+          "default": 100,
+          "neutral": 100
+        },
+        {
+          "key": "glow",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 45,
+          "neutral": 45
+        },
+        {
+          "key": "depth",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 40,
+          "neutral": 40
+        },
+        {
+          "key": "calm",
+          "kind": "number",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 50,
+          "neutral": 50
         }
       ]
     },

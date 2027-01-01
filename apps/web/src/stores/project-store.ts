@@ -4137,9 +4137,9 @@ export const useProjectStore = create<ProjectState>()(
               const own = found.get(effect.id);
               if (!own) return effect;
               // Settings changed while the clip was looked at stay as they are now.
-              const { clipLight: _light, nobody: _nobody, ...params } = effect.params as Record<string, unknown>;
-              void _light; void _nobody;
-              const measured = Object.fromEntries(["fitOf", "clipLight", "nobody", "centerX", "centerY"].filter((key) => own[key] !== undefined).map((key) => [key, own[key]]));
+              const { clipLight: _light, clipLook: _look, nobody: _nobody, ...params } = effect.params as Record<string, unknown>;
+              void _light; void _look; void _nobody;
+              const measured = Object.fromEntries(["fitOf", "clipLight", "clipLook", "nobody", "centerX", "centerY"].filter((key) => own[key] !== undefined).map((key) => [key, own[key]]));
               return { ...effect, params: { ...params, ...measured } as Effect["params"] };
             }),
           }));

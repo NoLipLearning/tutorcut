@@ -719,7 +719,7 @@ export function resolveProEffectParams(
     }
   }
   // Measured by the editor, not a setting (clip-light.ts).
-  if (typeof params.clipLight === "string") out.clipLight = params.clipLight;
+  for (const key of ["clipLight", "clipLook", "lookNumbers"]) if (typeof params[key] === "string") out[key] = params[key];
   return out;
 }
 

@@ -59,6 +59,7 @@ import {
   type Project,
 } from "@openreel/core";
 import { LabEffectControls } from "./LabEffectControls";
+import { MatchLookControls } from "./MatchLookControls";
 import { ColorSelector } from "../../../motion/components/primitives";
 import { useInstalledPlugins } from "../../../hooks/use-plugin-registry";
 import { usePluginManagerStore } from "../../../stores/plugin-manager-store";
@@ -699,6 +700,7 @@ export const EffectSettings: React.FC<{
         {isLabEffectType(effect.type) && (
           <LabEffectControls type={effect.type} clipId={clipId} effectId={effect.id} params={effect.params} disabled={editingDisabled} onChange={(params) => onUpdate(effect.id, params)} />
         )}
+        {effect.type === "look-match" && <MatchLookControls params={effect.params} disabled={editingDisabled} onChange={(params) => onUpdate(effect.id, params)} />}
         <ProEffectControls
           type={effect.type}
           params={effect.params}

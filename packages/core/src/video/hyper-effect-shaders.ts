@@ -97,15 +97,16 @@ const BODY: Record<HyperEffectType, string> = {
   q = p + vec2(wx, wy) * u_warp * u_amount * 1.6;
   vec3 c = px(q);
   float sharp = softLum(q, h * 0.003), l = u_smooth > 0.0 ? discSoft(q, h * u_smooth * 1.5, 0.0, h * u_smooth * 0.25).x * 0.8 + sharp * 0.2 : sharp;
-  float phase = l * u_bands - u_slide, six = phase * 6.0, part = fract(six), held = (floor(six) + smoothT(0.2, 0.8, part)) / 6.0;
+  float phase = l * u_bands - u_slide, six = phase * 6.0, part = fract(six), lo = mix(0.42, 0.0, u_edge), hi = 1.0 - lo, held = (floor(six) + smoothT(mix(0.2, 0.0, u_edge), mix(0.8, 1.0, u_edge), part)) / 6.0;
   float v = mix(1.0, 0.3 + 0.8 * sqrt(clamp(l, 0.0, 1.0)), u_shade);
   vec3 col = clamp(vec3(u_pa0, u_pa1, u_pa2) + vec3(u_pb0, u_pb1, u_pb2) * cos(TAU * (held + vec3(u_pd0, u_pd1, u_pd2))), 0.0, 1.0);
   if (u_flat > 0.0) {
     // Flat islands with a thin violet line around each.
-    float k = floor(six) + 12.0, edge = 1.0 - smoothT(0.03, 0.1, abs(part - 0.5));
-    col = mix(mix(flatColor(u_flat - 1.0, k), flatColor(u_flat - 1.0, k + 1.0), smoothT(0.42, 0.58, part)), u_flat > 1.5 ? vec3(0.1, 0.35, 0.3) : vec3(0.45, 0.1, 0.85), edge * 0.9);
+    float k = floor(six) + 12.0, edge = (1.0 - smoothT(0.03, 0.1, abs(part - 0.5))) * (1.0 - u_edge);
+    col = mix(mix(flatColor(u_flat - 1.0, k), flatColor(u_flat - 1.0, k + 1.0), smoothT(lo, hi, part)), u_flat > 1.5 ? vec3(0.1, 0.35, 0.3) : vec3(0.45, 0.1, 0.85), edge * 0.9);
   }
-  if (u_gray > 0.0) col = mix(col, vec3(clamp(l * 1.1, 0.0, 1.0)), mix(grayBand(floor(six)), grayBand(floor(six) + 1.0), smoothT(0.42, 0.58, part)));
+  if (u_hueCos < 1.0) col = clamp(col * u_hueCos + (col.zxy - col.yzx) * u_hueSin / sqrt(3.0) + (col.r + col.g + col.b) / 3.0 * (1.0 - u_hueCos), 0.0, 1.0);
+  if (u_gray > 0.0) col = mix(col, vec3(clamp(l * 1.1, 0.0, 1.0)), mix(grayBand(floor(six)), grayBand(floor(six) + 1.0), smoothT(lo, hi, part)));
   float hole = fract(l * u_bands * 0.6) < u_holes * 0.6 ? 0.0 : 1.0, white = u_whites * max(smoothT(0.8, 0.9, sharp), smoothT(0.68, 0.92, l) * 0.8);
   vec3 o = mix(u_warp > 0.0 ? c : own, clamp(mix(col * v * hole, vec3(1.0), max(white, u_whites * 0.45 * smoothT(0.5, 0.85, l))), 0.0, 1.0), u_amount);
   if (u_ink <= 0.0) return o;
@@ -121,6 +122,11 @@ const BODY: Record<HyperEffectType, string> = {
   vec3 a = vec3(u_a0, u_a1, u_a2), b = vec3(u_b0, u_b1, u_b2), d;
   if (l < 0.5) { d = mix(a * 0.25, b, smoothT(0.0, 0.5, l) * 0.999); d = mix(d, a, 1.0 - abs(l - 0.25) * 4.0); }
   else d = mix(b, vec3(1.0), smoothT(0.62, 0.95, l));
+  if (u_fine > 0.0 || u_grain > 0.0) {
+    float at = lum(own), lost = u_fine > 0.0 ? ((at - softLum(p, h * 0.0025)) * 2.4 + (at - softLum(p, h * 0.007)) * 1.6) * u_fine : 0.0;
+    float add = clamp(lost, -0.75, 0.75) + (hashF(p.x, p.y, int(u_seed + u_frame)) - 0.5) * u_grain * 0.55 * smoothT(0.3, 0.7, l);
+    d = clamp(d * (1.0 + min(0.0, add)) + max(0.0, add) * mix(b, vec3(1.0), 0.5), 0.0, 1.0);
+  }
   return mix(own, d, u_amount);`,
   "hyper-one-color": `
   float g = 0.0;
@@ -378,6 +384,10 @@ const BODY: Record<HyperEffectType, string> = {
       sum += l * k; sq += l * l * k; all += k;
     }
     sum /= all; halo = 1.0 - exp(-max(0.0, sq / all - sum * sum) / (u_level * u_level) * 0.9);
+  }
+  if (u_broken > 0.0) {
+    vec2 block = floor(p / (h * vec2(0.022, 0.011))); float salt = u_seed + u_step * 13.0, left = noise(block / vec2(5.0, 7.0), salt) * 0.65 + hashF(block.x, block.y, int(salt + 1.0)) * 0.35 < 0.12 + u_broken * 0.75 ? 0.0 : 1.0;
+    line *= left; halo *= mix(0.45, 1.0, left);
   }
   float l = softLum(p, 1.0);
   vec3 tint = vec3(u_c0, u_c1, u_c2), base = mix(own * u_keep, tint * smoothT(0.2, 0.55, l) * 0.9, min(1.0, u_fill * 1.5));

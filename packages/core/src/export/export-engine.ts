@@ -95,9 +95,21 @@ import {
  * need several decoders to seek into long-GOP sources (a 4K clip with 10 s keyframes means decoding
  * a few hundred frames before the first picture), and a dense timeline needs one such seek per layer;
  * measured on a 110-minute, 9-layer soak timeline under machine load a single frame took over 30 s.
- * A decoder that is truly hung still fails the export, two minutes later.
+ * A computer without a graphics card draws heavy effects on the processor, and while it is busy with
+ * other work one such frame can take minutes. Cancel works the whole time, so waiting costs little;
+ * stopping an export that was still moving costs all of it.
  */
-export const RENDER_FRAME_WATCHDOG_MS = 120_000;
+export const RENDER_FRAME_WATCHDOG_MS = 600_000;
+
+/** How long the encoder may take per frame in flight before the export is declared stuck. */
+export const ENCODE_FRAME_WATCHDOG_MS = 180_000;
+
+/**
+ * How long saving the file may go without writing a byte. Saving covers the encoder's last frames,
+ * the file's index, and reading the finished file back, which alone may take 90 s. Stopping it there
+ * would delete a complete file while it is being read.
+ */
+export const FINALIZE_STALL_WATCHDOG_MS = 300_000;
 
 const EXPORT_PIPELINE_DEPTH = 3;
 
@@ -564,7 +576,7 @@ export class ExportEngine {
           1 / fullSettings.frameRate,
         // A queued frame waits behind earlier ones, so scale the watchdog by
         // pipeline depth rather than timing each frame from submission.
-        ), abortController.signal, "encoding", undefined, 30_000 * pipelineDepth);
+        ), abortController.signal, "encoding", undefined, ENCODE_FRAME_WATCHDOG_MS * pipelineDepth);
         // Failures surface when the entry is awaited; avoid an unhandled
         // rejection while a later frame is still rendering.
         pending.catch(() => undefined);
@@ -647,7 +659,8 @@ export class ExportEngine {
         abortController.signal,
         "muxing",
         undefined,
-        externalEncoder ? null : undefined,
+        externalEncoder ? null : FINALIZE_STALL_WATCHDOG_MS,
+        () => backend.getBytesWritten(),
       );
 
       yield this.createProgress(
@@ -819,8 +832,10 @@ export class ExportEngine {
     operation: Promise<T>,
     signal: AbortSignal,
     phase: ExportProgress["phase"],
-    disposeLateResult?: (result: T) => void,
-    timeoutMs: number | null = 30_000,
+    disposeLateResult: ((result: T) => void) | undefined,
+    timeoutMs: number | null,
+    /** A number that changes while the work moves; the limit then counts from the last change. */
+    progress?: () => number,
   ): Promise<T> {
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -832,11 +847,25 @@ export class ExportEngine {
         if (error) reject(error);
       };
       const cancel = () => finish(this.createError("CANCELLED", "Export cancelled by user", phase));
-      const timer = timeoutMs === null ? undefined : setTimeout(() => finish(this.createError(
-        "FRAME_ENCODE_FAILED",
-        "The video export stopped responding. Retry with a lower resolution or a different codec.",
-        phase,
-      )), timeoutMs);
+      let seen = progress?.();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const watch = () => {
+        if (timeoutMs === null) return;
+        timer = setTimeout(() => {
+          const now = progress?.();
+          if (now !== seen) {
+            seen = now;
+            watch();
+            return;
+          }
+          finish(this.createError(
+            "FRAME_ENCODE_FAILED",
+            "The video export stopped responding. Retry with a lower resolution or a different codec.",
+            phase,
+          ));
+        }, timeoutMs);
+      };
+      watch();
       signal.addEventListener("abort", cancel, { once: true });
       if (signal.aborted) cancel();
       operation.then((result) => {
