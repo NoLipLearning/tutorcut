@@ -397,7 +397,7 @@ export async function createFallbackWritable(
     // Without browser storage the memory buffer says what to do instead.
     if (!stored) return;
     target = stored;
-    await stored.write(bytes as unknown as FileSystemWriteChunkType);
+    await stored.write(bytes as unknown as Parameters<typeof stored.write>[0]);
     await stored.seek(cursor);
     await memory.abort();
   };
@@ -407,7 +407,7 @@ export async function createFallbackWritable(
     seek: (position: number) => inOrder(() => target.seek(position)),
     write: (data: unknown) => inOrder(async () => {
       await makeRoom((cursor) => writeEnd(data, cursor));
-      await target.write(data as FileSystemWriteChunkType);
+      await target.write(data as Parameters<typeof target.write>[0]);
     }),
     truncate: (size: number) => inOrder(async () => {
       await makeRoom(() => size);
