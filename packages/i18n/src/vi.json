@@ -8269,5 +8269,6 @@
   "Picture or video": "Ảnh hoặc video",
   "Learned from {name}": "Học từ {name}",
   "No look could be read from this file": "Không đọc được phong cách từ tệp này",
-  "Choose a picture or video of your project whose look you like.": "Chọn ảnh hoặc video trong dự án có phong cách bạn thích."
+  "Choose a picture or video of your project whose look you like.": "Chọn ảnh hoặc video trong dự án có phong cách bạn thích.",
+  "The browser could not store the finished video. Your project is safe. Export it again, or choose where to save the file.": "Trình duyệt không thể lưu video đã hoàn thành. Dự án của bạn vẫn an toàn. Hãy xuất lại hoặc chọn nơi lưu tệp."
 }

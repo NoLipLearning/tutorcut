@@ -8269,5 +8269,6 @@
   "Picture or video": "图片或视频",
   "Learned from {name}": "学自 {name}",
   "No look could be read from this file": "无法从此文件读取外观",
-  "Choose a picture or video of your project whose look you like.": "选择项目中你喜欢其外观的图片或视频。"
+  "Choose a picture or video of your project whose look you like.": "选择项目中你喜欢其外观的图片或视频。",
+  "The browser could not store the finished video. Your project is safe. Export it again, or choose where to save the file.": "浏览器无法保存已完成的视频。你的项目是安全的。请重新导出，或选择文件的保存位置。"
 }

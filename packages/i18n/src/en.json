@@ -8269,5 +8269,6 @@
   "Picture or video": "Picture or video",
   "Learned from {name}": "Learned from {name}",
   "No look could be read from this file": "No look could be read from this file",
-  "Choose a picture or video of your project whose look you like.": "Choose a picture or video of your project whose look you like."
+  "Choose a picture or video of your project whose look you like.": "Choose a picture or video of your project whose look you like.",
+  "The browser could not store the finished video. Your project is safe. Export it again, or choose where to save the file.": "The browser could not store the finished video. Your project is safe. Export it again, or choose where to save the file."
 }
